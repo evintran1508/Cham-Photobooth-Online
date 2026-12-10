@@ -163,8 +163,14 @@ export function BoothSession({
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 pb-24 md:gap-5 md:pb-8">
-      <PoseGuide rounds={rounds} cell={activeCell} shots={shots} shooting={shooting}
-        turnLabel={relayFirstCells ? 'Lượt của bạn' : undefined} onChange={setRounds} />
+      <PoseGuide
+        rounds={rounds}
+        cell={activeCell}
+        shots={shots}
+        shooting={shooting}
+        shared={Boolean(relayFirstCells)}
+        onChange={setRounds}
+      />
 
       {/* Brushed Silver Studio Control Strip: single-row scrollable on mobile */}
       <div className="silver-panel flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl px-3 py-2 md:flex-wrap md:justify-between md:px-3.5 md:py-2.5">

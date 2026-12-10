@@ -50,7 +50,9 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
             Bạn có muốn gợi ý pose không?
           </h2>
           <p className="text-sm leading-relaxed text-[#4a433d]">
-            {online ? 'Với pose đôi, hai người xem cùng một mẫu. Mỗi lượt chụp sẽ chỉ rõ bên cần làm theo.' : 'Ảnh mẫu sẽ hiện ngay cạnh phần chụp để bạn dễ nhìn khi tạo dáng.'}
+            {online
+              ? 'Với pose đôi, hai người xem cùng một ảnh mẫu ở lượt chụp của mình.'
+              : 'Ảnh mẫu sẽ hiện ngay cạnh phần chụp để bạn dễ nhìn khi tạo dáng.'}
           </p>
         </div>
 

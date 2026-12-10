@@ -297,7 +297,7 @@ export default function LiveBooth() {
         cell={live.phase === 'calling' ? live.activeCell : null}
         shots={live.shots}
         shooting={live.shooting}
-        turnLabel={live.activeCell !== null && editableIndices.includes(live.activeCell) ? 'Lượt của bạn' : 'Lượt người bên kia'}
+        shared
         onChange={live.role === 'host' ? posePlan => live.updateRoomSettings({ posePlan }) : undefined}
       />
 

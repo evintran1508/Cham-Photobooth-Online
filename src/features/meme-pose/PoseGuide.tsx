@@ -1,3 +1,4 @@
+import { EyeOff, Images, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { COUPLE_IDS, poseImage, shuffled, SOLO_IDS, type PoseRound } from './presets'
 import { PosePromptModal } from './PosePromptModal'
@@ -8,11 +9,11 @@ interface Props {
   cell: number | null
   shots: Record<number, string>
   shooting: boolean
-  turnLabel?: string
+  shared?: boolean
   onChange?: (rounds: PoseRound[]) => void
 }
 
-export function PoseGuide({ rounds, cell, shots, shooting, turnLabel, onChange }: Props) {
+export function PoseGuide({ rounds, cell, shots, shooting, shared, onChange }: Props) {
   const enabled = useBooth((s) => s.poseGuideEnabled)
   const update = useBooth((s) => s.setPoseGuideEnabled)
   const [prompt, setPrompt] = useState(true)
@@ -90,46 +91,44 @@ export function PoseGuide({ rounds, cell, shots, shooting, turnLabel, onChange }
       {enabled ? (
         <aside
           aria-label="Gợi ý tạo dáng"
-          className="sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-center gap-3 rounded-2xl bg-[#261819] p-2 text-white shadow-lg ring-1 ring-white/20 sm:top-[4.75rem]"
+          className="sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-start justify-center gap-2 sm:top-[4.75rem]"
         >
           <button
             type="button"
             aria-label="Xem ảnh mẫu lớn"
+            className="min-w-0"
             onClick={() => enlarged.current?.showModal()}
           >
             <img
               src={poseImage(current)}
               alt={couple ? 'Mẫu tạo dáng cho hai người' : 'Mẫu tạo dáng một người'}
-              className="h-[clamp(4rem,12dvh,6.5rem)] w-[clamp(5rem,17vw,9rem)] shrink-0 rounded-lg bg-black/30 object-contain"
+              className="block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]"
             />
           </button>
-          <div className="min-w-0 flex-1" aria-live="polite">
-            <p className="text-xs text-[#f4ccd0]">
-              {turnLabel || 'Gợi ý tạo dáng'} · Ô {cell + 1}
-            </p>
-            <p className="text-sm font-bold">{couple ? 'Pose đôi' : 'Pose một người'}</p>
-            {couple && (
-              <p className="text-xs">
-                {side === 0 ? 'Theo nhân vật bên trái' : 'Theo nhân vật bên phải'}
-              </p>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1 pr-1 text-xs">
+          <div className="flex shrink-0 flex-col gap-1.5">
             {canEdit && (
               <button
                 type="button"
-                className="rounded-full bg-white px-3 py-2 font-bold text-[#241718]"
+                aria-label="Chọn pose"
+                title="Chọn pose"
+                className="grid size-10 place-items-center rounded-full bg-white text-[#241718] hover:bg-[#f4ccd0]"
                 onClick={() => {
                   setCoupleTab(Boolean(couple))
                   setError('')
                   dialog.current?.showModal()
                 }}
               >
-                Chọn pose
+                <Images className="size-4" />
               </button>
             )}
-            <button type="button" className="px-2 py-1 underline" onClick={() => setEnabled(false)}>
-              Ẩn gợi ý
+            <button
+              type="button"
+              aria-label="Ẩn gợi ý"
+              title="Ẩn gợi ý"
+              className="grid size-10 place-items-center rounded-full bg-[#261819] text-white ring-1 ring-white/25 hover:bg-[#4e090d]"
+              onClick={() => setEnabled(false)}
+            >
+              <EyeOff className="size-4" />
             </button>
           </div>
         </aside>
@@ -145,19 +144,20 @@ export function PoseGuide({ rounds, cell, shots, shooting, turnLabel, onChange }
       <dialog
         ref={enlarged}
         aria-label="Ảnh mẫu tạo dáng"
-        className="fixed inset-0 m-auto max-w-[92vw] rounded-2xl bg-[#261819] p-3 text-white backdrop:bg-black/70"
+        className="fixed inset-0 m-auto max-w-[96vw] bg-[#261819] p-2 text-white backdrop:bg-black/70"
       >
         <img
           src={poseImage(current)}
           alt="Ảnh mẫu tạo dáng phóng lớn"
-          className="mx-auto max-h-[60dvh] max-w-full object-contain"
+          className="block h-auto max-h-[84dvh] w-auto max-w-full"
         />
         <button
           type="button"
-          className="mt-3 w-full rounded-full bg-white py-2 font-semibold text-[#171514]"
+          aria-label="Đóng"
+          className="ml-auto mt-2 grid size-10 place-items-center rounded-full bg-white text-[#171514]"
           onClick={() => enlarged.current?.close()}
         >
-          Đóng
+          <X className="size-4" />
         </button>
       </dialog>
       <dialog
@@ -186,12 +186,6 @@ export function PoseGuide({ rounds, cell, shots, shooting, turnLabel, onChange }
               </button>
             ))}
           </div>
-        )}
-        {coupleTab && paired && (
-          <p className="text-sm">
-            Ô {round.cells[0] + 1} và ô {round.cells[1] + 1} dùng chung mẫu, mỗi người làm theo một
-            bên.
-          </p>
         )}
         <div className="grid max-h-[42dvh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
           {choices(coupleTab).map((id, i) => (
@@ -244,7 +238,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, turnLabel, onChange }
             </button>
           )}
           <label className="cursor-pointer">
-            {turnLabel ? 'Thêm ảnh mẫu cho hai người' : 'Thêm ảnh riêng'}
+            {shared ? 'Thêm ảnh mẫu cho hai người' : 'Thêm ảnh riêng'}
             <input
               className="sr-only"
               type="file"
