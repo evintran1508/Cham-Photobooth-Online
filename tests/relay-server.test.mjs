@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { io as clientIo } from 'socket.io-client'
+import { createPhotoboothServer } from '../server/index.mjs'
+
+const FAKE_JPEG = Buffer.from([
+  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01,
+  0x00, 0x01, 0x00, 0x00, 0xff, 0xd9,
+])
+
+async function startTestServer() {
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'photobooth-test-'))
+  const srv = createPhotoboothServer({
+    dataDir: path.join(tmpRoot, 'data'),
+    uploadsDir: path.join(tmpRoot, 'uploads'),
+    forceLocal: true,
+  })
+  await new Promise((resolve) => srv.httpServer.listen(0, '127.0.0.1', resolve))
+  const addr = srv.httpServer.address()
+  const baseUrl = `http://127.0.0.1:${addr.port}`
+  return {
+    baseUrl,
+    close: async () => {
+      await srv.close()
+      await rm(tmpRoot, { recursive: true, force: true })
+    },
+  }
+}
+
+test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', async () => {
+  const srv = await startTestServer()
+  try {
+    // 1. Health check
+    const health = await fetch(`${srv.baseUrl}/api/health`).then((r) => r.json())
+    assert.equal(health.ok, true)
+    assert.equal(health.storageMode, 'local')
+
+    // 2. Person A creates draft session
+    const draftRes = await fetch(`${srv.baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        layoutId: '1x4',
+        frameId: 'pastel-pink',
+        cols: 1,
+        rows: 4,
+        filterId: 'soft-beauty',
+        countdown: 3,
+        aCells: [0, 2],
+        contentType: 'image/jpeg',
+      }),
+    })
+    assert.equal(draftRes.status, 201)
+    const draft = await draftRes.json()
+    assert.ok(draft.id)
+    assert.ok(draft.uploadUrls[0]?.uploadUrl)
+    assert.ok(draft.uploadUrls[2]?.uploadUrl)
+
+    // 3. Upload binary JPEG blobs for A
+    const uploadedA = {}
+    for (const idx of [0, 2]) {
+      const slot = draft.uploadUrls[idx]
+      const putRes = await fetch(`${srv.baseUrl}${slot.uploadUrl}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: FAKE_JPEG,
+      })
+      assert.equal(putRes.status, 200)
+      uploadedA[idx] = slot.publicUrl
+    }
+
+    // 4. Publish A's session -> waiting_b
+    const pubRes = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cells: uploadedA }),
+    })
+    assert.equal(pubRes.status, 200)
+    const pubJson = await pubRes.json()
+    assert.equal(pubJson.status, 'waiting_b')
+
+    // 5. Verify uploaded image serves with CORS headers for Canvas
+    const imgRes = await fetch(`${srv.baseUrl}${uploadedA[0]}`)
+    assert.equal(imgRes.status, 200)
+    assert.equal(imgRes.headers.get('content-type'), 'image/jpeg')
+    assert.equal(imgRes.headers.get('access-control-allow-origin'), '*')
+
+    // 6. Person A watches session via Socket.io
+    const watcher = clientIo(srv.baseUrl, { transports: ['websocket'] })
+    await new Promise((resolve) => watcher.on('connect', resolve))
+    watcher.emit('relay:watch', draft.id)
+    const completedPromise = new Promise((resolve) => {
+      watcher.on('relay:completed', resolve)
+    })
+
+    // 7. Person B1 requests upload slots and completes session
+    const b1Prep = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}/b-uploads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: 'image/jpeg' }),
+    }).then((r) => r.json())
+    assert.deepEqual(b1Prep.bCells, [1, 3])
+
+    const uploadedB1 = {}
+    for (const idx of b1Prep.bCells) {
+      const slot = b1Prep.uploadUrls[idx]
+      await fetch(`${srv.baseUrl}${slot.uploadUrl}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: FAKE_JPEG,
+      })
+      uploadedB1[idx] = slot.publicUrl
+    }
+
+    const comp1 = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cells: uploadedB1 }),
+    }).then((r) => r.json())
+
+    assert.equal(comp1.forked, false)
+    assert.equal(comp1.session.status, 'completed')
+
+    const socketNotified = await completedPromise
+    assert.equal(socketNotified.id, draft.id)
+    assert.equal(socketNotified.status, 'completed')
+    watcher.disconnect()
+
+    // 8. Concurrent Person B2 completes the same session -> auto-forks!
+    const b2Prep = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}/b-uploads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: 'image/jpeg' }),
+    }).then((r) => r.json())
+
+    const uploadedB2 = {}
+    for (const idx of b2Prep.bCells) {
+      const slot = b2Prep.uploadUrls[idx]
+      await fetch(`${srv.baseUrl}${slot.uploadUrl}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: FAKE_JPEG,
+      })
+      uploadedB2[idx] = slot.publicUrl
+    }
+
+    const comp2 = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cells: uploadedB2 }),
+    }).then((r) => r.json())
+
+    assert.equal(comp2.forked, true)
+    assert.notEqual(comp2.session.id, draft.id)
+    assert.equal(comp2.session.forkedFrom, draft.id)
+    assert.equal(comp2.session.cells[0], uploadedA[0])
+    assert.equal(comp2.session.cells[1], uploadedB2[1])
+
+    // Verify original session still holds B1's shots untouched
+    const orig = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}`).then((r) => r.json())
+    assert.equal(orig.cells[1], uploadedB1[1])
+  } finally {
+    await srv.close()
+  }
+})
+
+test('Live WebRTC room signaling & capture sync between host and guest sockets', async () => {
+  const srv = await startTestServer()
+  const host = clientIo(srv.baseUrl, { transports: ['websocket'] })
+  const guest = clientIo(srv.baseUrl, { transports: ['websocket'] })
+  try {
+    await Promise.all([
+      new Promise((r) => host.on('connect', r)),
+      new Promise((r) => guest.on('connect', r)),
+    ])
+
+    const created = await new Promise((resolve) => {
+      host.emit('live:create', { layoutId: '2x2', frameId: 'film-35mm', liveStyle: 'split' }, resolve)
+    })
+    assert.equal(created.ok, true)
+    assert.equal(created.roomId.length, 6)
+
+    const peerJoinedPromise = new Promise((resolve) => host.on('live:peer-joined', resolve))
+    const joined = await new Promise((resolve) => {
+      guest.emit('live:join', { roomId: created.roomId }, resolve)
+    })
+    assert.equal(joined.ok, true)
+    assert.equal(joined.role, 'guest')
+    await peerJoinedPromise
+
+    // Signal exchange
+    const signalPromise = new Promise((resolve) => guest.on('live:signal', resolve))
+    host.emit('live:signal', { roomId: created.roomId, payload: { type: 'offer', sdp: 'v=0...' } })
+    const sig = await signalPromise
+    assert.equal(sig.payload.type, 'offer')
+
+    // Capture trigger sync
+    const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))
+    const guestTrig = new Promise((resolve) => guest.on('live:capture-triggered', resolve))
+    const startAt = Date.now() + 500
+    host.emit('live:start-capture', { roomId: created.roomId, startAt })
+    const [hData, gData] = await Promise.all([hostTrig, guestTrig])
+    assert.equal(hData.startAt, startAt)
+    assert.equal(gData.startAt, startAt)
+  } finally {
+    host.disconnect()
+    guest.disconnect()
+    await srv.close()
+  }
+})

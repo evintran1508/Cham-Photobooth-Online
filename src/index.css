@@ -1,0 +1,115 @@
+﻿@import "tailwindcss";
+
+:root {
+  --booth-crimson: #7c1016;
+  --booth-crimson-bright: #a61922;
+  --booth-crimson-deep: #4e090d;
+  --silver-top: #eeeae5;
+  --silver-bottom: #d6cfc7;
+  --silver-recessed: #c4bdb4;
+  --ink: #171514;
+  --ink-muted: #4a433d;
+  --on-crimson: #ffffff;
+  --on-crimson-muted: #f4ccd0;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --display: 'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif;
+  color: var(--on-crimson);
+  background-color: var(--booth-crimson);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 15%, #9e1a22 0%, #761016 58%, #4d080d 100%);
+  background-attachment: fixed;
+  color: var(--on-crimson);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+input,
+textarea {
+  caret-color: #a61922;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.silver-panel {
+  background: linear-gradient(180deg, var(--silver-top) 0%, var(--silver-bottom) 100%);
+  color: var(--ink);
+  box-shadow:
+    0 20px 44px -16px rgba(24, 3, 5, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.silver-panel ::selection {
+  background-color: rgba(166, 25, 34, 0.2);
+  color: var(--ink);
+}
+
+.silver-panel button:focus-visible,
+.silver-panel input:focus-visible {
+  outline: 2px solid #9e1a22;
+  outline-offset: 2px;
+}
+
+.silver-bezel {
+  background: linear-gradient(
+    135deg,
+    #e2ddd7 0%,
+    #968f87 28%,
+    #d4cec7 52%,
+    #66605a 82%,
+    #b5aea6 100%
+  );
+  box-shadow:
+    0 24px 52px -12px rgba(20, 2, 4, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.7);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(23, 21, 20, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(23, 21, 20, 0.45);
+}
+
+.font-display {
+  font-family: var(--display);
+}

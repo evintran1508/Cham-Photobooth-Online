@@ -1,0 +1,151 @@
+import { randomBytes } from 'node:crypto'
+import { Server } from 'socket.io'
+
+const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+function generateRoomCode(length = 6) {
+  const bytes = randomBytes(length)
+  let out = ''
+  for (let i = 0; i < length; i++) {
+    out += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length]
+  }
+  return out
+}
+
+export function attachSocketServer(httpServer) {
+  const io = new Server(httpServer, {
+    cors: { origin: '*' },
+    maxHttpBufferSize: 10 * 1024 * 1024,
+  })
+
+  const rooms = new Map()
+
+  function notifyRelayCompleted(session) {
+    io.to(`relay:${session.id}`).emit('relay:completed', session)
+  }
+
+  io.on('connection', (socket) => {
+    // --- Async/Relay watch ---
+    socket.on('relay:watch', (sessionId) => {
+      if (typeof sessionId === 'string' && sessionId.length >= 10) {
+        socket.join(`relay:${sessionId}`)
+      }
+    })
+
+    // --- Live WebRTC Room Signaling ---
+    socket.on('live:create', (settings = {}, ack) => {
+      let roomId = generateRoomCode(6)
+      while (rooms.has(roomId)) roomId = generateRoomCode(6)
+
+      const room = {
+        id: roomId,
+        hostId: socket.id,
+        guestId: null,
+        settings: {
+          layoutId: String(settings.layoutId || '1x4'),
+          frameId: String(settings.frameId || 'classic-white'),
+          filterId: String(settings.filterId || 'none'),
+          countdown: Number(settings.countdown || 3),
+          liveStyle: settings.liveStyle === 'split' ? 'split' : 'alternating',
+        },
+        shots: {},
+      }
+      rooms.set(roomId, room)
+      socket.join(`live:${roomId}`)
+      socket.data.liveRoomId = roomId
+      socket.data.liveRole = 'host'
+
+      if (typeof ack === 'function') {
+        ack({ ok: true, roomId, role: 'host', settings: room.settings })
+      }
+    })
+
+    socket.on('live:join', (payload, ack) => {
+      const roomId = String(payload?.roomId || '').trim().toUpperCase()
+      const room = rooms.get(roomId)
+      if (!room) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Không tìm thấy phòng hoặc phòng đã đóng.' })
+        return
+      }
+      if (room.guestId && room.guestId !== socket.id) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Phòng đã đủ 2 người.' })
+        return
+      }
+
+      room.guestId = socket.id
+      socket.join(`live:${roomId}`)
+      socket.data.liveRoomId = roomId
+      socket.data.liveRole = 'guest'
+
+      socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id })
+      if (typeof ack === 'function') {
+        ack({ ok: true, roomId, role: 'guest', settings: room.settings, hasHost: Boolean(room.hostId) })
+      }
+    })
+
+    socket.on('live:signal', ({ roomId, payload }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:signal', { from: socket.id, payload })
+    })
+
+    socket.on('live:update-settings', ({ roomId, settings }) => {
+      const code = String(roomId || '').toUpperCase()
+      const room = rooms.get(code)
+      if (!room) return
+      room.settings = { ...room.settings, ...settings }
+      socket.to(`live:${code}`).emit('live:settings-updated', room.settings)
+    })
+
+    socket.on('live:sync-time', (ack) => {
+      if (typeof ack === 'function') ack({ serverTime: Date.now() })
+    })
+
+    socket.on('live:start-capture', ({ roomId, startAt, cellIndex, mode }) => {
+      const code = String(roomId || '').toUpperCase()
+      const room = rooms.get(code)
+      if (!room) return
+      io.to(`live:${code}`).emit('live:capture-triggered', {
+        startAt: Number(startAt) || Date.now() + 300,
+        cellIndex: typeof cellIndex === 'number' ? cellIndex : null,
+        mode: mode || 'all',
+      })
+    })
+
+    socket.on('live:shot-ready', ({ roomId, cellIndex, role, dataUrl }) => {
+      const code = String(roomId || '').toUpperCase()
+      const room = rooms.get(code)
+      if (!room) return
+      socket.to(`live:${code}`).emit('live:peer-shot-ready', { cellIndex, role, dataUrl })
+    })
+
+    socket.on('live:retake', ({ roomId, cellIndex }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:peer-retake', { cellIndex })
+    })
+
+    socket.on('live:finish', ({ roomId }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      io.to(`live:${code}`).emit('live:session-finished', { roomId: code })
+    })
+
+    socket.on('disconnect', () => {
+      const roomId = socket.data.liveRoomId
+      if (!roomId) return
+      const room = rooms.get(roomId)
+      if (!room) return
+
+      if (room.hostId === socket.id) room.hostId = null
+      if (room.guestId === socket.id) room.guestId = null
+
+      socket.to(`live:${roomId}`).emit('live:peer-left', { role: socket.data.liveRole })
+      if (!room.hostId && !room.guestId) {
+        rooms.delete(roomId)
+      }
+    })
+  })
+
+  return { io, notifyRelayCompleted }
+}

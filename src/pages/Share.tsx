@@ -1,0 +1,135 @@
+import { Check, Copy, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import CellPicker from '../components/CellPicker'
+import { getRelaySession, type SessionData } from '../lib/api'
+import { getLayout } from '../lib/layouts'
+import { openEditor } from '../lib/navigation'
+import { createSocket } from '../lib/socket'
+
+export default function Share() {
+  const { id = '' } = useParams()
+  const nav = useNavigate()
+  const [s, setS] = useState<SessionData | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const link = `${location.origin}/join/${id}`
+
+  useEffect(() => {
+    let alive = true
+
+    const fetchLatest = () =>
+      getRelaySession(id)
+        .then((d) => {
+          if (alive) setS(d)
+        })
+        .catch(() => {
+          if (alive) setMissing(true)
+        })
+
+    fetchLatest()
+
+    const socket = createSocket()
+    socket.on('connect', () => {
+      socket.emit('relay:watch', id)
+    })
+    socket.on('relay:completed', (completedSession: SessionData) => {
+      if (alive && completedSession?.id === id) {
+        setS(completedSession)
+      }
+    })
+
+    const timer = window.setInterval(fetchLatest, 10000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      socket.disconnect()
+    }
+  }, [id])
+
+  if (missing) {
+    return (
+      <section className="silver-panel mx-auto max-w-xl rounded-2xl p-6 text-sm font-semibold text-[#9e1a22]">
+        Không tìm thấy phòng này hoặc phòng đã hết hạn.
+      </section>
+    )
+  }
+
+  if (!s) {
+    return (
+      <section className="mx-auto max-w-3xl space-y-6">
+        <div className="h-9 w-64 animate-pulse rounded-xl bg-white/15" />
+        <div className="grid gap-6 md:grid-cols-[220px_1fr]">
+          <div className="h-80 animate-pulse rounded-2xl bg-white/15" />
+          <div className="h-48 animate-pulse rounded-2xl bg-white/15" />
+        </div>
+      </section>
+    )
+  }
+
+  const layout = getLayout(s.layoutId)
+  const done = s.status === 'completed'
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(link)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <section className="mx-auto max-w-3xl space-y-6 pb-10">
+      <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
+        {done ? 'Bạn của bạn đã chụp xong' : 'Gửi link cho bạn của bạn'}
+      </h1>
+
+      <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-start">
+        <div className="silver-bezel rounded-2xl p-3">
+          <CellPicker layout={layout} aCells={s.aCells} photos={s.cells} />
+        </div>
+
+        <div className="silver-panel space-y-4 rounded-2xl p-6">
+          {!done ? (
+            <>
+              <p className="text-sm leading-relaxed text-[#4a433d]">
+                Gửi đường link bên dưới cho bạn của bạn. Khi họ mở lên, ảnh của bạn sẽ nằm sẵn trong
+                khung để họ chụp tiếp các ô còn trống.
+              </p>
+              <div className="rounded-xl bg-white p-3.5 font-mono text-xs break-all text-[#171514] ring-1 ring-black/12">
+                {link}
+              </div>
+              <button
+                type="button"
+                onClick={copy}
+                className="inline-flex items-center gap-2 rounded-full bg-[#171514] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#9e1a22]"
+              >
+                {copied ? (
+                  <Check className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                {copied ? 'Đã sao chép link' : 'Sao chép link mời'}
+              </button>
+              <p className="text-xs text-[#4a433d]">
+                Trang này tự cập nhật ngay khi bạn của bạn chụp xong. Link có hiệu lực trong 7 ngày.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-relaxed text-[#4a433d]">
+                Tuyệt vời! Cả hai đã hoàn thành đủ các ô ảnh. Tiếp tục chọn khung họa tiết và nhận
+                ảnh.
+              </p>
+              <button
+                type="button"
+                onClick={() => openEditor(s, nav)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#9e1a22] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+              >
+                <Sparkles className="h-4 w-4" /> Tiếp tục chỉnh sửa
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
