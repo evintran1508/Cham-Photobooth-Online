@@ -1,14 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type FacingMode = 'user' | 'environment'
 
-export function useCamera(facingMode: FacingMode = 'user') {
+export interface UseCameraOptions {
+  audio?: boolean
+}
+
+export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOptions = {}) {
+  const wantAudio = Boolean(options.audio)
   const supported = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [error, setError] = useState<string>(() =>
     supported ? '' : 'Trình duyệt không hỗ trợ camera.',
   )
   const [ready, setReady] = useState(false)
+  const [hasAudio, setHasAudio] = useState(false)
+  const [micEnabled, setMicEnabled] = useState(true)
+  const micEnabledRef = useRef(true)
+
+  useEffect(() => {
+    micEnabledRef.current = micEnabled
+  }, [micEnabled])
 
   useEffect(() => {
     if (!supported) return
@@ -16,13 +28,28 @@ export function useCamera(facingMode: FacingMode = 'user') {
     let localStream: MediaStream | null = null
 
     const openCamera = async () => {
+      const videoConstraint: MediaTrackConstraints = {
+        facingMode: { ideal: facingMode },
+        width: { ideal: 1280 },
+        height: { ideal: 960 },
+      }
+      if (wantAudio) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: videoConstraint,
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          })
+        } catch {
+          // Fall back to video-only when mic permission is denied or unavailable
+        }
+      }
       try {
         return await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: facingMode },
-            width: { ideal: 1280 },
-            height: { ideal: 960 },
-          },
+          video: videoConstraint,
           audio: false,
         })
       } catch {
@@ -36,13 +63,19 @@ export function useCamera(facingMode: FacingMode = 'user') {
           s.getTracks().forEach((t) => t.stop())
           return
         }
+        const audioTracks = s.getAudioTracks()
+        audioTracks.forEach((t) => {
+          t.enabled = micEnabledRef.current
+        })
         localStream = s
+        setHasAudio(audioTracks.length > 0)
         setStream(s)
         setError('')
         setReady(true)
       })
       .catch(() => {
         if (!active) return
+        setHasAudio(false)
         setError('Không mở được camera. Hãy cấp quyền truy cập camera cho trình duyệt.')
         setReady(false)
       })
@@ -51,7 +84,18 @@ export function useCamera(facingMode: FacingMode = 'user') {
       active = false
       localStream?.getTracks().forEach((t) => t.stop())
     }
-  }, [facingMode, supported])
+  }, [facingMode, supported, wantAudio])
+
+  const toggleMic = useCallback(() => {
+    setMicEnabled((prev) => {
+      const next = !prev
+      micEnabledRef.current = next
+      stream?.getAudioTracks().forEach((t) => {
+        t.enabled = next
+      })
+      return next
+    })
+  }, [stream])
 
   const attachVideo = useCallback(
     (el: HTMLVideoElement | null) => {
@@ -67,7 +111,7 @@ export function useCamera(facingMode: FacingMode = 'user') {
     [stream],
   )
 
-  return { stream, error, ready, attachVideo }
+  return { stream, error, ready, attachVideo, hasAudio, micEnabled, toggleMic }
 }
 
 /**

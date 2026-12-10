@@ -48,6 +48,9 @@ export function attachSocketServer(httpServer, options = {}) {
           filterId: String(settings.filterId || 'none'),
           countdown: Number(settings.countdown || 3),
           liveStyle: settings.liveStyle === 'split' ? 'split' : 'alternating',
+          editorRole: ['host', 'guest', 'both'].includes(settings.editorRole)
+            ? settings.editorRole
+            : 'host',
         },
         shots: {},
       }
@@ -78,7 +81,7 @@ export function attachSocketServer(httpServer, options = {}) {
       socket.data.liveRoomId = roomId
       socket.data.liveRole = 'guest'
 
-      socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id })
+      socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id, role: 'guest' })
       if (typeof ack === 'function') {
         ack({ ok: true, roomId, role: 'guest', settings: room.settings, hasHost: Boolean(room.hostId) })
       }
@@ -124,6 +127,72 @@ export function attachSocketServer(httpServer, options = {}) {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
       socket.to(`live:${code}`).emit('live:peer-retake', { cellIndex })
+    })
+
+    socket.on('live:media-state', ({ roomId, micEnabled, camEnabled }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:peer-media-state', {
+        role: socket.data.liveRole,
+        micEnabled: Boolean(micEnabled),
+        camEnabled: camEnabled !== false,
+      })
+    })
+
+    socket.on('live:request-retake', ({ roomId, cellIndex }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:retake-requested', {
+        cellIndex: Number(cellIndex),
+        fromRole: socket.data.liveRole,
+      })
+    })
+
+    socket.on('live:decline-retake', ({ roomId, cellIndex }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:retake-declined', {
+        cellIndex: Number(cellIndex),
+        fromRole: socket.data.liveRole,
+      })
+    })
+
+    socket.on('live:editor-start', ({ roomId }) => {
+      const code = String(roomId || '').toUpperCase()
+      const room = rooms.get(code)
+      if (!room) return
+      io.to(`live:${code}`).emit('live:editor-started', {
+        editorRole: room.settings.editorRole,
+      })
+    })
+
+    socket.on('live:editor-sync', ({ roomId, frameId, filterId, caption, order }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      socket.to(`live:${code}`).emit('live:editor-synced', {
+        frameId,
+        filterId,
+        caption,
+        order,
+      })
+    })
+
+    socket.on('live:editor-complete', ({ roomId, frameId, filterId, caption, order, dateText }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      io.to(`live:${code}`).emit('live:editor-completed', {
+        frameId,
+        filterId,
+        caption,
+        order,
+        dateText,
+      })
+    })
+
+    socket.on('live:return-to-booth', ({ roomId }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code)) return
+      io.to(`live:${code}`).emit('live:returned-to-booth', {})
     })
 
     socket.on('live:finish', ({ roomId }) => {

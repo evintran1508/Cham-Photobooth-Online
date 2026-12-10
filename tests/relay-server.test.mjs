@@ -178,10 +178,12 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     ])
 
     const created = await new Promise((resolve) => {
-      host.emit('live:create', { layoutId: '2x2', frameId: 'film-35mm', liveStyle: 'split' }, resolve)
+      host.emit('live:create', { layoutId: '2x2', frameId: 'classic-white' }, resolve)
     })
     assert.equal(created.ok, true)
     assert.equal(created.roomId.length, 6)
+    assert.equal(created.settings.liveStyle, 'alternating')
+    assert.equal(created.settings.editorRole, 'host')
 
     const peerJoinedPromise = new Promise((resolve) => host.on('live:peer-joined', resolve))
     const joined = await new Promise((resolve) => {
@@ -189,7 +191,74 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     })
     assert.equal(joined.ok, true)
     assert.equal(joined.role, 'guest')
-    await peerJoinedPromise
+    const joinedEv = await peerJoinedPromise
+    assert.equal(joinedEv.role, 'guest')
+
+    // Settings sync: editorRole update
+    const settingsPromise = new Promise((resolve) => guest.on('live:settings-updated', resolve))
+    host.emit('live:update-settings', {
+      roomId: created.roomId,
+      settings: { editorRole: 'guest' },
+    })
+    const updatedSettings = await settingsPromise
+    assert.equal(updatedSettings.editorRole, 'guest')
+
+    // Voice / media state sync
+    const mediaStatePromise = new Promise((resolve) => host.on('live:peer-media-state', resolve))
+    guest.emit('live:media-state', {
+      roomId: created.roomId,
+      micEnabled: false,
+      camEnabled: true,
+    })
+    const mediaEv = await mediaStatePromise
+    assert.equal(mediaEv.role, 'guest')
+    assert.equal(mediaEv.micEnabled, false)
+
+    // Peer retake request + decline flow
+    const retakeReqPromise = new Promise((resolve) => guest.on('live:retake-requested', resolve))
+    host.emit('live:request-retake', { roomId: created.roomId, cellIndex: 1 })
+    const retakeReq = await retakeReqPromise
+    assert.equal(retakeReq.cellIndex, 1)
+    assert.equal(retakeReq.fromRole, 'host')
+
+    const retakeDeclinePromise = new Promise((resolve) => host.on('live:retake-declined', resolve))
+    guest.emit('live:decline-retake', { roomId: created.roomId, cellIndex: 1 })
+    const declined = await retakeDeclinePromise
+    assert.equal(declined.cellIndex, 1)
+
+    // Editor start + sync + complete broadcast
+    const hostEditStart = new Promise((resolve) => host.on('live:editor-started', resolve))
+    const guestEditStart = new Promise((resolve) => guest.on('live:editor-started', resolve))
+    host.emit('live:editor-start', { roomId: created.roomId })
+    const [hEdit, gEdit] = await Promise.all([hostEditStart, guestEditStart])
+    assert.equal(hEdit.editorRole, 'guest')
+    assert.equal(gEdit.editorRole, 'guest')
+
+    const syncPromise = new Promise((resolve) => host.on('live:editor-synced', resolve))
+    guest.emit('live:editor-sync', {
+      roomId: created.roomId,
+      frameId: 'kodak-film',
+      filterId: 'vintage',
+      caption: 'SNAPORA TEST',
+      order: [0, 1, 2, 3],
+    })
+    const synced = await syncPromise
+    assert.equal(synced.frameId, 'kodak-film')
+    assert.equal(synced.caption, 'SNAPORA TEST')
+
+    const hostComp = new Promise((resolve) => host.on('live:editor-completed', resolve))
+    const guestComp = new Promise((resolve) => guest.on('live:editor-completed', resolve))
+    guest.emit('live:editor-complete', {
+      roomId: created.roomId,
+      frameId: 'kodak-film',
+      filterId: 'vintage',
+      caption: 'SNAPORA TEST',
+      order: [0, 1, 2, 3],
+      dateText: '11/12/2026',
+    })
+    const [hComp, gComp] = await Promise.all([hostComp, guestComp])
+    assert.equal(hComp.frameId, 'kodak-film')
+    assert.equal(gComp.dateText, '11/12/2026')
 
     // Signal exchange
     const signalPromise = new Promise((resolve) => guest.on('live:signal', resolve))
@@ -201,9 +270,10 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))
     const guestTrig = new Promise((resolve) => guest.on('live:capture-triggered', resolve))
     const startAt = Date.now() + 500
-    host.emit('live:start-capture', { roomId: created.roomId, startAt })
+    host.emit('live:start-capture', { roomId: created.roomId, startAt, cellIndex: 0 })
     const [hData, gData] = await Promise.all([hostTrig, guestTrig])
     assert.equal(hData.startAt, startAt)
+    assert.equal(hData.cellIndex, 0)
     assert.equal(gData.startAt, startAt)
   } finally {
     host.disconnect()

@@ -1,68 +1,72 @@
 import {
   AlertTriangle,
   ArrowLeft,
-  Camera,
   Check,
   Copy,
   Grid2x2,
   Image as ImageIcon,
   RefreshCw,
   Shuffle,
-  SwitchCamera,
+  UserCheck,
   Users,
   Video,
   Wifi,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useCamera, type FacingMode } from '../features/camera/useCamera'
-import { useLiveRoom } from '../features/live-webrtc/useLiveRoom'
+import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
+import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
+import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoom'
 import { PosePicker } from '../features/meme-pose/PosePicker'
 import { PosePromptModal } from '../features/meme-pose/PosePromptModal'
 import { MEME_PRESETS } from '../features/meme-pose/presets'
-import { MobileViewfinderStage } from '../features/wysiwyg-booth/MobileViewfinderStage'
-import { WysiwygFrameStage } from '../features/wysiwyg-booth/WysiwygFrameStage'
 import { cellCount, getLayout, LAYOUTS } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useBooth } from '../store'
+
+const EDITOR_ROLE_OPTIONS: Array<{ id: EditorRole; label: string }> = [
+  { id: 'host', label: 'Chủ phòng' },
+  { id: 'guest', label: 'Bạn mời' },
+  { id: 'both', label: 'Cả hai' },
+]
 
 export default function LiveBooth() {
   const { roomId: paramRoomId } = useParams()
   const nav = useNavigate()
   const {
     layoutId,
+    countdown,
+    caption,
     memePose,
     updateMemePose,
     setPoseForCell,
     shuffleAllCellPoses,
-    setPhotos,
   } = useBooth()
 
   const [facing, setFacing] = useState<FacingMode>('user')
-  const { stream: localStream, error: camErr, attachVideo } = useCamera(facing)
+  const {
+    stream: localStream,
+    error: camErr,
+    attachVideo,
+    hasAudio,
+    micEnabled,
+    toggleMic,
+  } = useCamera(facing, { audio: true })
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const [joinCode, setJoinCode] = useState(paramRoomId || '')
+  const [lobbyEditorRole, setLobbyEditorRole] = useState<EditorRole>('host')
   const [copied, setCopied] = useState(false)
   const [promptOpen, setPromptOpen] = useState(true)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [showFullStrip, setShowFullStrip] = useState(false)
   const isMobile = useIsMobile()
   const autoJoinedRef = useRef(false)
-
-  const handleFinished = useCallback(
-    (photos: string[]) => {
-      setPhotos(photos)
-      nav('/edit')
-    },
-    [nav, setPhotos],
-  )
 
   const live = useLiveRoom({
     localStream,
     localVideoRef,
-    onFinishedPhotos: handleFinished,
   })
 
   useEffect(() => {
@@ -75,8 +79,6 @@ export default function LiveBooth() {
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
-  const takenCount = allIndices.filter((i) => Boolean(live.shots[i])).length
-  const allDone = takenCount === total
 
   const editableIndices =
     live.liveStyle === 'split'
@@ -90,6 +92,12 @@ export default function LiveBooth() {
     await navigator.clipboard.writeText(inviteUrl)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleToggleMic = () => {
+    const nextEnabled = !micEnabled
+    toggleMic()
+    live.sendMediaState(nextEnabled)
   }
 
   const currentActiveCell =
@@ -139,10 +147,10 @@ export default function LiveBooth() {
             <ArrowLeft className="h-3.5 w-3.5" /> Đổi khung ảnh
           </button>
           <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
-            Tạo hoặc vào phòng chụp chung
+            Gọi video & chụp chung trực tuyến
           </h1>
           <p className="text-sm text-[#f4ccd0]">
-            Gửi đường link cho bạn bè để thấy nhau trực tiếp trong khung ảnh và bấm chụp cùng lúc.
+            Thấy nhau và nói chuyện trực tiếp như gọi video, chụp từng ô in ngay vào khung chung.
           </p>
         </div>
 
@@ -168,16 +176,40 @@ export default function LiveBooth() {
                 Tạo phòng mới
               </div>
 
-              <p className="text-xs leading-relaxed text-[#4a433d]">
-                Hai bạn sẽ tự động chụp xen kẽ từng ô theo nhịp đồng bộ. Gửi đường link sau khi tạo
-                phòng để bắt đầu.
-              </p>
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[#4a433d]">
+                  Người chỉnh sửa & xuất ảnh cuối cùng
+                </p>
+                <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
+                  {EDITOR_ROLE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setLobbyEditorRole(opt.id)}
+                      className={`rounded-full py-1.5 text-xs font-bold transition ${
+                        lobbyEditorRole === opt.id
+                          ? 'bg-white text-[#171514] shadow-xs'
+                          : 'text-[#332e2a] hover:text-[#171514]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#4a433d]">
+                  {lobbyEditorRole === 'host'
+                    ? 'Chỉ chủ phòng được trang trí khung và xuất ảnh cho cả hai.'
+                    : lobbyEditorRole === 'guest'
+                      ? 'Bạn mời sẽ trang trí khung và xuất ảnh cho cả hai.'
+                      : 'Cả hai người có thể tự trang trí và xuất bản riêng.'}
+                </p>
+              </div>
             </div>
 
             <button
               type="button"
               disabled={!live.socketConnected}
-              onClick={() => live.createRoom('alternating')}
+              onClick={() => live.createRoom('alternating', lobbyEditorRole)}
               className="w-full rounded-full bg-[#9e1a22] py-3 text-sm font-bold text-white transition hover:bg-[#171514] disabled:cursor-not-allowed disabled:bg-[#b8b0a7] disabled:text-[#2e2925]"
             >
               {live.socketConnected ? 'Tạo phòng chụp ngay' : 'Đang kết nối phòng...'}
@@ -191,7 +223,7 @@ export default function LiveBooth() {
                 Tham gia bằng mã phòng
               </div>
               <p className="text-xs leading-relaxed text-[#4a433d]">
-                Nhập mã phòng từ bạn bè để vào chụp chung.
+                Nhập mã phòng từ bạn bè để vào gọi video và chụp chung.
               </p>
               <input
                 value={joinCode}
@@ -216,19 +248,13 @@ export default function LiveBooth() {
     )
   }
 
-  const peerActiveCell =
-    live.liveStyle === 'alternating' &&
-    live.activeCell !== null &&
-    !editableIndices.includes(live.activeCell)
-      ? live.activeCell
-      : null
-  const showMobileViewfinder = isMobile && !allDone && !showFullStrip
+  const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
-  // Connected Live Studio View
+  // Connected Live Call & Editor View
   return (
-    <section className="mx-auto flex max-w-4xl flex-col items-center gap-3 pb-24 md:gap-5 md:pb-10">
+    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-24 md:gap-4 md:pb-10">
       <PosePromptModal
-        open={promptOpen}
+        open={promptOpen && live.phase === 'calling'}
         onAccept={() => {
           shuffleAllCellPoses(total)
           updateMemePose({ enabled: true })
@@ -240,86 +266,134 @@ export default function LiveBooth() {
         }}
       />
 
-      {/* Brushed Silver Room Header Strip: single-row scrollable on mobile */}
+      {/* Top Room Header Bar */}
       <div className="silver-panel flex w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl px-3 py-2 md:flex-wrap md:justify-between md:p-3.5">
         <div className="flex shrink-0 items-center gap-2">
           <span className="shrink-0 rounded-full bg-[#171514] px-3 py-1 font-mono text-xs font-bold tracking-wider text-white">
             {live.roomId}
           </span>
+
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
               live.remoteStream
                 ? 'bg-emerald-100 text-emerald-950'
                 : live.peerConnected
                   ? 'bg-amber-100 text-amber-950'
-                  : 'bg-white/80 text-[#4a433d]'
+                  : 'bg-white/85 text-[#4a433d]'
             }`}
           >
             <Wifi className="h-3.5 w-3.5" />
             {live.remoteStream
-              ? 'Đã kết nối bạn bè'
+              ? '2/2 · Đã vào phòng & đang gọi'
               : live.peerConnected
-                ? 'Đang kết nối hình ảnh...'
-                : 'Đang chờ bạn vào link...'}
+                ? '2/2 · Bạn đã vào phòng'
+                : '1/2 · Đang chờ bạn vào link'}
           </span>
 
-          <div className="inline-flex shrink-0 gap-0.5 rounded-full bg-[#c4bdb4] p-0.5">
-            {LAYOUTS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => live.updateRoomSettings({ layoutId: l.id })}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition ${
-                  layoutId === l.id
-                    ? 'bg-white text-[#171514] shadow-xs'
-                    : 'text-[#332e2a] hover:text-[#171514]'
-                }`}
-              >
-                {l.id}
-              </button>
-            ))}
-          </div>
+          {live.phase === 'calling' && (
+            <>
+              <div className="inline-flex shrink-0 gap-0.5 rounded-full bg-[#c4bdb4] p-0.5">
+                {LAYOUTS.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    disabled={live.shooting}
+                    onClick={() => live.updateRoomSettings({ layoutId: l.id })}
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition disabled:opacity-50 ${
+                      layoutId === l.id
+                        ? 'bg-white text-[#171514] shadow-xs'
+                        : 'text-[#332e2a] hover:text-[#171514]'
+                    }`}
+                  >
+                    {l.id}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex shrink-0 rounded-full bg-[#c4bdb4] p-0.5">
+                {[3, 5, 10].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    disabled={live.shooting}
+                    onClick={() => live.updateRoomSettings({ countdown: sec })}
+                    className={`rounded-full px-2 py-1 text-[11px] font-bold tabular-nums transition ${
+                      countdown === sec
+                        ? 'bg-white text-[#171514] shadow-xs'
+                        : 'text-[#332e2a] hover:text-[#171514]'
+                    }`}
+                  >
+                    {sec}s
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
-          >
-            <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
-          </button>
+          {/* Editor Permission Control */}
+          {live.role === 'host' ? (
+            <div className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#c4bdb4] p-0.5 pl-2.5">
+              <UserCheck className="h-3 w-3 text-[#171514]" />
+              <span className="text-[11px] font-bold text-[#171514]">Chỉnh:</span>
+              {EDITOR_ROLE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => live.updateRoomSettings({ editorRole: opt.id })}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                    live.editorRole === opt.id
+                      ? 'bg-white text-[#171514] shadow-xs'
+                      : 'text-[#332e2a] hover:text-[#171514]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-[11px] font-bold text-[#171514] ring-1 ring-black/10">
+              <UserCheck className="h-3 w-3 text-[#9e1a22]" />
+              Chỉnh:{' '}
+              {EDITOR_ROLE_OPTIONS.find((o) => o.id === live.editorRole)?.label || 'Chủ phòng'}
+            </span>
+          )}
 
-          <button
-            type="button"
-            onClick={togglePoseGuide}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              memePose.enabled
-                ? 'bg-[#9e1a22] text-white'
-                : 'bg-white/80 text-[#171514] ring-1 ring-black/10 hover:bg-white'
-            }`}
-          >
-            <ImageIcon className="h-3.5 w-3.5" />
-            {memePose.enabled ? 'Tắt gợi ý Pose' : 'Bật gợi ý Pose'}
-          </button>
-
-          {memePose.enabled && (
+          {live.phase === 'calling' && (
             <>
               <button
                 type="button"
-                onClick={shuffleMeme}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                onClick={togglePoseGuide}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                  memePose.enabled
+                    ? 'bg-[#9e1a22] text-white'
+                    : 'bg-white/80 text-[#171514] ring-1 ring-black/10 hover:bg-white'
+                }`}
               >
-                <Shuffle className="h-3.5 w-3.5" /> Đổi ảnh
+                <ImageIcon className="h-3.5 w-3.5" />
+                {memePose.enabled ? 'Tắt Pose' : 'Gợi ý Pose'}
               </button>
 
-              <button
-                type="button"
-                onClick={() => setPickerOpen((o) => !o)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
-              >
-                <Grid2x2 className="h-3.5 w-3.5" /> {pickerOpen ? 'Ẩn kho ảnh' : 'Chọn ảnh'}
-              </button>
+              {memePose.enabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={shuffleMeme}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                  >
+                    <Shuffle className="h-3.5 w-3.5" /> Đổi ảnh
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen((o) => !o)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                  >
+                    <Grid2x2 className="h-3.5 w-3.5" /> {pickerOpen ? 'Ẩn kho' : 'Chọn ảnh'}
+                  </button>
+                </>
+              )}
             </>
           )}
 
@@ -338,119 +412,122 @@ export default function LiveBooth() {
         </div>
       </div>
 
-      {memePose.enabled && pickerOpen && (
+      {/* Live Presence / Activity Notice Banner */}
+      {live.presenceNotice && (
+        <div
+          className={`w-full rounded-xl px-4 py-2.5 text-center text-xs font-bold shadow-sm ${
+            live.presenceNotice.tone === 'success'
+              ? 'bg-emerald-100 text-emerald-950 ring-1 ring-emerald-700/20'
+              : live.presenceNotice.tone === 'warn'
+                ? 'bg-amber-100 text-amber-950 ring-1 ring-amber-700/20'
+                : 'silver-panel text-[#171514]'
+          }`}
+        >
+          {live.presenceNotice.text}
+        </div>
+      )}
+
+      {/* Peer Retake Request Action Banner */}
+      {live.incomingRetakeCell !== null && live.phase === 'calling' && (
+        <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ring-2 ring-[#ff4655]">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#171514] sm:text-sm">
+            <RefreshCw className="h-4 w-4 text-[#9e1a22]" />
+            <span>
+              Bạn của bạn yêu cầu chụp lại ô #{live.incomingRetakeCell + 1}. Bạn có muốn chụp lại
+              không?
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={live.shooting}
+              onClick={() => {
+                unlockAudio()
+                live.acceptRetakeRequest()
+              }}
+              className="rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-50"
+            >
+              Chụp lại ngay
+            </button>
+            <button
+              type="button"
+              onClick={live.declineRetakeRequest}
+              className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/15 transition hover:bg-white/80"
+            >
+              Giữ ảnh cũ
+            </button>
+          </div>
+        </div>
+      )}
+
+      {memePose.enabled && pickerOpen && live.phase === 'calling' && (
         <div className="w-full max-w-2xl">
           <PosePicker activeCell={currentActiveCell} onClose={() => setPickerOpen(false)} />
         </div>
       )}
 
-      {/* Main Capture Stage */}
-      <div className="flex w-full flex-col items-center justify-center gap-4 md:flex-row md:items-start md:gap-6">
-        {showMobileViewfinder ? (
-          <MobileViewfinderStage
-            layout={layout}
-            filterId="none"
-            editableIndices={editableIndices}
-            activeCell={currentActiveCell}
-            peerActiveCell={peerActiveCell}
-            shots={live.shots}
-            countdownValue={live.countVal}
-            flash={live.flash}
-            localVideoRef={localVideoRef}
-            attachLocalVideo={attachVideo}
-            mirrorLocal={facing === 'user'}
-            remoteStream={live.remoteStream}
-            onRetakeCell={(idx) => live.retakeCell(idx)}
-            onToggleFullStrip={() => setShowFullStrip(true)}
-            poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
-          />
-        ) : (
-          <div
-            className="flex w-full flex-col items-center gap-2.5"
-            style={{ maxWidth: layout.width <= 630 ? '390px' : '500px' }}
-          >
-            {isMobile && showFullStrip && !allDone && (
-              <button
-                type="button"
-                onClick={() => setShowFullStrip(false)}
-                className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#171514]"
-              >
-                <Camera className="h-3.5 w-3.5 text-[#9e1a22]" /> Quay lại ống ngắm lớn
-              </button>
-            )}
-
-            <div className="silver-bezel w-full rounded-2xl p-3">
-              <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                <WysiwygFrameStage
-                  layout={layout}
-                  frameId="classic-white"
-                  filterId="none"
-                  editableIndices={editableIndices}
-                  activeCell={currentActiveCell}
-                  peerActiveCell={peerActiveCell}
-                  shots={live.shots}
-                  countdownValue={live.countVal}
-                  flash={live.flash}
-                  localVideoRef={localVideoRef}
-                  attachLocalVideo={attachVideo}
-                  mirrorLocal={facing === 'user'}
-                  remoteStream={live.remoteStream}
-                  liveStyle={live.liveStyle}
-                  onRetakeCell={(idx) => live.retakeCell(idx)}
-                  otherOwnerLabel="Ô của bạn kia"
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Right Sticky Column on Desktop; Ergonomic Thumb Bar on Mobile */}
-        <div className="flex w-full max-w-[390px] flex-col gap-4 md:sticky md:top-20 md:w-72 md:shrink-0">
-          <div className="silver-panel fixed inset-x-0 bottom-0 z-30 flex flex-row items-center gap-2 rounded-t-2xl border-t border-black/15 px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(0,0,0,0.38)] md:static md:flex-col md:gap-2.5 md:rounded-2xl md:border-none md:p-3.5 md:shadow-none">
-            {!live.shooting && !allDone && (
-              <button
-                type="button"
-                disabled={Boolean(camErr)}
-                onClick={() => {
-                  unlockAudio()
-                  live.triggerSyncCapture(null)
-                }}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:cursor-not-allowed disabled:bg-[#b8b0a7] disabled:text-[#2e2925] md:w-full md:flex-none"
-              >
-                <Camera className="h-4 w-4" />
-                Chụp cùng nhau ({total} tấm)
-              </button>
-            )}
-
-            {!live.shooting && allDone && (
-              <>
-                <button
-                  type="button"
-                  onClick={live.finishRoom}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:w-full md:flex-none md:px-5"
-                >
-                  <Check className="h-4 w-4" /> Tiếp tục chỉnh sửa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => live.retakeCell()}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-3.5 py-3 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white md:w-full md:py-2.5"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Chụp lại
-                </button>
-              </>
-            )}
-          </div>
-
-          {memePose.enabled && activeMeme && (
-            <img
-              src={activeMeme.url}
-              alt=""
-              className="hidden h-auto w-full rounded-xl shadow-[0_14px_30px_rgba(0,0,0,0.42)] md:block"
-            />
-          )}
-        </div>
-      </div>
+      {live.phase === 'calling' ? (
+        <LiveCallStage
+          layout={layout}
+          role={live.role}
+          roomId={live.roomId}
+          peerConnected={live.peerConnected}
+          webrtcState={live.webrtcState}
+          localVideoRef={localVideoRef}
+          attachLocalVideo={attachVideo}
+          mirrorLocal={facing === 'user'}
+          remoteStream={live.remoteStream}
+          hasAudio={hasAudio}
+          micEnabled={micEnabled}
+          peerMicEnabled={live.peerMicEnabled}
+          activeCell={live.activeCell}
+          shots={live.shots}
+          shooting={live.shooting}
+          countVal={live.countVal}
+          flash={live.flash}
+          editableIndices={editableIndices}
+          outgoingRetakeCell={live.outgoingRetakeCell}
+          onCaptureCell={(cellIdx) => {
+            unlockAudio()
+            live.triggerSyncCapture(cellIdx)
+          }}
+          onCaptureRemaining={() => {
+            unlockAudio()
+            live.triggerSyncCapture(null)
+          }}
+          onRetakeOwnCell={(idx) => live.retakeCell(idx)}
+          onRequestPeerRetake={(idx) => live.requestPeerRetake(idx)}
+          onToggleMic={handleToggleMic}
+          onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+          onStartEditing={live.startEditing}
+          onCopyInvite={copyLink}
+          copied={copied}
+          poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
+          isMobile={isMobile}
+          caption={caption}
+        />
+      ) : (
+        <LiveEditorStage
+          layout={layout}
+          photos={orderedPhotos}
+          role={live.role}
+          editorRole={live.editorRole}
+          localVideoRef={localVideoRef}
+          attachLocalVideo={attachVideo}
+          mirrorLocal={facing === 'user'}
+          remoteStream={live.remoteStream}
+          hasAudio={hasAudio}
+          micEnabled={micEnabled}
+          peerMicEnabled={live.peerMicEnabled}
+          onToggleMic={handleToggleMic}
+          editorDraft={live.editorDraft}
+          finalExport={live.finalExport}
+          onSyncDraft={live.syncEditorDraft}
+          onCompleteEdit={live.completeLiveEdit}
+          onClearFinalExport={live.clearFinalExport}
+          onReturnToBooth={live.returnToBooth}
+        />
+      )}
     </section>
   )
 }
