@@ -1,4 +1,4 @@
-import { EyeOff, Images, X } from 'lucide-react'
+import { Eye, EyeOff, Images, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { COUPLE_IDS, poseImage, shuffled, SOLO_IDS, type PoseRound } from './presets'
 import { PosePromptModal } from './PosePromptModal'
@@ -10,10 +10,11 @@ interface Props {
   shots: Record<number, string>
   shooting: boolean
   shared?: boolean
+  embedded?: boolean
   onChange?: (rounds: PoseRound[]) => void
 }
 
-export function PoseGuide({ rounds, cell, shots, shooting, shared, onChange }: Props) {
+export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onChange }: Props) {
   const enabled = useBooth((s) => s.poseGuideEnabled)
   const update = useBooth((s) => s.setPoseGuideEnabled)
   const [prompt, setPrompt] = useState(true)
@@ -91,7 +92,11 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, onChange }: P
       {enabled ? (
         <aside
           aria-label="Gợi ý tạo dáng"
-          className="sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-start justify-center gap-2 sm:top-[4.75rem]"
+          className={
+            embedded
+              ? 'flex min-w-0 items-center justify-end gap-2'
+              : 'sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-start justify-center gap-2 sm:top-[4.75rem]'
+          }
         >
           <button
             type="button"
@@ -102,7 +107,11 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, onChange }: P
             <img
               src={poseImage(current)}
               alt={couple ? 'Mẫu tạo dáng cho hai người' : 'Mẫu tạo dáng một người'}
-              className="block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]"
+              className={
+                embedded
+                  ? 'block h-[clamp(4.5rem,15dvh,7rem)] w-[min(33vw,9rem)] max-w-full object-contain md:h-[clamp(7rem,18dvh,10rem)] md:w-[clamp(8rem,16vw,13rem)]'
+                  : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
+              }
             />
           </button>
           <div className="flex shrink-0 flex-col gap-1.5">
@@ -135,10 +144,16 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, onChange }: P
       ) : (
         <button
           type="button"
-          className="self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]"
+          aria-label="Bật gợi ý pose"
+          title={embedded ? 'Bật gợi ý pose' : undefined}
+          className={
+            embedded
+              ? 'grid size-11 place-items-center rounded-full bg-white text-[#4e090d] ring-1 ring-black/12'
+              : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
+          }
           onClick={() => setEnabled(true)}
         >
-          Bật gợi ý pose
+          {embedded ? <Eye className="size-4" /> : 'Bật gợi ý pose'}
         </button>
       )}
       <dialog

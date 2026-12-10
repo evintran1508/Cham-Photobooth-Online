@@ -289,18 +289,8 @@ export default function LiveBooth() {
 
   // Connected Live Call & Editor View
   return (
-    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-24 md:gap-4 md:pb-10">
+    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
-      <PoseGuide
-        key={live.roomId}
-        rounds={live.posePlan}
-        cell={live.phase === 'calling' ? live.activeCell : null}
-        shots={live.shots}
-        shooting={live.shooting}
-        shared
-        onChange={live.role === 'host' ? posePlan => live.updateRoomSettings({ posePlan }) : undefined}
-      />
-
       {/* Compact Single-Row Top Room Bar */}
       <div className="silver-panel flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -311,26 +301,30 @@ export default function LiveBooth() {
             <button
               type="button"
               onClick={copyLink}
-              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white hover:text-[#171514]"
+              aria-label={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
+              title={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
+              className="grid size-10 place-items-center rounded-full bg-[#9e1a22] text-white transition hover:bg-white hover:text-[#171514]"
             >
               {copied ? (
-                <Check className="h-3 w-3 text-emerald-300" />
+                <Check className="size-4" />
               ) : (
-                <Copy className="h-3 w-3" />
+                <Copy className="size-4" />
               )}
-              {copied ? 'Đã copy' : 'Copy link mời'}
             </button>
           </div>
 
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs font-bold sm:px-3 ${
               live.peerConnected
                 ? 'bg-emerald-100 text-emerald-950'
                 : 'bg-white/85 text-[#4a433d]'
             }`}
           >
-            <Wifi className="h-3.5 w-3.5" />
-            {live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
+            <Wifi className="hidden size-3.5 min-[375px]:block" />
+            <span>{live.peerConnected ? '2/2' : '1/2'}</span>
+            <span className="sr-only sm:not-sr-only">
+              {live.peerConnected ? 'Đã vào phòng' : 'Chờ bạn'}
+            </span>
           </span>
         </div>
 
@@ -339,10 +333,11 @@ export default function LiveBooth() {
             <button
               type="button"
               onClick={unlockSpeakerAudio}
-              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#171514]"
+              aria-label="Bật loa"
+              title="Bật loa"
+              className="grid size-10 place-items-center rounded-full bg-[#9e1a22] text-white shadow-xs transition hover:bg-[#171514]"
             >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Bật loa</span>
+              <Volume2 className="size-4" />
             </button>
           )}
 
@@ -350,20 +345,20 @@ export default function LiveBooth() {
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt phòng"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#171514] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
+            title="Cài đặt phòng"
+            className="grid size-10 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
-            <Settings className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Cài đặt</span>
+            <Settings className="size-4" />
           </button>
 
           <button
             type="button"
             onClick={handleLeaveRoom}
             aria-label="Thoát phòng"
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+            title="Thoát phòng"
+            className="grid size-10 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
           >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Thoát phòng</span>
+            <LogOut className="size-4" />
           </button>
         </div>
       </div>
@@ -623,6 +618,18 @@ export default function LiveBooth() {
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
           onStartEditing={live.startEditing}
+          poseGuide={
+            <PoseGuide
+              key={live.roomId}
+              rounds={live.posePlan}
+              cell={live.activeCell}
+              shots={live.shots}
+              shooting={live.shooting}
+              shared
+              embedded
+              onChange={live.role === 'host' ? (posePlan) => live.updateRoomSettings({ posePlan }) : undefined}
+            />
+          }
           isMobile={isMobile}
           caption={caption}
         />
