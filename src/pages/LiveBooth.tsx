@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Grid2x2,
+  LogOut,
   Mic,
   MicOff,
   RefreshCw,
@@ -162,6 +163,16 @@ export default function LiveBooth() {
   const handleMicVolumeChange = (vol: number) => {
     setMicVolume(vol)
     live.sendMediaState(micEnabled && vol > 0)
+  }
+
+  const handleLeaveRoom = () => {
+    live.leaveRoom()
+    autoJoinedRef.current = false
+    setJoinCode('')
+    setSettingsOpen(false)
+    setPickerOpen(false)
+    setSpeakerBlocked(false)
+    nav('/live', { replace: true })
   }
 
   const currentActiveCell =
@@ -414,6 +425,16 @@ export default function LiveBooth() {
             <Settings className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Cài đặt</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleLeaveRoom}
+            aria-label="Thoát phòng"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Thoát phòng</span>
+          </button>
         </div>
       </div>
 
@@ -615,10 +636,31 @@ export default function LiveBooth() {
                   <RefreshCw className="h-3.5 w-3.5" /> Kết nối lại video trực tiếp
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={handleLeaveRoom}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+              >
+                <LogOut className="h-3.5 w-3.5" /> Thoát phòng hiện tại
+              </button>
             </div>
           </div>
         </div>
       )}
+
+      {live.peerConnected &&
+        live.webrtcState !== 'connected' &&
+        Boolean(live.remoteFallbackFrame) &&
+        !live.hasTurn && (
+          <div className="silver-panel flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-xs font-semibold text-amber-950">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#9e1a22]" />
+            <span>
+              Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ
+              TURN trên Vercel.
+            </span>
+          </div>
+        )}
 
       {/* Live Presence / Activity Notice Banner */}
       {live.presenceNotice && (

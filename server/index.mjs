@@ -42,6 +42,93 @@ async function readJsonBody(req, maxBytes = 512 * 1024) {
   }
 }
 
+const DEFAULT_STUN_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+]
+
+function hasTurnUrl(servers) {
+  return servers.some((entry) => {
+    const urls = Array.isArray(entry?.urls) ? entry.urls : [entry?.urls]
+    return urls.some((u) => typeof u === 'string' && /^turns?:/i.test(u))
+  })
+}
+
+async function resolveIceServers() {
+  // 1. Cloudflare Realtime TURN (1,000 GB/month free tier)
+  const cfKeyId = process.env.CLOUDFLARE_TURN_KEY_ID?.trim()
+  const cfToken = process.env.CLOUDFLARE_TURN_API_TOKEN?.trim()
+  if (cfKeyId && cfToken) {
+    try {
+      const r = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(cfKeyId)}/credentials/generate-ice-servers`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cfToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ ttl: 86400 }),
+          signal: AbortSignal.timeout(4500),
+        },
+      )
+      if (r.ok) {
+        const data = await r.json()
+        const list = Array.isArray(data?.iceServers)
+          ? data.iceServers
+          : data?.iceServers
+            ? [data.iceServers]
+            : []
+        if (list.length > 0) {
+          const merged = [...DEFAULT_STUN_SERVERS, ...list]
+          return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'cloudflare' }
+        }
+      }
+    } catch {
+      // fall through to next provider
+    }
+  }
+
+  // 2. Metered TURN (20 GB/month free tier)
+  const meteredDomain = process.env.METERED_TURN_DOMAIN?.trim()
+  const meteredKey = process.env.METERED_TURN_API_KEY?.trim()
+  if (meteredDomain && meteredKey) {
+    try {
+      const host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+      const r = await fetch(
+        `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`,
+        { signal: AbortSignal.timeout(4500) },
+      )
+      if (r.ok) {
+        const list = await r.json()
+        if (Array.isArray(list) && list.length > 0) {
+          const merged = [...DEFAULT_STUN_SERVERS, ...list]
+          return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'metered' }
+        }
+      }
+    } catch {
+      // fall through to JSON/STUN
+    }
+  }
+
+  // 3. Static server-side ICE_SERVERS_JSON
+  const rawJson = process.env.ICE_SERVERS_JSON?.trim()
+  if (rawJson) {
+    try {
+      const parsed = JSON.parse(rawJson)
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return { iceServers: parsed, hasTurn: hasTurnUrl(parsed), provider: 'custom' }
+      }
+    } catch {
+      // fall through to default STUN
+    }
+  }
+
+  return { iceServers: DEFAULT_STUN_SERVERS, hasTurn: false, provider: 'stun-only' }
+}
+
 function sendJson(res, status, data) {
   res.statusCode = status
   res.setHeader('Access-Control-Allow-Origin', '*')
@@ -120,6 +207,12 @@ export function createPhotoboothServer(options = {}) {
     try {
       if (pathname === '/api/health' && req.method === 'GET') {
         return sendJson(res, 200, { ok: true, storageMode: storage.mode })
+      }
+
+      if (pathname === '/api/ice-servers' && req.method === 'GET') {
+        const config = await resolveIceServers()
+        res.setHeader('Cache-Control', 'no-store')
+        return sendJson(res, 200, config)
       }
 
       // PUT /api/uploads/:token

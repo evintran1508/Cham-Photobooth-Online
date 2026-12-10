@@ -198,6 +198,30 @@ export function attachSocketServer(httpServer, options = {}) {
       io.to(`live:${code}`).emit('live:returned-to-booth', {})
     })
 
+    const leaveCurrentRoom = () => {
+      const roomId = socket.data.liveRoomId
+      const prevRole = socket.data.liveRole
+      if (!roomId) return
+      socket.leave(`live:${roomId}`)
+      socket.data.liveRoomId = null
+      socket.data.liveRole = null
+      const room = rooms.get(roomId)
+      if (!room) return
+
+      if (room.hostId === socket.id) room.hostId = null
+      if (room.guestId === socket.id) room.guestId = null
+
+      socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole })
+      if (!room.hostId && !room.guestId) {
+        rooms.delete(roomId)
+      }
+    }
+
+    socket.on('live:leave', (ack) => {
+      leaveCurrentRoom()
+      if (typeof ack === 'function') ack({ ok: true })
+    })
+
     socket.on('live:finish', ({ roomId }) => {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
@@ -205,18 +229,7 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('disconnect', () => {
-      const roomId = socket.data.liveRoomId
-      if (!roomId) return
-      const room = rooms.get(roomId)
-      if (!room) return
-
-      if (room.hostId === socket.id) room.hostId = null
-      if (room.guestId === socket.id) room.guestId = null
-
-      socket.to(`live:${roomId}`).emit('live:peer-left', { role: socket.data.liveRole })
-      if (!room.hostId && !room.guestId) {
-        rooms.delete(roomId)
-      }
+      leaveCurrentRoom()
     })
   })
 

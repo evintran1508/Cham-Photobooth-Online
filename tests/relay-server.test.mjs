@@ -289,6 +289,21 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     assert.equal(hData.startAt, startAt)
     assert.equal(hData.cellIndex, 0)
     assert.equal(gData.startAt, startAt)
+
+    // ICE server discovery endpoint
+    const iceRes = await fetch(`${srv.baseUrl}/api/ice-servers`)
+    assert.equal(iceRes.status, 200)
+    const iceBody = await iceRes.json()
+    assert.equal(Array.isArray(iceBody.iceServers), true)
+    assert.equal(iceBody.iceServers.length > 0, true)
+    assert.equal(typeof iceBody.hasTurn, 'boolean')
+
+    // Explicit leave room notifies peer immediately
+    const peerLeftPromise = new Promise((resolve) => host.on('live:peer-left', resolve))
+    const leaveAck = await new Promise((resolve) => guest.emit('live:leave', resolve))
+    assert.equal(leaveAck.ok, true)
+    const leftEv = await peerLeftPromise
+    assert.equal(leftEv.role, 'guest')
   } finally {
     host.disconnect()
     guest.disconnect()

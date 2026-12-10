@@ -43,12 +43,19 @@ interface UseLiveRoomOptions {
   onFinishedPhotos?: (photos: string[]) => void
 }
 
-function getIceServers(): RTCIceServer[] {
+function hasTurnServer(servers: RTCIceServer[]): boolean {
+  return servers.some((entry) => {
+    const urls = Array.isArray(entry.urls) ? entry.urls : [entry.urls]
+    return urls.some((u) => typeof u === 'string' && /^turns?:/i.test(u))
+  })
+}
+
+function getDefaultIceServers(): RTCIceServer[] {
   const raw = import.meta.env.VITE_ICE_SERVERS
   if (raw) {
     try {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed
     } catch {
       // fall back to default STUN servers
     }
@@ -159,12 +166,30 @@ export function useLiveRoom({
 
   const [peerConnected, setPeerConnected] = useState(false)
   const [webrtcState, setWebrtcState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
+  const [hasTurn, setHasTurn] = useState(() => hasTurnServer(getDefaultIceServers()))
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
   const [remoteTrackCount, setRemoteTrackCount] = useState(0)
   const [remoteFallbackFrame, setRemoteFallbackFrame] = useState<string | null>(null)
   const [peerMicEnabled, setPeerMicEnabled] = useState(true)
   const [roomError, setRoomError] = useState('')
   const [presenceNotice, setPresenceNotice] = useState<PresenceNotice | null>(null)
+
+  const iceServersRef = useRef<RTCIceServer[]>(getDefaultIceServers())
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/ice-servers')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { iceServers?: RTCIceServer[]; hasTurn?: boolean } | null) => {
+        if (!active || !data || !Array.isArray(data.iceServers) || data.iceServers.length === 0) return
+        iceServersRef.current = data.iceServers
+        setHasTurn(Boolean(data.hasTurn) || hasTurnServer(data.iceServers))
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [shots, setShots] = useState<Record<number, string>>({})
   const [activeCell, setActiveCell] = useState<number | null>(0)
@@ -269,7 +294,10 @@ export function useLiveRoom({
 
   const ensurePeerConnection = useCallback((code: string) => {
     if (pcRef.current) return pcRef.current
-    const pc = new RTCPeerConnection({ iceServers: getIceServers() })
+    const pc = new RTCPeerConnection({
+      iceServers: iceServersRef.current,
+      iceCandidatePoolSize: 4,
+    })
     setWebrtcState('connecting')
 
     const inbound = new MediaStream()
@@ -305,7 +333,10 @@ export function useLiveRoom({
         await pc.setLocalDescription(offer)
         socketRef.current?.emit('live:signal', {
           roomId: code,
-          payload: { type: 'offer', sdp: pc.localDescription },
+          payload: {
+            type: 'offer',
+            sdp: pc.localDescription?.toJSON?.() ?? pc.localDescription,
+          },
         })
       } catch {
         // ignore negotiation errors
@@ -318,7 +349,10 @@ export function useLiveRoom({
       if (ev.candidate) {
         socketRef.current?.emit('live:signal', {
           roomId: code,
-          payload: { type: 'candidate', candidate: ev.candidate },
+          payload: {
+            type: 'candidate',
+            candidate: ev.candidate.toJSON?.() ?? ev.candidate,
+          },
         })
       }
     }
@@ -626,7 +660,10 @@ export function useLiveRoom({
             await pc.setLocalDescription(answer)
             socket.emit('live:signal', {
               roomId: code,
-              payload: { type: 'answer', sdp: pc.localDescription },
+              payload: {
+                type: 'answer',
+                sdp: pc.localDescription?.toJSON?.() ?? pc.localDescription,
+              },
             })
           }
         } else if (payload.type === 'candidate' && payload.candidate) {
@@ -851,15 +888,38 @@ export function useLiveRoom({
               setCellOwners(nextOwners)
             }
             if (hostPresent) {
-              cleanupPeer()
               ensurePeerConnection(res.roomId)
             }
           }
         },
       )
     },
-    [cleanupPeer, ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
+    [ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
   )
+
+  const leaveRoom = useCallback(() => {
+    socketRef.current?.emit('live:leave')
+    cleanupPeer()
+    roomIdRef.current = ''
+    roleRef.current = null
+    shotsRef.current = {}
+    peerShotsRef.current = {}
+    peerWaitersRef.current = {}
+    setRoomId('')
+    setRole(null)
+    setPeerConnected(false)
+    setPeerMicEnabled(true)
+    setPhase('calling')
+    setShots({})
+    setActiveCell(0)
+    setShooting(false)
+    setCountVal(0)
+    setFlash(false)
+    setEditorDraft(null)
+    setFinalExport(null)
+    setPresenceNotice(null)
+    setRoomError('')
+  }, [cleanupPeer])
 
   const reconnectPeer = useCallback(() => {
     const code = roomIdRef.current
@@ -1016,6 +1076,7 @@ export function useLiveRoom({
     phase,
     peerConnected,
     webrtcState,
+    hasTurn,
     remoteStream,
     remoteTrackCount,
     remoteFallbackFrame,
@@ -1031,6 +1092,7 @@ export function useLiveRoom({
     finalExport,
     createRoom,
     joinRoom,
+    leaveRoom,
     reconnectPeer,
     updateRoomSettings,
     sendMediaState,
