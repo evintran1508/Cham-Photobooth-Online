@@ -6,6 +6,11 @@ import test from 'node:test'
 import { io as clientIo } from 'socket.io-client'
 import { createPhotoboothServer } from '../server/index.mjs'
 
+const posePlan = [
+  { cells: [0, 1], images: ['pose-05'] },
+  { cells: [2, 3], images: ['pose-12', 'pose-18'] },
+]
+
 const FAKE_JPEG = Buffer.from([
   0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01,
   0x00, 0x01, 0x00, 0x00, 0xff, 0xd9,
@@ -43,13 +48,15 @@ test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        layoutId: '1x4',
+        layoutId: '1p3',
         frameId: 'pastel-pink',
-        cols: 1,
-        rows: 4,
+        cols: 3,
+        rows: 2,
+        totalCells: 4,
         filterId: 'soft-beauty',
         countdown: 3,
         aCells: [0, 2],
+        posePlan,
         contentType: 'image/jpeg',
       }),
     })
@@ -81,6 +88,8 @@ test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', 
     assert.equal(pubRes.status, 200)
     const pubJson = await pubRes.json()
     assert.equal(pubJson.status, 'waiting_b')
+    const invite = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}`).then(r => r.json())
+    assert.deepEqual(invite.posePlan, posePlan)
 
     // 5. Verify uploaded image serves with CORS headers for Canvas
     const imgRes = await fetch(`${srv.baseUrl}${uploadedA[0]}`)
@@ -178,7 +187,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     ])
 
     const created = await new Promise((resolve) => {
-      host.emit('live:create', { layoutId: '2x2', frameId: 'classic-white' }, resolve)
+      host.emit('live:create', { layoutId: '2x2', frameId: 'classic-white', cellOwners: ['host', 'guest', 'host', 'guest'], posePlan }, resolve)
     })
     assert.equal(created.ok, true)
     assert.equal(created.roomId.length, 6)
@@ -191,6 +200,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     })
     assert.equal(joined.ok, true)
     assert.equal(joined.role, 'guest')
+    assert.deepEqual(joined.settings.posePlan, posePlan)
     const joinedEv = await peerJoinedPromise
     assert.equal(joinedEv.role, 'guest')
 
@@ -198,10 +208,11 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     const settingsPromise = new Promise((resolve) => guest.on('live:settings-updated', resolve))
     host.emit('live:update-settings', {
       roomId: created.roomId,
-      settings: { editorRole: 'guest' },
+      settings: { editorRole: 'guest', posePlan: [{ cells: [0, 1], images: ['pose-24'] }, posePlan[1]] },
     })
     const updatedSettings = await settingsPromise
     assert.equal(updatedSettings.editorRole, 'guest')
+    assert.deepEqual(updatedSettings.posePlan[0].images, ['pose-24'])
 
     // Voice / media state sync
     const mediaStatePromise = new Promise((resolve) => host.on('live:peer-media-state', resolve))
@@ -268,6 +279,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
 
     // Swap turn positions between cells
     const swapPromise = new Promise((resolve) => guest.on('live:cells-swapped', resolve))
+    const swappedPoses = new Promise(resolve => guest.once('live:settings-updated', resolve))
     const nextOwners = ['guest', 'host', 'host', 'guest']
     host.emit('live:swap-cells', {
       roomId: created.roomId,
@@ -279,6 +291,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     assert.equal(swapped.from, 0)
     assert.equal(swapped.to, 1)
     assert.deepEqual(swapped.cellOwners, nextOwners)
+    assert.deepEqual((await swappedPoses).posePlan[0], { cells: [1, 0], images: ['pose-24'] })
 
     // Capture trigger sync
     const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))

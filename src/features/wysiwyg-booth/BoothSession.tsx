@@ -1,10 +1,7 @@
 import {
   Camera,
   Check,
-  Grid2x2,
-  Image as ImageIcon,
   RefreshCw,
-  Shuffle,
   SwitchCamera,
   Volume2,
   VolumeX,
@@ -16,9 +13,8 @@ import { playBeep, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
-import { PosePicker } from '../meme-pose/PosePicker'
-import { PosePromptModal } from '../meme-pose/PosePromptModal'
-import { MEME_PRESETS } from '../meme-pose/presets'
+import { PoseGuide } from '../meme-pose/PoseGuide'
+import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
 import { MobileViewfinderStage } from './MobileViewfinderStage'
 import { WysiwygFrameStage } from './WysiwygFrameStage'
 
@@ -29,7 +25,9 @@ interface BoothSessionProps {
   preFilledShots?: Record<number, string>
   finishLabel: string
   busy?: boolean
-  onFinish: (shots: Record<number, string>) => void
+  relayFirstCells?: number[]
+  sharedPoses?: PoseRound[]
+  onFinish: (shots: Record<number, string>, poses: PoseRound[]) => void
 }
 
 export function BoothSession({
@@ -38,6 +36,8 @@ export function BoothSession({
   finishLabel,
   busy = false,
   onFinish,
+  relayFirstCells,
+  sharedPoses,
 }: BoothSessionProps) {
   const {
     layoutId,
@@ -45,13 +45,10 @@ export function BoothSession({
     setCountdown,
     soundEnabled,
     setSoundEnabled,
-    memePose,
-    updateMemePose,
-    setPoseForCell,
-    shuffleAllCellPoses,
   } = useBooth()
 
   const layout = getLayout(layoutId)
+  const [rounds, setRounds] = useState(() => sharedPoses ?? buildPoseRounds(cellCount(layout), relayFirstCells))
   const [facing, setFacing] = useState<FacingMode>('user')
   const { error: cameraError, attachVideo } = useCamera(facing)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -62,8 +59,6 @@ export function BoothSession({
   const [shooting, setShooting] = useState(false)
   const [countVal, setCountVal] = useState(0)
   const [flash, setFlash] = useState(false)
-  const [promptOpen, setPromptOpen] = useState(true)
-  const [pickerOpen, setPickerOpen] = useState(false)
   const [showFullStrip, setShowFullStrip] = useState(false)
   const isMobile = useIsMobile()
 
@@ -161,50 +156,15 @@ export function BoothSession({
     for (const idx of indices) {
       if (shots[idx]) mineOnly[idx] = shots[idx]
     }
-    onFinish(mineOnly)
-  }
-
-  const allMemes = [...MEME_PRESETS, ...memePose.customMemes]
-  const activePoseId =
-    activeCell !== null ? (memePose.cellPoses[activeCell] ?? memePose.selectedId) : memePose.selectedId
-  const activeMeme = allMemes.find((m) => m.id === activePoseId) ?? allMemes[0]
-
-  const shuffleMeme = () => {
-    if (allMemes.length <= 1) return
-    const others = allMemes.filter((m) => m.id !== activeMeme?.id)
-    const next = others[Math.floor(Math.random() * others.length)]
-    if (next) {
-      if (activeCell !== null) setPoseForCell(activeCell, next.id)
-      else updateMemePose({ selectedId: next.id })
-    }
-  }
-
-  const togglePoseGuide = () => {
-    if (memePose.enabled) {
-      updateMemePose({ enabled: false })
-      setPickerOpen(false)
-    } else {
-      shuffleAllCellPoses(cellCount(layout))
-      updateMemePose({ enabled: true })
-    }
+    onFinish(mineOnly, rounds)
   }
 
   const showMobileViewfinder = isMobile && !allDone && !showFullStrip
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 pb-24 md:gap-5 md:pb-8">
-      <PosePromptModal
-        open={promptOpen}
-        onAccept={() => {
-          shuffleAllCellPoses(cellCount(layout))
-          updateMemePose({ enabled: true })
-          setPromptOpen(false)
-        }}
-        onDecline={() => {
-          updateMemePose({ enabled: false })
-          setPromptOpen(false)
-        }}
-      />
+      <PoseGuide rounds={rounds} cell={activeCell} shots={shots} shooting={shooting}
+        turnLabel={relayFirstCells ? 'Lượt của bạn' : undefined} onChange={setRounds} />
 
       {/* Brushed Silver Studio Control Strip: single-row scrollable on mobile */}
       <div className="silver-panel flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl px-3 py-2 md:flex-wrap md:justify-between md:px-3.5 md:py-2.5">
@@ -248,49 +208,7 @@ export function BoothSession({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={togglePoseGuide}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-              memePose.enabled
-                ? 'bg-[#9e1a22] text-white'
-                : 'bg-white/80 text-[#171514] ring-1 ring-black/10 hover:bg-white'
-            }`}
-          >
-            <ImageIcon className="h-3.5 w-3.5" />
-            {memePose.enabled ? 'Tắt gợi ý Pose' : 'Bật gợi ý Pose'}
-          </button>
-
-          {memePose.enabled && (
-            <>
-              <button
-                type="button"
-                onClick={shuffleMeme}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 transition hover:bg-white"
-              >
-                <Shuffle className="h-3.5 w-3.5" /> Đổi ảnh
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPickerOpen((o) => !o)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171514] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#332e2a]"
-              >
-                <Grid2x2 className="h-3.5 w-3.5" />
-                {pickerOpen ? 'Ẩn kho ảnh' : 'Chọn ảnh'}
-              </button>
-            </>
-          )}
-        </div>
       </div>
-
-      {/* Expandable Image-Only Pose Picker */}
-      {memePose.enabled && pickerOpen && (
-        <div className="w-full max-w-2xl">
-          <PosePicker activeCell={activeCell} onClose={() => setPickerOpen(false)} />
-        </div>
-      )}
 
       {cameraError && (
         <div className="silver-panel w-full max-w-md rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
@@ -315,7 +233,6 @@ export function BoothSession({
             onSelectCell={(idx) => !shooting && setSelectedCell(idx)}
             onRetakeCell={handleRetakeCell}
             onToggleFullStrip={() => setShowFullStrip(true)}
-            poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
           />
         ) : (
           <div
@@ -424,14 +341,6 @@ export function BoothSession({
             )}
           </div>
 
-          {/* Desktop full uncropped pose guide without container background */}
-          {memePose.enabled && activeMeme && (
-            <img
-              src={activeMeme.url}
-              alt=""
-              className="hidden h-auto w-full rounded-xl shadow-[0_14px_30px_rgba(0,0,0,0.42)] md:block"
-            />
-          )}
         </div>
       </div>
     </div>

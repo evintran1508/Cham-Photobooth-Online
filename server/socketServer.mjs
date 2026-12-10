@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { Server } from 'socket.io'
+import { validPosePlan } from './posePlan.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -52,6 +53,7 @@ export function attachSocketServer(httpServer, options = {}) {
             ? settings.editorRole
             : 'host',
           cellOwners: Array.isArray(settings.cellOwners) ? settings.cellOwners : null,
+          ...(validPosePlan(settings.posePlan, settings.cellOwners?.length) ? { posePlan: settings.posePlan } : {}),
         },
         shots: {},
       }
@@ -104,6 +106,8 @@ export function attachSocketServer(httpServer, options = {}) {
       const code = String(roomId || '').toUpperCase()
       const room = rooms.get(code)
       if (!room) return
+      if (!settings || typeof settings !== 'object' || !socket.rooms.has(`live:${code}`)) return
+      if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return
       room.settings = { ...room.settings, ...settings }
       socket.to(`live:${code}`).emit('live:settings-updated', room.settings)
     })
@@ -139,9 +143,18 @@ export function attachSocketServer(httpServer, options = {}) {
     socket.on('live:swap-cells', ({ roomId, from, to, cellOwners }) => {
       const code = String(roomId || '').toUpperCase()
       const room = rooms.get(code)
-      if (!room) return
+      if (!room || !socket.rooms.has(`live:${code}`)) return
+      const total = room.settings.cellOwners?.length ?? cellOwners?.length
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= total || to >= total) return
       if (Array.isArray(cellOwners)) {
         room.settings.cellOwners = cellOwners
+      }
+      if (room.settings.posePlan) {
+        room.settings.posePlan = room.settings.posePlan.map(round => ({
+          ...round,
+          cells: round.cells.map(cell => cell === from ? to : cell === to ? from : cell),
+        }))
+        io.to(`live:${code}`).emit('live:settings-updated', { posePlan: room.settings.posePlan })
       }
       socket.to(`live:${code}`).emit('live:cells-swapped', {
         from: Number(from),

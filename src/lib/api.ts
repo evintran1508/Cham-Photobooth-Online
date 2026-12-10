@@ -1,3 +1,5 @@
+import type { PoseRound } from '../features/meme-pose/presets'
+
 export interface SessionData {
   id: string
   layoutId: string
@@ -7,6 +9,7 @@ export interface SessionData {
   filterId: string
   countdown: number
   aCells: number[]
+  posePlan?: PoseRound[]
   cells: Record<number, string>
   status: 'draft' | 'waiting_b' | 'completed'
   forkedFrom?: string
@@ -52,6 +55,7 @@ export async function createRelaySession(
     totalCells: number
     filterId: string
     countdown: number
+    posePlan?: PoseRound[]
     aCells: number[]
   },
   shotDataUrls: Record<number, string>,

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 interface PosePromptModalProps {
+  online?: boolean
   open: boolean
   onAccept: () => void
   onDecline: () => void
@@ -13,7 +14,7 @@ const PREVIEW_IMAGES = [
   '/memes/pose-24.jpg',
 ]
 
-export function PosePromptModal({ open, onAccept, onDecline }: PosePromptModalProps) {
+export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromptModalProps) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -34,7 +35,7 @@ export function PosePromptModal({ open, onAccept, onDecline }: PosePromptModalPr
     >
       <div className="silver-panel w-full max-w-md rounded-3xl p-6">
         <div className="mb-5 grid grid-cols-4 gap-2">
-          {PREVIEW_IMAGES.map((src) => (
+          {(online ? PREVIEW_IMAGES : [12, 13, 18, 19].map(n => `/memes/pose-${n}.jpg`)).map((src) => (
             <img
               key={src}
               src={src}
@@ -49,8 +50,7 @@ export function PosePromptModal({ open, onAccept, onDecline }: PosePromptModalPr
             Bạn có muốn gợi ý pose không?
           </h2>
           <p className="text-sm leading-relaxed text-[#4a433d]">
-            Hệ thống sẽ hiển thị ảnh mẫu vui nhộn khác nhau cho từng tấm. Bạn luôn có thể bật hoặc
-            tắt lại bất cứ lúc nào.
+            {online ? 'Với pose đôi, hai người xem cùng một mẫu. Mỗi lượt chụp sẽ chỉ rõ bên cần làm theo.' : 'Ảnh mẫu sẽ hiện ngay cạnh phần chụp để bạn dễ nhìn khi tạo dáng.'}
           </p>
         </div>
 

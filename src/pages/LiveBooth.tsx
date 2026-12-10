@@ -3,13 +3,11 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Grid2x2,
   LogOut,
   Mic,
   MicOff,
   RefreshCw,
   Settings,
-  Shuffle,
   SwitchCamera,
   Users,
   Video,
@@ -24,9 +22,7 @@ import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
 import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoom'
-import { PosePicker } from '../features/meme-pose/PosePicker'
-import { PosePromptModal } from '../features/meme-pose/PosePromptModal'
-import { MEME_PRESETS } from '../features/meme-pose/presets'
+import { PoseGuide } from '../features/meme-pose/PoseGuide'
 import { cellCount, getLayout } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
 import { useIsMobile } from '../lib/useIsMobile'
@@ -47,10 +43,6 @@ export default function LiveBooth() {
     caption,
     soundEnabled,
     setSoundEnabled,
-    memePose,
-    updateMemePose,
-    setPoseForCell,
-    shuffleAllCellPoses,
   } = useBooth()
 
   const [facing, setFacing] = useState<FacingMode>('user')
@@ -72,8 +64,6 @@ export default function LiveBooth() {
   const [joinCode, setJoinCode] = useState(paramRoomId || '')
   const [lobbyEditorRole, setLobbyEditorRole] = useState<EditorRole>('host')
   const [copied, setCopied] = useState(false)
-  const [promptOpen, setPromptOpen] = useState(true)
-  const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [remoteVolume, setRemoteVolume] = useState(1)
   const [speakerBlocked, setSpeakerBlocked] = useState(false)
@@ -170,43 +160,8 @@ export default function LiveBooth() {
     autoJoinedRef.current = false
     setJoinCode('')
     setSettingsOpen(false)
-    setPickerOpen(false)
     setSpeakerBlocked(false)
     nav('/live', { replace: true })
-  }
-
-  const currentActiveCell =
-    live.activeCell !== null
-      ? live.liveStyle === 'split' || editableIndices.includes(live.activeCell)
-        ? live.activeCell
-        : null
-      : 0
-
-  const allMemes = [...MEME_PRESETS, ...memePose.customMemes]
-  const activePoseId =
-    currentActiveCell !== null
-      ? (memePose.cellPoses[currentActiveCell] ?? memePose.selectedId)
-      : memePose.selectedId
-  const activeMeme = allMemes.find((m) => m.id === activePoseId) ?? allMemes[0]
-
-  const shuffleMeme = () => {
-    if (allMemes.length <= 1) return
-    const others = allMemes.filter((m) => m.id !== activeMeme?.id)
-    const next = others[Math.floor(Math.random() * others.length)]
-    if (next) {
-      if (currentActiveCell !== null) setPoseForCell(currentActiveCell, next.id)
-      else updateMemePose({ selectedId: next.id })
-    }
-  }
-
-  const togglePoseGuide = () => {
-    if (memePose.enabled) {
-      updateMemePose({ enabled: false })
-      setPickerOpen(false)
-    } else {
-      shuffleAllCellPoses(total)
-      updateMemePose({ enabled: true })
-    }
   }
 
   // Lobby View
@@ -336,17 +291,14 @@ export default function LiveBooth() {
   return (
     <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-24 md:gap-4 md:pb-10">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
-      <PosePromptModal
-        open={promptOpen && live.phase === 'calling'}
-        onAccept={() => {
-          shuffleAllCellPoses(total)
-          updateMemePose({ enabled: true })
-          setPromptOpen(false)
-        }}
-        onDecline={() => {
-          updateMemePose({ enabled: false })
-          setPromptOpen(false)
-        }}
+      <PoseGuide
+        key={live.roomId}
+        rounds={live.posePlan}
+        cell={live.phase === 'calling' ? live.activeCell : null}
+        shots={live.shots}
+        shooting={live.shooting}
+        turnLabel={live.activeCell !== null && editableIndices.includes(live.activeCell) ? 'Lượt của bạn' : 'Lượt người bên kia'}
+        onChange={live.role === 'host' ? posePlan => live.updateRoomSettings({ posePlan }) : undefined}
       />
 
       {/* Compact Single-Row Top Room Bar */}
@@ -392,28 +344,6 @@ export default function LiveBooth() {
               <Volume2 className="h-3.5 w-3.5" />
               <span>Bật loa</span>
             </button>
-          )}
-
-          {live.phase === 'calling' && memePose.enabled && (
-            <>
-              <button
-                type="button"
-                onClick={shuffleMeme}
-                className="inline-flex items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Đổi ảnh</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPickerOpen((o) => !o)}
-                className="inline-flex items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 hover:bg-white"
-              >
-                <Grid2x2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{pickerOpen ? 'Ẩn kho' : 'Chọn ảnh'}</span>
-              </button>
-            </>
           )}
 
           <button
@@ -496,27 +426,6 @@ export default function LiveBooth() {
                   {EDITOR_ROLE_OPTIONS.find((o) => o.id === live.editorRole)?.label || 'Chủ phòng'}
                 </div>
               )}
-            </div>
-
-            {/* Pose Suggestion Toggle */}
-            <div className="flex items-center justify-between gap-3 border-t border-black/10 pt-4">
-              <div>
-                <div className="text-xs font-bold text-[#171514]">Gợi ý tạo dáng</div>
-                <div className="text-[11px] text-[#4a433d]">
-                  Hiển thị ảnh mẫu gợi ý pose cho mỗi ô
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={togglePoseGuide}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                  memePose.enabled
-                    ? 'bg-[#9e1a22] text-white'
-                    : 'bg-white text-[#171514] ring-1 ring-black/12'
-                }`}
-              >
-                {memePose.enabled ? 'Đang bật' : 'Đang tắt'}
-              </button>
             </div>
 
             {/* Countdown Timer */}
@@ -677,12 +586,6 @@ export default function LiveBooth() {
         </div>
       )}
 
-      {memePose.enabled && pickerOpen && live.phase === 'calling' && (
-        <div className="w-full max-w-2xl">
-          <PosePicker activeCell={currentActiveCell} onClose={() => setPickerOpen(false)} />
-        </div>
-      )}
-
       {live.phase === 'calling' ? (
         <LiveCallStage
           layout={layout}
@@ -720,7 +623,6 @@ export default function LiveBooth() {
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
           onStartEditing={live.startEditing}
-          poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
           isMobile={isMobile}
           caption={caption}
         />

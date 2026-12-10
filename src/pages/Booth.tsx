@@ -1,3 +1,4 @@
+import type { PoseRound } from '../features/meme-pose/presets'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -19,7 +20,7 @@ export default function Booth() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
-  const finish = async (shots: Record<number, string>) => {
+  const finish = async (shots: Record<number, string>, posePlan: PoseRound[]) => {
     if (!isRelay) {
       setPhotos(Array.from({ length: total }, (_, i) => shots[i]))
       nav('/edit')
@@ -39,6 +40,7 @@ export default function Booth() {
           filterId,
           countdown,
           aCells: indices,
+          posePlan,
         },
         shots,
       )
@@ -80,6 +82,7 @@ export default function Booth() {
 
       <BoothSession
         indices={indices}
+        relayFirstCells={isRelay ? indices : undefined}
         busy={busy}
         onFinish={finish}
         finishLabel={isRelay ? 'Tạo link gửi bạn' : 'Tiếp tục chỉnh sửa'}

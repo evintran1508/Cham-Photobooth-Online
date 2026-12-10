@@ -122,6 +122,8 @@ export default function Join() {
 
       <BoothSession
         indices={mine}
+        relayFirstCells={s.posePlan ? s.aCells : undefined}
+        sharedPoses={s.posePlan}
         preFilledShots={s.cells}
         busy={busy}
         onFinish={finish}

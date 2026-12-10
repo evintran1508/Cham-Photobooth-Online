@@ -1,3 +1,4 @@
+import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Socket } from 'socket.io-client'
 import { cellCount, getLayout } from '../../lib/layouts'
@@ -12,6 +13,7 @@ export type EditorRole = 'host' | 'guest' | 'both'
 export type LivePhase = 'calling' | 'editing'
 
 export interface LiveSettings {
+  posePlan?: PoseRound[]
   layoutId: string
   frameId: string
   filterId: string
@@ -157,6 +159,7 @@ export function useLiveRoom({
   const [socketConnected, setSocketConnected] = useState(false)
   const [roomId, setRoomId] = useState('')
   const [role, setRole] = useState<LiveRole | null>(null)
+  const [posePlan, setPosePlan] = useState<PoseRound[]>([])
   const [liveStyle, setLiveStyle] = useState<LiveStyle>('alternating')
   const [editorRole, setEditorRole] = useState<EditorRole>('host')
   const [cellOwners, setCellOwners] = useState<LiveRole[]>(() =>
@@ -684,6 +687,7 @@ export function useLiveRoom({
     })
 
     socket.on('live:settings-updated', (settings: Partial<LiveSettings>) => {
+      if (settings.posePlan) setPosePlan(settings.posePlan)
       if (settings.layoutId && settings.layoutId !== layoutRef.current.id) {
         setLayout(settings.layoutId)
         shotsRef.current = {}
@@ -694,7 +698,7 @@ export function useLiveRoom({
       if (settings.filterId) setFilter(settings.filterId)
       if (settings.countdown) setCountdown(settings.countdown)
       if (settings.liveStyle) setLiveStyle(settings.liveStyle)
-      if (settings.editorRole) {
+      if (settings.editorRole && settings.editorRole !== editorRoleRef.current) {
         setEditorRole(settings.editorRole)
         const label =
           settings.editorRole === 'host'
@@ -811,6 +815,7 @@ export function useLiveRoom({
       setLiveStyle(style)
       setEditorRole(initialEditorRole)
       const defaultOwners = buildDefaultCellOwners(cellCount(getLayout(layoutId)))
+      const rounds = buildPoseRounds(defaultOwners.length, style === 'alternating' ? defaultOwners.flatMap((owner, i) => owner === 'host' ? [i] : []) : undefined)
       cellOwnersRef.current = defaultOwners
       setCellOwners(defaultOwners)
       socketRef.current?.emit(
@@ -823,6 +828,7 @@ export function useLiveRoom({
           liveStyle: style,
           editorRole: initialEditorRole,
           cellOwners: defaultOwners,
+          posePlan: rounds,
         },
         (res: { ok: boolean; roomId: string; role: LiveRole; settings: LiveSettings }) => {
           if (res?.ok) {
@@ -830,6 +836,7 @@ export function useLiveRoom({
             roleRef.current = res.role
             setRoomId(res.roomId)
             setRole(res.role)
+            setPosePlan(rounds)
             setPeerConnected(false)
             setPhase('calling')
             shotsRef.current = {}
@@ -875,6 +882,7 @@ export function useLiveRoom({
               pushNotice('Đã vào phòng và kết nối với chủ phòng!', 'success')
             }
             if (res.settings) {
+              setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
               setLayout(res.settings.layoutId)
               setFrameId(res.settings.frameId)
               setFilter(res.settings.filterId)
@@ -934,6 +942,7 @@ export function useLiveRoom({
 
   const updateRoomSettings = useCallback(
     (patch: Partial<LiveSettings>) => {
+      if (patch.posePlan) setPosePlan(patch.posePlan)
       if (patch.layoutId && patch.layoutId !== layoutRef.current.id) {
         setLayout(patch.layoutId)
         shotsRef.current = {}
@@ -1094,6 +1103,7 @@ export function useLiveRoom({
     joinRoom,
     leaveRoom,
     reconnectPeer,
+    posePlan,
     updateRoomSettings,
     sendMediaState,
     triggerSyncCapture,

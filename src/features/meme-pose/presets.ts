@@ -29,3 +29,41 @@ export const MEME_PRESETS: MemePreset[] = [
   { id: 'pose-23', url: '/memes/pose-23.jpg' },
   { id: 'pose-24', url: '/memes/pose-24.jpg' },
 ]
+
+export const SOLO_IDS = ['pose-12', 'pose-13', 'pose-14', 'pose-18', 'pose-19']
+export const COUPLE_IDS = MEME_PRESETS.map((pose) => pose.id).filter((id) => !SOLO_IDS.includes(id))
+
+// One image shared by two cells is a couple pose. Two images are individual poses.
+export interface PoseRound {
+  cells: number[]
+  images: string[]
+}
+
+export function shuffled(ids: string[]) {
+  const deck = [...ids]
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[deck[i], deck[j]] = [deck[j], deck[i]]
+  }
+  return deck
+}
+
+export function buildPoseRounds(total: number, first?: number[]): PoseRound[] {
+  const cells = Array.from({ length: total }, (_, i) => i)
+  const solo = shuffled(SOLO_IDS)
+  if (!first) return cells.map((i) => ({ cells: [i], images: [solo[i % solo.length]] }))
+  const left = cells.filter((i) => first.includes(i))
+  const right = cells.filter((i) => !first.includes(i))
+  const couples = shuffled(COUPLE_IDS)
+  return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => {
+    const pair = [left[i], right[i]].filter((cell) => cell !== undefined)
+    return {
+      cells: pair,
+      images: [pair.length === 2 ? couples[i % couples.length] : solo[i % solo.length]],
+    }
+  })
+}
+
+export function poseImage(id: string) {
+  return id.startsWith('data:image/jpeg;base64,') ? id : MEME_PRESETS.find((p) => p.id === id)?.url
+}

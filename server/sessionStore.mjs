@@ -1,3 +1,4 @@
+import { validPosePlan } from './posePlan.mjs'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -117,6 +118,7 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
       totalCells: total,
       filterId: String(input.filterId || 'none').slice(0, 30),
       countdown: [3, 5, 10].includes(Number(input.countdown)) ? Number(input.countdown) : 3,
+      ...(validPosePlan(input.posePlan, total) ? { posePlan: input.posePlan } : {}),
       aCells: [...aCells].sort((a, b) => a - b),
       cells: {},
       status: 'draft',
@@ -154,7 +156,7 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
     if (!session || session.status === 'draft') {
       throw Object.assign(new Error('Session not found'), { status: 404 })
     }
-    const total = session.cols * session.rows
+    const total = session.totalCells || session.cols * session.rows
     const bCells = Array.from({ length: total }, (_, i) => i).filter((i) => !session.aCells.includes(i))
     const validType = contentType === 'image/webp' ? 'image/webp' : 'image/jpeg'
     const ext = validType === 'image/webp' ? 'webp' : 'jpg'

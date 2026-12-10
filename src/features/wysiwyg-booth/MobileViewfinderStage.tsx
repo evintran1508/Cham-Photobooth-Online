@@ -19,7 +19,6 @@ interface MobileViewfinderStageProps {
   onSelectCell?: (cellIndex: number) => void
   onRetakeCell?: (cellIndex: number) => void
   onToggleFullStrip: () => void
-  poseUrl?: string | null
 }
 
 function RemoteVideo({
@@ -70,7 +69,6 @@ export function MobileViewfinderStage({
   onSelectCell,
   onRetakeCell,
   onToggleFullStrip,
-  poseUrl,
 }: MobileViewfinderStageProps) {
   const filter = getFilter(filterId)
   const total = cellCount(layout)
@@ -85,14 +83,6 @@ export function MobileViewfinderStage({
 
   return (
     <div className="flex w-full flex-col items-center gap-2.5">
-      {/* Uncropped natural pose guide without card background */}
-      {poseUrl && (
-        <img
-          src={poseUrl}
-          alt=""
-          className="mx-auto block max-h-[21dvh] w-auto max-w-full rounded-xl shadow-[0_10px_22px_rgba(0,0,0,0.4)]"
-        />
-      )}
 
       {/* Large Focused Viewfinder */}
       <div className="silver-bezel w-full max-w-md rounded-2xl p-2">

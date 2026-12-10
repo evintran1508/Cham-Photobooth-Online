@@ -1,22 +1,8 @@
 import { create } from 'zustand'
-import { MEME_PRESETS } from './features/meme-pose/presets'
 import { cellCount, getLayout } from './lib/layouts'
 
 export type Mode = 'solo' | 'live' | 'relay'
 export type LiveStyle = 'split' | 'alternating'
-
-export interface CustomMemeItem {
-  id: string
-  url: string
-}
-
-export interface MemePoseConfig {
-  enabled: boolean
-  selectedId: string
-  /** Distinct pose id assigned per cell index so every photo gets a different pose */
-  cellPoses: Record<number, string>
-  customMemes: CustomMemeItem[]
-}
 
 const SETTINGS_KEY = 'snapora-settings-v1'
 const PHOTOS_KEY = 'snapora-photos-v1'
@@ -31,7 +17,7 @@ interface StoredSettings {
   aCells?: number[]
   caption?: string
   soundEnabled?: boolean
-  memePose?: Partial<MemePoseConfig>
+  memePose?: { enabled?: boolean }
 }
 
 function loadStoredSettings(): StoredSettings {
@@ -59,11 +45,7 @@ function saveStoredSettings(state: BoothState) {
       aCells: state.aCells,
       caption: state.caption,
       soundEnabled: state.soundEnabled,
-      memePose: {
-        enabled: state.memePose.enabled,
-        selectedId: state.memePose.selectedId,
-        cellPoses: state.memePose.cellPoses,
-      },
+      memePose: { enabled: state.poseGuideEnabled },
     }
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))
   } catch {
@@ -97,20 +79,6 @@ function saveStoredPhotos(photos: string[]) {
 export const alternate = (layoutId: string) =>
   Array.from({ length: cellCount(getLayout(layoutId)) }, (_, i) => i).filter((i) => i % 2 === 0)
 
-function buildDistinctCellPoses(total: number, customMemes: CustomMemeItem[]): Record<number, string> {
-  const pool = [...MEME_PRESETS.map((m) => m.id), ...customMemes.map((m) => m.id)]
-  const shuffled = [...pool]
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
-  }
-  const map: Record<number, string> = {}
-  for (let i = 0; i < total; i++) {
-    map[i] = shuffled[i % shuffled.length]
-  }
-  return map
-}
-
 interface BoothState {
   layoutId: string
   frameId: string
@@ -124,7 +92,7 @@ interface BoothState {
   photos: string[]
   caption: string
   soundEnabled: boolean
-  memePose: MemePoseConfig
+  poseGuideEnabled: boolean
 
   setLayout: (id: string) => void
   setFrameId: (id: string) => void
@@ -136,10 +104,7 @@ interface BoothState {
   setPhotos: (p: string[]) => void
   setCaption: (c: string) => void
   setSoundEnabled: (v: boolean) => void
-  updateMemePose: (patch: Partial<MemePoseConfig>) => void
-  setPoseForCell: (cellIndex: number, poseId: string) => void
-  shuffleAllCellPoses: (totalCells: number) => void
-  addCustomMeme: (item: CustomMemeItem, activeCell?: number | null) => void
+  setPoseGuideEnabled: (enabled: boolean) => void
 }
 
 const initial = loadStoredSettings()
@@ -167,29 +132,15 @@ export const useBooth = create<BoothState>((set) => {
     photos: loadStoredPhotos(),
     caption: initial.caption ?? 'SNAPORA · MEMORIES',
     soundEnabled: initial.soundEnabled ?? true,
-    memePose: {
-      enabled: initial.memePose?.enabled ?? false,
-      selectedId: initial.memePose?.selectedId || 'pose-01',
-      cellPoses:
-        initial.memePose?.cellPoses ||
-        buildDistinctCellPoses(cellCount(getLayout(initialLayout)), []),
-      customMemes: [],
-    },
+    poseGuideEnabled: initial.memePose?.enabled ?? false,
 
     setLayout: (layoutId) =>
-      update((state) => {
+      update(() => {
         saveStoredPhotos([])
         return {
           layoutId,
           photos: [],
           aCells: alternate(layoutId),
-          memePose: {
-            ...state.memePose,
-            cellPoses: buildDistinctCellPoses(
-              cellCount(getLayout(layoutId)),
-              state.memePose.customMemes,
-            ),
-          },
         }
       }),
     setFrameId: (frameId) => update(() => ({ frameId })),
@@ -204,40 +155,6 @@ export const useBooth = create<BoothState>((set) => {
     },
     setCaption: (caption) => update(() => ({ caption })),
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
-    updateMemePose: (patch) =>
-      update((state) => ({ memePose: { ...state.memePose, ...patch } })),
-    setPoseForCell: (cellIndex, poseId) =>
-      update((state) => ({
-        memePose: {
-          ...state.memePose,
-          enabled: true,
-          selectedId: poseId,
-          cellPoses: { ...state.memePose.cellPoses, [cellIndex]: poseId },
-        },
-      })),
-    shuffleAllCellPoses: (totalCells) =>
-      update((state) => {
-        const nextMap = buildDistinctCellPoses(totalCells, state.memePose.customMemes)
-        return {
-          memePose: {
-            ...state.memePose,
-            selectedId: nextMap[0] ?? state.memePose.selectedId,
-            cellPoses: nextMap,
-          },
-        }
-      }),
-    addCustomMeme: (item, activeCell) =>
-      update((state) => ({
-        memePose: {
-          ...state.memePose,
-          enabled: true,
-          selectedId: item.id,
-          cellPoses:
-            typeof activeCell === 'number'
-              ? { ...state.memePose.cellPoses, [activeCell]: item.id }
-              : state.memePose.cellPoses,
-          customMemes: [...state.memePose.customMemes, item],
-        },
-      })),
+    setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),
   }
 })

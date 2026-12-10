@@ -41,7 +41,6 @@ interface LiveCallStageProps {
   onToggleMic: () => void
   onSwitchCamera: () => void
   onStartEditing: () => void
-  poseUrl?: string | null
   isMobile: boolean
   caption: string
 }
@@ -193,7 +192,6 @@ export function LiveCallStage({
   onToggleMic,
   onSwitchCamera,
   onStartEditing,
-  poseUrl,
   isMobile,
   caption,
 }: LiveCallStageProps) {
@@ -324,13 +322,6 @@ export function LiveCallStage({
               </div>
             </div>
 
-            {poseUrl && (
-              <img
-                src={poseUrl}
-                alt=""
-                className="mx-auto block max-h-[18dvh] w-auto max-w-full rounded-xl shadow-[0_10px_22px_rgba(0,0,0,0.4)]"
-              />
-            )}
 
             {/* Live Printing Strip Row + Touch Turn Swap */}
             <div className="flex w-full items-center justify-center gap-2 overflow-x-auto py-0.5">
@@ -883,13 +874,6 @@ export function LiveCallStage({
           </p>
         )}
 
-        {poseUrl && (
-          <img
-            src={poseUrl}
-            alt=""
-            className="h-auto w-full max-w-[310px] rounded-xl shadow-[0_14px_30px_rgba(0,0,0,0.42)]"
-          />
-        )}
       </div>
     </div>
   )
