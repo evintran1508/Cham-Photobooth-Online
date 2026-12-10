@@ -266,6 +266,12 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     const sig = await signalPromise
     assert.equal(sig.payload.type, 'offer')
 
+    // Volatile preview-frame relay
+    const previewPromise = new Promise((resolve) => guest.on('live:peer-preview-frame', resolve))
+    host.emit('live:preview-frame', { roomId: created.roomId, frame: 'data:image/jpeg;base64,abc' })
+    const previewEv = await previewPromise
+    assert.equal(previewEv.frame, 'data:image/jpeg;base64,abc')
+
     // Capture trigger sync
     const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))
     const guestTrig = new Promise((resolve) => guest.on('live:capture-triggered', resolve))

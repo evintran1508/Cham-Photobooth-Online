@@ -23,6 +23,8 @@ interface LiveCallStageProps {
   attachLocalVideo: (el: HTMLVideoElement | null) => void
   mirrorLocal: boolean
   remoteStream: MediaStream | null
+  remoteFallbackFrame: string | null
+  onReconnectPeer: () => void
   hasAudio: boolean
   micEnabled: boolean
   peerMicEnabled: boolean
@@ -88,6 +90,8 @@ function RemoteCallVideo({
         ref={ref}
         autoPlay
         playsInline
+        onLoadedMetadata={() => ref.current?.play().catch(() => {})}
+        onCanPlay={() => ref.current?.play().catch(() => {})}
         className={className}
         style={{ transform: 'scaleX(-1)' }}
       />
@@ -104,6 +108,90 @@ function RemoteCallVideo({
   )
 }
 
+function RemotePeerFeed({
+  peerConnected,
+  webrtcState,
+  remoteStream,
+  remoteFallbackFrame,
+  onReconnectPeer,
+  compact = false,
+}: {
+  peerConnected: boolean
+  webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
+  remoteStream: MediaStream | null
+  remoteFallbackFrame: string | null
+  onReconnectPeer: () => void
+  compact?: boolean
+}) {
+  if (remoteStream && webrtcState === 'connected') {
+    return <RemoteCallVideo stream={remoteStream} />
+  }
+
+  if (remoteFallbackFrame) {
+    return (
+      <div className="relative h-full w-full">
+        <img src={remoteFallbackFrame} alt="Bạn của bạn" className="h-full w-full object-cover" />
+        {!compact && (
+          <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
+            <span className="rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#f4ccd0]">
+              Chế độ dự phòng
+            </span>
+            <button
+              type="button"
+              onClick={onReconnectPeer}
+              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-2.5 py-1 text-[10px] font-bold text-white"
+            >
+              <RefreshCw className="h-2.5 w-2.5" /> Thử P2P
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  if (remoteStream && webrtcState === 'connecting') {
+    return (
+      <div className="relative h-full w-full">
+        <RemoteCallVideo stream={remoteStream} />
+        {!compact && (
+          <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
+            Đang kết nối video...
+          </span>
+        )}
+      </div>
+    )
+  }
+
+  if (compact) {
+    return (
+      <div className="flex h-full w-full items-center justify-center p-1 text-center text-[10px] font-semibold text-white/80">
+        {webrtcState === 'failed' ? 'Lỗi P2P' : 'Đang nối...'}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-4 text-center">
+      <div className="text-sm font-bold text-white">
+        {!peerConnected
+          ? 'Đang chờ bạn của bạn tham gia...'
+          : webrtcState === 'failed'
+            ? 'Không kết nối được video trực tiếp (có thể do mạng 4G/NAT).'
+            : 'Đang kết nối video & âm thanh...'}
+      </div>
+      {peerConnected && (
+        <button
+          type="button"
+          onClick={onReconnectPeer}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Thử kết nối lại
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function LiveCallStage({
   layout,
   role,
@@ -113,6 +201,8 @@ export function LiveCallStage({
   attachLocalVideo,
   mirrorLocal,
   remoteStream,
+  remoteFallbackFrame,
+  onReconnectPeer,
   hasAudio,
   micEnabled,
   peerMicEnabled,
@@ -155,7 +245,9 @@ export function LiveCallStage({
 
   // Mobile Messenger/Zalo-style always-on video call layout
   if (isMobile) {
-    const showLocalPrimary = !remoteStream || (shooting && isMyTurn) || isMyTurn
+    const hasRemoteVisual =
+      Boolean(remoteFallbackFrame) || (Boolean(remoteStream) && webrtcState === 'connected')
+    const showLocalPrimary = !hasRemoteVisual || (shooting && isMyTurn) || isMyTurn
 
     return (
       <div className="flex w-full flex-col items-center gap-2.5">
@@ -164,7 +256,7 @@ export function LiveCallStage({
             {/* Always-On Video Theater (Primary Cam + Messenger PiP) */}
             <div className="silver-bezel w-full max-w-md rounded-2xl p-2">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                {/* Main View: Local when posing / solo-waiting, or Remote stream */}
+                {/* Main View: Local when posing / solo-waiting, or Remote stream/fallback */}
                 {showLocalPrimary ? (
                   <video
                     ref={setLocalVideoNode}
@@ -174,16 +266,29 @@ export function LiveCallStage({
                     className="h-full w-full object-cover"
                     style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                   />
-                ) : remoteStream ? (
-                  <RemoteCallVideo stream={remoteStream} />
-                ) : null}
+                ) : (
+                  <RemotePeerFeed
+                    peerConnected={peerConnected}
+                    webrtcState={webrtcState}
+                    remoteStream={remoteStream}
+                    remoteFallbackFrame={remoteFallbackFrame}
+                    onReconnectPeer={onReconnectPeer}
+                  />
+                )}
 
                 {/* PiP Floating Thumbnail for the other person */}
-                {remoteStream && (
+                {(peerConnected || remoteStream || remoteFallbackFrame) && (
                   <div className="absolute right-2.5 bottom-2.5 z-20 w-24 overflow-hidden rounded-xl bg-black/80 shadow-lg ring-2 ring-white/85">
                     <div className="aspect-[3/4] w-full">
                       {showLocalPrimary ? (
-                        <RemoteCallVideo stream={remoteStream} />
+                        <RemotePeerFeed
+                          peerConnected={peerConnected}
+                          webrtcState={webrtcState}
+                          remoteStream={remoteStream}
+                          remoteFallbackFrame={remoteFallbackFrame}
+                          onReconnectPeer={onReconnectPeer}
+                          compact
+                        />
                       ) : (
                         <video
                           ref={setLocalVideoNode}
@@ -519,19 +624,13 @@ export function LiveCallStage({
                 !allDone && !isMyTurn ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]' : 'ring-1 ring-white/12'
               }`}
             >
-              {remoteStream ? (
-                <RemoteCallVideo stream={remoteStream} />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
-                  <div className="text-sm font-bold text-white">
-                    {peerConnected
-                      ? webrtcState === 'connecting'
-                        ? 'Đang kết nối video & âm thanh...'
-                        : 'Đang chờ luồng video từ bạn...'
-                      : 'Đang chờ bạn của bạn tham gia...'}
-                  </div>
-                </div>
-              )}
+              <RemotePeerFeed
+                peerConnected={peerConnected}
+                webrtcState={webrtcState}
+                remoteStream={remoteStream}
+                remoteFallbackFrame={remoteFallbackFrame}
+                onReconnectPeer={onReconnectPeer}
+              />
 
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
                 <span>{peerRoleLabel}</span>

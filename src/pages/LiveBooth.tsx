@@ -49,6 +49,7 @@ export default function LiveBooth() {
   const {
     stream: localStream,
     error: camErr,
+    ready: camReady,
     attachVideo,
     hasAudio,
     micEnabled,
@@ -70,11 +71,17 @@ export default function LiveBooth() {
   })
 
   useEffect(() => {
-    if (paramRoomId && live.socketConnected && !live.roomId && !autoJoinedRef.current) {
+    if (
+      paramRoomId &&
+      live.socketConnected &&
+      !live.roomId &&
+      !autoJoinedRef.current &&
+      (camReady || Boolean(camErr))
+    ) {
       autoJoinedRef.current = true
       live.joinRoom(paramRoomId)
     }
-  }, [live, paramRoomId])
+  }, [camErr, camReady, live, paramRoomId])
 
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
@@ -290,20 +297,36 @@ export default function LiveBooth() {
 
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-              live.remoteStream
+              live.webrtcState === 'connected'
                 ? 'bg-emerald-100 text-emerald-950'
-                : live.peerConnected
-                  ? 'bg-amber-100 text-amber-950'
-                  : 'bg-white/85 text-[#4a433d]'
+                : live.peerConnected && live.remoteFallbackFrame
+                  ? 'bg-emerald-100 text-emerald-950'
+                  : live.peerConnected
+                    ? 'bg-amber-100 text-amber-950'
+                    : 'bg-white/85 text-[#4a433d]'
             }`}
           >
             <Wifi className="h-3.5 w-3.5" />
-            {live.remoteStream
-              ? '2/2 · Đã vào phòng & đang gọi'
-              : live.peerConnected
-                ? '2/2 · Bạn đã vào phòng'
-                : '1/2 · Chờ bạn'}
+            {live.webrtcState === 'connected'
+              ? '2/2 · Đang gọi trực tiếp'
+              : live.peerConnected && live.remoteFallbackFrame
+                ? '2/2 · Đã vào phòng (Dự phòng)'
+                : live.peerConnected && live.webrtcState === 'failed'
+                  ? '2/2 · Mạng chặn P2P'
+                  : live.peerConnected
+                    ? '2/2 · Đang kết nối video...'
+                    : '1/2 · Chờ bạn'}
           </span>
+
+          {live.peerConnected && live.webrtcState !== 'connected' && (
+            <button
+              type="button"
+              onClick={live.reconnectPeer}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#9e1a22] ring-1 ring-black/10 transition hover:bg-white"
+            >
+              <RefreshCw className="h-3 w-3" /> Kết nối lại
+            </button>
+          )}
 
           <span className="shrink-0 rounded-full bg-white/75 px-3 py-1 text-[11px] font-bold text-[#171514] ring-1 ring-black/10">
             {layout.label}
@@ -462,6 +485,8 @@ export default function LiveBooth() {
           attachLocalVideo={attachVideo}
           mirrorLocal={facing === 'user'}
           remoteStream={live.remoteStream}
+          remoteFallbackFrame={live.remoteFallbackFrame}
+          onReconnectPeer={live.reconnectPeer}
           hasAudio={hasAudio}
           micEnabled={micEnabled}
           peerMicEnabled={live.peerMicEnabled}

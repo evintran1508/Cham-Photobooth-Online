@@ -55,7 +55,25 @@ function getIceServers(): RTCIceServer[] {
   return [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
   ]
+}
+
+function captureTinyPreview(video: HTMLVideoElement): string | null {
+  if (!video || video.videoWidth === 0 || video.videoHeight === 0) return null
+  const width = 320
+  const aspect = video.videoWidth / video.videoHeight
+  const height = Math.round(width / aspect)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.translate(width, 0)
+  ctx.scale(-1, 1)
+  ctx.drawImage(video, 0, 0, width, height)
+  return canvas.toDataURL('image/jpeg', 0.55)
 }
 
 export function useLiveRoom({
@@ -85,6 +103,7 @@ export function useLiveRoom({
   const [peerConnected, setPeerConnected] = useState(false)
   const [webrtcState, setWebrtcState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
+  const [remoteFallbackFrame, setRemoteFallbackFrame] = useState<string | null>(null)
   const [peerMicEnabled, setPeerMicEnabled] = useState(true)
   const [roomError, setRoomError] = useState('')
   const [presenceNotice, setPresenceNotice] = useState<PresenceNotice | null>(null)
@@ -103,8 +122,13 @@ export function useLiveRoom({
   const socketRef = useRef<Socket | null>(null)
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const inboundStreamRef = useRef<MediaStream | null>(null)
+  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([])
+  const makingOfferRef = useRef(false)
+  const ignoreOfferRef = useRef(false)
+
   const localStreamRef = useRef<MediaStream | null>(localStream)
   const remoteStreamRef = useRef<MediaStream | null>(null)
+  const remoteFallbackFrameRef = useRef<string | null>(null)
   const clockOffsetRef = useRef(0)
   const peerShotsRef = useRef<Record<string, string>>({})
   const peerWaitersRef = useRef<Record<string, (dataUrl: string) => void>>({})
@@ -124,6 +148,7 @@ export function useLiveRoom({
   useEffect(() => {
     localStreamRef.current = localStream
     remoteStreamRef.current = remoteStream
+    remoteFallbackFrameRef.current = remoteFallbackFrame
     roleRef.current = role
     roomIdRef.current = roomId
     liveStyleRef.current = liveStyle
@@ -142,6 +167,7 @@ export function useLiveRoom({
     localStream,
     onFinishedPhotos,
     outgoingRetakeCell,
+    remoteFallbackFrame,
     remoteStream,
     role,
     roomId,
@@ -157,11 +183,24 @@ export function useLiveRoom({
     }, 5000)
   }, [])
 
+  const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
+    if (!pc.remoteDescription || pendingCandidatesRef.current.length === 0) return
+    const queued = [...pendingCandidatesRef.current]
+    pendingCandidatesRef.current = []
+    for (const candidate of queued) {
+      await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {})
+    }
+  }, [])
+
   const cleanupPeer = useCallback(() => {
     pcRef.current?.close()
     pcRef.current = null
     inboundStreamRef.current = null
+    pendingCandidatesRef.current = []
+    makingOfferRef.current = false
+    ignoreOfferRef.current = false
     setRemoteStream(null)
+    setRemoteFallbackFrame(null)
     setWebrtcState('idle')
   }, [])
 
@@ -189,6 +228,24 @@ export function useLiveRoom({
       setRemoteStream(new MediaStream(target.getTracks()))
     }
 
+    pc.onnegotiationneeded = async () => {
+      if (roleRef.current !== 'host' && !pc.remoteDescription) return
+      try {
+        makingOfferRef.current = true
+        const offer = await pc.createOffer()
+        if (pc.signalingState !== 'stable') return
+        await pc.setLocalDescription(offer)
+        socketRef.current?.emit('live:signal', {
+          roomId: code,
+          payload: { type: 'offer', sdp: pc.localDescription },
+        })
+      } catch {
+        // ignore negotiation errors
+      } finally {
+        makingOfferRef.current = false
+      }
+    }
+
     pc.onicecandidate = (ev) => {
       if (ev.candidate) {
         socketRef.current?.emit('live:signal', {
@@ -198,12 +255,26 @@ export function useLiveRoom({
       }
     }
 
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected') setWebrtcState('connected')
-      else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+    const syncConnectionState = () => {
+      const ic = pc.iceConnectionState
+      const cs = pc.connectionState
+      if (ic === 'connected' || ic === 'completed' || cs === 'connected') {
+        setWebrtcState('connected')
+        setRemoteFallbackFrame(null)
+      } else if (ic === 'failed' || cs === 'failed' || cs === 'closed') {
         setWebrtcState('failed')
+        if (roleRef.current === 'host' && typeof pc.restartIce === 'function') {
+          pc.restartIce()
+        }
+      } else if (ic === 'disconnected') {
+        setWebrtcState('failed')
+      } else if (ic === 'checking') {
+        setWebrtcState('connecting')
       }
     }
+
+    pc.oniceconnectionstatechange = syncConnectionState
+    pc.onconnectionstatechange = syncConnectionState
 
     pcRef.current = pc
     return pc
@@ -227,6 +298,7 @@ export function useLiveRoom({
     })
 
     if (addedTrack && peerConnected && roomId && pc.signalingState === 'stable') {
+      makingOfferRef.current = true
       pc.createOffer()
         .then((offer) => pc.setLocalDescription(offer).then(() => offer))
         .then((offer) => {
@@ -236,8 +308,32 @@ export function useLiveRoom({
           })
         })
         .catch(() => {})
+        .finally(() => {
+          makingOfferRef.current = false
+        })
     }
   }, [localStream, peerConnected, roomId])
+
+  // Socket.IO Volatile Live Video Fallback when strict 4G/NAT blocks P2P ICE
+  useEffect(() => {
+    if (!peerConnected || !roomId || webrtcState === 'connected') return
+    let intervalId: number | null = null
+    const graceId = window.setTimeout(() => {
+      intervalId = window.setInterval(() => {
+        const vid = localVideoRef.current
+        if (!vid) return
+        const frame = captureTinyPreview(vid)
+        if (frame) {
+          socketRef.current?.emit('live:preview-frame', { roomId, frame })
+        }
+      }, 260)
+    }, 3000)
+
+    return () => {
+      window.clearTimeout(graceId)
+      if (intervalId !== null) window.clearInterval(intervalId)
+    }
+  }, [localVideoRef, peerConnected, roomId, webrtcState])
 
   const waitForPeerShot = useCallback((key: string, timeoutMs = 5000): Promise<string | null> => {
     const existing = peerShotsRef.current[key]
@@ -259,14 +355,15 @@ export function useLiveRoom({
 
   const captureFromRemoteVideoFallback = useCallback((aspect: number): string | null => {
     const stream = remoteStreamRef.current
-    if (!stream) return null
-    const track = stream.getVideoTracks()[0]
-    if (!track) return null
-    const temp = document.createElement('video')
-    temp.srcObject = stream
-    temp.muted = true
-    if (temp.videoWidth === 0) return null
-    return captureVideoFrame(temp, aspect, 900, true)
+    if (stream && stream.getVideoTracks().length > 0) {
+      const temp = document.createElement('video')
+      temp.srcObject = stream
+      temp.muted = true
+      if (temp.videoWidth > 0) {
+        return captureVideoFrame(temp, aspect, 900, true)
+      }
+    }
+    return remoteFallbackFrameRef.current
   }, [])
 
   const executeSynchronizedCapture = useCallback(
@@ -417,25 +514,60 @@ export function useLiveRoom({
       const code = roomIdRef.current
       if (!code) return
       const pc = ensurePeerConnection(code)
-      const offer = await pc.createOffer()
-      await pc.setLocalDescription(offer)
-      socket.emit('live:signal', { roomId: code, payload: { type: 'offer', sdp: offer } })
+      try {
+        makingOfferRef.current = true
+        const offer = await pc.createOffer()
+        await pc.setLocalDescription(offer)
+        socket.emit('live:signal', {
+          roomId: code,
+          payload: { type: 'offer', sdp: pc.localDescription },
+        })
+      } catch {
+        // ignore offer collision
+      } finally {
+        makingOfferRef.current = false
+      }
     })
 
-    socket.on('live:signal', async ({ payload }) => {
-      const code = roomIdRef.current
-      if (!code) return
+    socket.on('live:signal', async ({ roomId: msgRoomId, payload }) => {
+      const code = roomIdRef.current || msgRoomId
+      if (!code || !payload) return
       const pc = ensurePeerConnection(code)
-      if (payload.type === 'offer') {
-        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp))
-        const answer = await pc.createAnswer()
-        await pc.setLocalDescription(answer)
-        socket.emit('live:signal', { roomId: code, payload: { type: 'answer', sdp: answer } })
-      } else if (payload.type === 'answer') {
-        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp))
-      } else if (payload.type === 'candidate' && payload.candidate) {
-        await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {})
+
+      try {
+        if (payload.type === 'offer' || payload.type === 'answer') {
+          const polite = roleRef.current === 'guest'
+          const offerCollision =
+            payload.type === 'offer' && (makingOfferRef.current || pc.signalingState !== 'stable')
+          ignoreOfferRef.current = !polite && offerCollision
+          if (ignoreOfferRef.current) return
+
+          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp))
+          await flushPendingCandidates(pc)
+
+          if (payload.type === 'offer') {
+            const answer = await pc.createAnswer()
+            await pc.setLocalDescription(answer)
+            socket.emit('live:signal', {
+              roomId: code,
+              payload: { type: 'answer', sdp: pc.localDescription },
+            })
+          }
+        } else if (payload.type === 'candidate' && payload.candidate) {
+          if (ignoreOfferRef.current) return
+          if (!pc.remoteDescription) {
+            pendingCandidatesRef.current.push(payload.candidate)
+          } else {
+            await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {})
+          }
+        }
+      } catch {
+        // ignore transient WebRTC negotiation mismatch
       }
+    })
+
+    socket.on('live:peer-preview-frame', ({ frame }: { frame: string }) => {
+      if (frame) setRemoteFallbackFrame(frame)
     })
 
     socket.on('live:settings-updated', (settings: Partial<LiveSettings>) => {
@@ -538,7 +670,16 @@ export function useLiveRoom({
       cleanupPeer()
       socket.disconnect()
     }
-  }, [cleanupPeer, ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout])
+  }, [
+    cleanupPeer,
+    ensurePeerConnection,
+    flushPendingCandidates,
+    pushNotice,
+    setCountdown,
+    setFilter,
+    setFrameId,
+    setLayout,
+  ])
 
   const createRoom = useCallback(
     (style: LiveStyle = 'alternating', initialEditorRole: EditorRole = 'host') => {
@@ -550,6 +691,8 @@ export function useLiveRoom({
         { layoutId, frameId, filterId, countdown, liveStyle: style, editorRole: initialEditorRole },
         (res: { ok: boolean; roomId: string; role: LiveRole; settings: LiveSettings }) => {
           if (res?.ok) {
+            roomIdRef.current = res.roomId
+            roleRef.current = res.role
             setRoomId(res.roomId)
             setRole(res.role)
             setPeerConnected(false)
@@ -584,6 +727,8 @@ export function useLiveRoom({
             return
           }
           if (res.roomId && res.role) {
+            roomIdRef.current = res.roomId
+            roleRef.current = res.role
             setRoomId(res.roomId)
             setRole(res.role)
             const hostPresent = Boolean(res.hasHost)
@@ -610,6 +755,26 @@ export function useLiveRoom({
     },
     [ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
   )
+
+  const reconnectPeer = useCallback(async () => {
+    const code = roomIdRef.current
+    if (!code) return
+    cleanupPeer()
+    const pc = ensurePeerConnection(code)
+    try {
+      makingOfferRef.current = true
+      const offer = await pc.createOffer({ iceRestart: true })
+      await pc.setLocalDescription(offer)
+      socketRef.current?.emit('live:signal', {
+        roomId: code,
+        payload: { type: 'offer', sdp: pc.localDescription },
+      })
+    } catch {
+      // ignore error
+    } finally {
+      makingOfferRef.current = false
+    }
+  }, [cleanupPeer, ensurePeerConnection])
 
   const updateRoomSettings = useCallback(
     (patch: Partial<LiveSettings>) => {
@@ -750,6 +915,7 @@ export function useLiveRoom({
     peerConnected,
     webrtcState,
     remoteStream,
+    remoteFallbackFrame,
     peerMicEnabled,
     roomError,
     presenceNotice,
@@ -764,6 +930,7 @@ export function useLiveRoom({
     finalExport,
     createRoom,
     joinRoom,
+    reconnectPeer,
     updateRoomSettings,
     sendMediaState,
     triggerSyncCapture,

@@ -90,7 +90,13 @@ export function attachSocketServer(httpServer, options = {}) {
     socket.on('live:signal', ({ roomId, payload }) => {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
-      socket.to(`live:${code}`).emit('live:signal', { from: socket.id, payload })
+      socket.to(`live:${code}`).emit('live:signal', { from: socket.id, roomId: code, payload })
+    })
+
+    socket.on('live:preview-frame', ({ roomId, frame }) => {
+      const code = String(roomId || '').toUpperCase()
+      if (!rooms.has(code) || typeof frame !== 'string' || frame.length > 120_000) return
+      socket.volatile.to(`live:${code}`).emit('live:peer-preview-frame', { frame })
     })
 
     socket.on('live:update-settings', ({ roomId, settings }) => {
