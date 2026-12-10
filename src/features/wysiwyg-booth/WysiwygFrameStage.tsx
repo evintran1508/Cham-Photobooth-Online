@@ -104,7 +104,7 @@ export function WysiwygFrameStage({
   }, [activeCell])
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex w-full flex-col items-center">
       <div
         className="relative w-full overflow-hidden rounded-sm shadow-[0_14px_32px_rgba(0,0,0,0.45)] ring-1 ring-black/15 transition-colors duration-200"
         style={{

@@ -50,24 +50,24 @@ export default function Booth() {
   }
 
   return (
-    <section className="space-y-5 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
+    <section className="space-y-3 md:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-0.5">
           <button
             type="button"
             onClick={() => nav('/setup')}
-            className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[#f4ccd0] transition hover:text-white"
+            className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-[#f4ccd0] transition hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Đổi khung ảnh
           </button>
-          <h1 className="text-2xl font-bold tracking-[-0.02em] text-white sm:text-3xl">
+          <h1 className="text-lg font-bold tracking-[-0.02em] text-white sm:text-3xl">
             {isRelay
               ? `Chụp phần của bạn (${indices.length}/${total} ô)`
               : 'Căn góc và tạo dáng'}
           </h1>
         </div>
 
-        <span className="silver-panel rounded-full px-3.5 py-1.5 text-xs font-bold">
+        <span className="silver-panel rounded-full px-3 py-1 text-xs font-bold sm:px-3.5 sm:py-1.5">
           {layout.label}
         </span>
       </div>

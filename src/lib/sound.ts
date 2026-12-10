@@ -1,5 +1,7 @@
 let audioCtx: AudioContext | null = null
 let shutterAudio: HTMLAudioElement | null = null
+let shutterBuffer: AudioBuffer | null = null
+let shutterFetchStarted = false
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -22,6 +24,22 @@ function getShutterAudio(): HTMLAudioElement | null {
     shutterAudio.preload = 'auto'
   }
   return shutterAudio
+}
+
+/**
+ * Unlocks Web Audio inside a user gesture so iOS/Android timers play cleanly after countdown.
+ */
+export function unlockAudio() {
+  const ctx = getAudioContext()
+  if (!ctx || shutterFetchStarted) return
+  shutterFetchStarted = true
+  fetch('/sounds/shutter.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch failed'))))
+    .then((buf) => ctx.decodeAudioData(buf))
+    .then((decoded) => {
+      shutterBuffer = decoded
+    })
+    .catch(() => {})
 }
 
 export function playBeep(high = false, enabled = true) {
@@ -58,12 +76,30 @@ function playFallbackClick() {
 }
 
 /**
- * Plays the user-uploaded shutter audio clip (/sounds/shutter.mp3).
+ * Plays the shutter sound via decoded Web Audio buffer (mobile-safe) with HTMLAudio fallback.
  */
 export function playShutter(enabled = true) {
+  if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    navigator.vibrate?.(25)
+  }
   if (!enabled) return
+  const ctx = getAudioContext()
+  if (ctx && shutterBuffer) {
+    try {
+      const src = ctx.createBufferSource()
+      src.buffer = shutterBuffer
+      src.connect(ctx.destination)
+      src.start()
+      return
+    } catch {
+      // fall through to HTMLAudio
+    }
+  }
   const base = getShutterAudio()
-  if (!base) return
+  if (!base) {
+    playFallbackClick()
+    return
+  }
   try {
     const instance = base.cloneNode(true) as HTMLAudioElement
     instance.volume = 1

@@ -97,12 +97,12 @@ export default function Join() {
   }
 
   return (
-    <section className="space-y-5 pb-10">
+    <section className="space-y-3 md:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold tracking-[-0.02em] text-white sm:text-3xl">
+        <h1 className="text-lg font-bold tracking-[-0.02em] text-white sm:text-3xl">
           Nửa còn lại là của bạn
         </h1>
-        <span className="silver-panel rounded-full px-3.5 py-1.5 text-xs font-bold tabular-nums">
+        <span className="silver-panel rounded-full px-3 py-1 text-xs font-bold tabular-nums sm:px-3.5 sm:py-1.5">
           Chụp {mine.length}/{total} ô
         </span>
       </div>

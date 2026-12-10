@@ -15,15 +15,22 @@ export function useCamera(facingMode: FacingMode = 'user') {
     let active = true
     let localStream: MediaStream | null = null
 
-    navigator.mediaDevices
-      .getUserMedia({
-        video: {
-          facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 960 },
-        },
-        audio: false,
-      })
+    const openCamera = async () => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 960 },
+          },
+          audio: false,
+        })
+      } catch {
+        return navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+      }
+    }
+
+    openCamera()
       .then((s) => {
         if (!active) {
           s.getTracks().forEach((t) => t.stop())
@@ -48,7 +55,11 @@ export function useCamera(facingMode: FacingMode = 'user') {
 
   const attachVideo = useCallback(
     (el: HTMLVideoElement | null) => {
-      if (el && stream && el.srcObject !== stream) {
+      if (!el) return
+      el.playsInline = true
+      el.setAttribute('playsinline', 'true')
+      el.muted = true
+      if (stream && el.srcObject !== stream) {
         el.srcObject = stream
         el.play().catch(() => {})
       }
