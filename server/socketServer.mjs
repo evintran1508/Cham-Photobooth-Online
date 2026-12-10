@@ -12,8 +12,9 @@ function generateRoomCode(length = 6) {
   return out
 }
 
-export function attachSocketServer(httpServer) {
+export function attachSocketServer(httpServer, options = {}) {
   const io = new Server(httpServer, {
+    path: options.path || '/socket.io',
     cors: { origin: '*' },
     maxHttpBufferSize: 10 * 1024 * 1024,
   })
