@@ -1,7 +1,5 @@
 import {
   Camera,
-  Check,
-  Copy,
   LayoutGrid,
   Mic,
   MicOff,
@@ -19,7 +17,6 @@ import type { LiveRole } from './useLiveRoom'
 interface LiveCallStageProps {
   layout: Layout
   role: LiveRole | null
-  roomId: string
   peerConnected: boolean
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   localVideoRef: React.RefObject<HTMLVideoElement | null>
@@ -43,8 +40,6 @@ interface LiveCallStageProps {
   onToggleMic: () => void
   onSwitchCamera: () => void
   onStartEditing: () => void
-  onCopyInvite: () => void
-  copied: boolean
   poseUrl?: string | null
   isMobile: boolean
   caption: string
@@ -112,7 +107,6 @@ function RemoteCallVideo({
 export function LiveCallStage({
   layout,
   role,
-  roomId,
   peerConnected,
   webrtcState,
   localVideoRef,
@@ -136,8 +130,6 @@ export function LiveCallStage({
   onToggleMic,
   onSwitchCamera,
   onStartEditing,
-  onCopyInvite,
-  copied,
   poseUrl,
   isMobile,
   caption,
@@ -530,24 +522,14 @@ export function LiveCallStage({
               {remoteStream ? (
                 <RemoteCallVideo stream={remoteStream} />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-4 text-center">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
                   <div className="text-sm font-bold text-white">
                     {peerConnected
                       ? webrtcState === 'connecting'
                         ? 'Đang kết nối video & âm thanh...'
                         : 'Đang chờ luồng video từ bạn...'
-                      : `Đang chờ bạn vào phòng ${roomId}`}
+                      : 'Đang chờ bạn của bạn tham gia...'}
                   </div>
-                  {!peerConnected && (
-                    <button
-                      type="button"
-                      onClick={onCopyInvite}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copied ? 'Đã copy link mời' : 'Copy link gửi bạn'}
-                    </button>
-                  )}
                 </div>
               )}
 

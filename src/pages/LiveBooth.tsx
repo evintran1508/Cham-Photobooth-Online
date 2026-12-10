@@ -21,7 +21,7 @@ import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoo
 import { PosePicker } from '../features/meme-pose/PosePicker'
 import { PosePromptModal } from '../features/meme-pose/PosePromptModal'
 import { MEME_PRESETS } from '../features/meme-pose/presets'
-import { cellCount, getLayout, LAYOUTS } from '../lib/layouts'
+import { cellCount, getLayout } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useBooth } from '../store'
@@ -269,9 +269,24 @@ export default function LiveBooth() {
       {/* Top Room Header Bar */}
       <div className="silver-panel flex w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl px-3 py-2 md:flex-wrap md:justify-between md:p-3.5">
         <div className="flex shrink-0 items-center gap-2">
-          <span className="shrink-0 rounded-full bg-[#171514] px-3 py-1 font-mono text-xs font-bold tracking-wider text-white">
-            {live.roomId}
-          </span>
+          {/* Single Location for Room Code + Copy Invite Link */}
+          <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171514] p-0.5 pl-3">
+            <span className="font-mono text-xs font-bold tracking-wider text-white">
+              {live.roomId}
+            </span>
+            <button
+              type="button"
+              onClick={copyLink}
+              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white hover:text-[#171514]"
+            >
+              {copied ? (
+                <Check className="h-3 w-3 text-emerald-300" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              {copied ? 'Đã copy' : 'Copy link mời'}
+            </button>
+          </div>
 
           <span
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
@@ -287,47 +302,31 @@ export default function LiveBooth() {
               ? '2/2 · Đã vào phòng & đang gọi'
               : live.peerConnected
                 ? '2/2 · Bạn đã vào phòng'
-                : '1/2 · Đang chờ bạn vào link'}
+                : '1/2 · Chờ bạn'}
+          </span>
+
+          <span className="shrink-0 rounded-full bg-white/75 px-3 py-1 text-[11px] font-bold text-[#171514] ring-1 ring-black/10">
+            {layout.label}
           </span>
 
           {live.phase === 'calling' && (
-            <>
-              <div className="inline-flex shrink-0 gap-0.5 rounded-full bg-[#c4bdb4] p-0.5">
-                {LAYOUTS.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    disabled={live.shooting}
-                    onClick={() => live.updateRoomSettings({ layoutId: l.id })}
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums transition disabled:opacity-50 ${
-                      layoutId === l.id
-                        ? 'bg-white text-[#171514] shadow-xs'
-                        : 'text-[#332e2a] hover:text-[#171514]'
-                    }`}
-                  >
-                    {l.id}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex shrink-0 rounded-full bg-[#c4bdb4] p-0.5">
-                {[3, 5, 10].map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    disabled={live.shooting}
-                    onClick={() => live.updateRoomSettings({ countdown: sec })}
-                    className={`rounded-full px-2 py-1 text-[11px] font-bold tabular-nums transition ${
-                      countdown === sec
-                        ? 'bg-white text-[#171514] shadow-xs'
-                        : 'text-[#332e2a] hover:text-[#171514]'
-                    }`}
-                  >
-                    {sec}s
-                  </button>
-                ))}
-              </div>
-            </>
+            <div className="inline-flex shrink-0 rounded-full bg-[#c4bdb4] p-0.5">
+              {[3, 5, 10].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  disabled={live.shooting}
+                  onClick={() => live.updateRoomSettings({ countdown: sec })}
+                  className={`rounded-full px-2 py-1 text-[11px] font-bold tabular-nums transition ${
+                    countdown === sec
+                      ? 'bg-white text-[#171514] shadow-xs'
+                      : 'text-[#332e2a] hover:text-[#171514]'
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -396,19 +395,6 @@ export default function LiveBooth() {
               )}
             </>
           )}
-
-          <button
-            type="button"
-            onClick={copyLink}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#171514] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#9e1a22]"
-          >
-            {copied ? (
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
-            ) : (
-              <Copy className="h-3.5 w-3.5" />
-            )}
-            {copied ? 'Đã copy link' : 'Copy link mời'}
-          </button>
         </div>
       </div>
 
@@ -470,7 +456,6 @@ export default function LiveBooth() {
         <LiveCallStage
           layout={layout}
           role={live.role}
-          roomId={live.roomId}
           peerConnected={live.peerConnected}
           webrtcState={live.webrtcState}
           localVideoRef={localVideoRef}
@@ -500,8 +485,6 @@ export default function LiveBooth() {
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
           onStartEditing={live.startEditing}
-          onCopyInvite={copyLink}
-          copied={copied}
           poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
           isMobile={isMobile}
           caption={caption}
