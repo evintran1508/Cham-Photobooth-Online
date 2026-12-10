@@ -21,9 +21,13 @@ function TopBar() {
           className="inline-flex shrink-0 flex-col items-center gap-1 rounded-lg px-1"
         >
           <img src="/cham-wordmark.png" alt="" width={282} height={108} className="h-8 w-auto sm:h-9" />
-          <span className="text-[10px] leading-none font-semibold tracking-wider text-[#f4ccd0] uppercase">
-            Photobooth Online
-          </span>
+          <img
+            src="/cham-photobooth-online.png"
+            alt=""
+            width={373}
+            height={22}
+            className="h-auto w-30 sm:w-32"
+          />
         </Link>
 
         {!onLive && (
