@@ -1,6 +1,11 @@
 import { renderFilteredImage, type PhotoFilter } from './filters'
-import { drawFrameBackground, drawFrameForeground, type FrameTheme } from './frames'
-import { cellCount, FOOTER, PAD, stripSize, type Layout } from './layouts'
+import {
+  drawFrameBackground,
+  drawFrameForeground,
+  getFrameGeometry,
+  type FrameTheme,
+} from './frames'
+import { FOOTER, PAD, type Layout } from './layouts'
 
 export interface RenderStripInput {
   layout: Layout
@@ -10,6 +15,7 @@ export interface RenderStripInput {
   order?: number[]
   caption: string
   dateText: string
+  decorSeed?: number
   pixelRatio?: number
 }
 
@@ -34,13 +40,14 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     order,
     caption,
     dateText,
+    decorSeed,
     pixelRatio = 2,
   } = input
 
   await document.fonts?.ready.catch(() => {})
 
-  const { width, height } = stripSize(layout)
-  const total = cellCount(layout)
+  const { width, height, cells } = getFrameGeometry(layout, frame)
+  const total = cells.length
 
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * pixelRatio)
@@ -52,11 +59,16 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
   // 1. Frame Background
   drawFrameBackground(ctx, frame, width, height)
 
-  // 2. Load & draw filtered photo cells (supports arbitrary big/small cell sizes!)
-  const loaded = await Promise.all(photos.map((src) => loadImageSafe(src)))
+  // 2. Load & draw filtered photo cells
+  const [loaded, overlayImg] = await Promise.all([
+    Promise.all(photos.map((src) => loadImageSafe(src))),
+    frame.kind === 'special' && frame.overlayUrl
+      ? loadImageSafe(frame.overlayUrl)
+      : Promise.resolve(null),
+  ])
 
   for (let i = 0; i < total; i++) {
-    const cell = layout.cells[i]
+    const cell = cells[i]
     const photoIdx = order ? order[i] : i
     const img = loaded[photoIdx]
     if (!img || !cell) continue
@@ -85,21 +97,24 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     ctx.restore()
   }
 
-  // 3. Frame Foreground Decorations
-  drawFrameForeground(ctx, frame, width, height, layout)
+  // 3. Frame Foreground Overlay or Solid Stamps + Footer
+  if (frame.kind === 'special' && overlayImg) {
+    ctx.drawImage(overlayImg, 0, 0, width, height)
+  } else {
+    drawFrameForeground(ctx, frame, width, height, layout, { dateText, seed: decorSeed })
 
-  // 4. Caption + Date footer
-  ctx.save()
-  ctx.fillStyle = frame.fg
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
-  ctx.font = '800 32px "Be Vietnam Pro", sans-serif'
-  ctx.fillText(caption || 'SNAPORA · MEMORIES', width / 2, height - FOOTER + 16, width - PAD * 2)
+    ctx.save()
+    ctx.fillStyle = frame.fg
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    ctx.font = '800 32px "Be Vietnam Pro", sans-serif'
+    ctx.fillText(caption || 'CHẠM · MEMORIES', width / 2, height - FOOTER + 16, width - PAD * 2)
 
-  ctx.globalAlpha = 0.72
-  ctx.font = '600 18px "Be Vietnam Pro", sans-serif'
-  ctx.fillText(dateText, width / 2, height - FOOTER + 60, width - PAD * 2)
-  ctx.restore()
+    ctx.globalAlpha = 0.72
+    ctx.font = '600 18px "Be Vietnam Pro", sans-serif'
+    ctx.fillText(dateText, width / 2, height - FOOTER + 60, width - PAD * 2)
+    ctx.restore()
+  }
 
   return canvas
 }

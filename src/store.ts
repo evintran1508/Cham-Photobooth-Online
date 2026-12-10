@@ -4,8 +4,10 @@ import { cellCount, getLayout } from './lib/layouts'
 export type Mode = 'solo' | 'live' | 'relay'
 export type LiveStyle = 'split' | 'alternating'
 
-const SETTINGS_KEY = 'snapora-settings-v1'
-const PHOTOS_KEY = 'snapora-photos-v1'
+const SETTINGS_KEY = 'cham-settings-v1'
+const LEGACY_SETTINGS_KEY = 'snapora-settings-v1'
+const PHOTOS_KEY = 'cham-photos-v1'
+const LEGACY_PHOTOS_KEY = 'snapora-photos-v1'
 
 interface StoredSettings {
   layoutId?: string
@@ -23,10 +25,16 @@ interface StoredSettings {
 function loadStoredSettings(): StoredSettings {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(SETTINGS_KEY)
+    const raw =
+      window.localStorage.getItem(SETTINGS_KEY) ?? window.localStorage.getItem(LEGACY_SETTINGS_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    if (!parsed || typeof parsed !== 'object') return {}
+    const settings = parsed as StoredSettings
+    if (settings.caption === 'SNAPORA · MEMORIES') {
+      settings.caption = 'CHẠM · MEMORIES'
+    }
+    return settings
   } catch {
     return {}
   }
@@ -56,7 +64,8 @@ function saveStoredSettings(state: BoothState) {
 function loadStoredPhotos(): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.sessionStorage.getItem(PHOTOS_KEY)
+    const raw =
+      window.sessionStorage.getItem(PHOTOS_KEY) ?? window.sessionStorage.getItem(LEGACY_PHOTOS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
@@ -120,7 +129,7 @@ export const useBooth = create<BoothState>((set) => {
 
   return {
     layoutId: initialLayout,
-    frameId: initial.frameId || 'classic-white',
+    frameId: initial.frameId || 'solid-white',
     mode: initial.mode || 'solo',
     liveStyle: 'alternating',
     countdown: initial.countdown || 3,
@@ -130,7 +139,7 @@ export const useBooth = create<BoothState>((set) => {
         ? initial.aCells
         : alternate(initialLayout),
     photos: loadStoredPhotos(),
-    caption: initial.caption ?? 'SNAPORA · MEMORIES',
+    caption: initial.caption ?? 'CHẠM · MEMORIES',
     soundEnabled: initial.soundEnabled ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? false,
 

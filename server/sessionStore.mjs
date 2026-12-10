@@ -112,7 +112,7 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
     const session = {
       id,
       layoutId: String(input.layoutId || '1x4').slice(0, 20),
-      frameId: String(input.frameId || 'classic-white').slice(0, 40),
+      frameId: String(input.frameId || 'solid-white').slice(0, 40),
       cols,
       rows,
       totalCells: total,

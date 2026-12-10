@@ -83,7 +83,7 @@ export function WysiwygFrameStage({
   otherOwnerLabel = 'Ô của bạn kia',
 }: WysiwygFrameStageProps) {
   const { caption } = useBooth()
-  const theme = getFrameTheme(frameId)
+  const theme = getFrameTheme(frameId, layout.id)
   const filter = getFilter(filterId)
   const cellRefs = useRef<Record<number, HTMLDivElement | null>>({})
 
@@ -248,7 +248,7 @@ export function WysiwygFrameStage({
           style={{ height: `${footerPct}%`, color: theme.fg }}
         >
           <div className="truncate text-xs font-extrabold tracking-wide uppercase sm:text-sm">
-            {caption || 'SNAPORA · MEMORIES'}
+            {caption || 'CHẠM · MEMORIES'}
           </div>
         </div>
       </div>

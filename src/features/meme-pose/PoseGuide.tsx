@@ -109,7 +109,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
               alt={couple ? 'Mẫu tạo dáng cho hai người' : 'Mẫu tạo dáng một người'}
               className={
                 embedded
-                  ? 'block h-[clamp(4.5rem,15dvh,7rem)] w-[min(33vw,9rem)] max-w-full object-contain md:h-[clamp(7rem,18dvh,10rem)] md:w-[clamp(8rem,16vw,13rem)]'
+                  ? 'block h-[clamp(4.25rem,13dvh,6rem)] w-[min(24vw,7rem)] max-w-full object-contain md:h-[clamp(7rem,18dvh,10rem)] md:w-[clamp(8rem,16vw,13rem)]'
                   : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
               }
             />
@@ -118,26 +118,28 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
             {canEdit && (
               <button
                 type="button"
-                aria-label="Chọn pose"
-                title="Chọn pose"
-                className="grid size-10 place-items-center rounded-full bg-white text-[#241718] hover:bg-[#f4ccd0]"
+                aria-label="Đổi pose"
+                title="Đổi pose"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#241718] ring-1 ring-black/10 transition hover:bg-[#f4ccd0] md:px-3 md:py-2 md:text-xs"
                 onClick={() => {
                   setCoupleTab(Boolean(couple))
                   setError('')
                   dialog.current?.showModal()
                 }}
               >
-                <Images className="size-4" />
+                <Images className="size-3.5 shrink-0" />
+                <span>Đổi pose</span>
               </button>
             )}
             <button
               type="button"
               aria-label="Ẩn gợi ý"
               title="Ẩn gợi ý"
-              className="grid size-10 place-items-center rounded-full bg-[#261819] text-white ring-1 ring-white/25 hover:bg-[#4e090d]"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#261819] px-2.5 py-1.5 text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-[#4e090d] md:px-3 md:py-2 md:text-xs"
               onClick={() => setEnabled(false)}
             >
-              <EyeOff className="size-4" />
+              <EyeOff className="size-3.5 shrink-0" />
+              <span>Ẩn gợi ý</span>
             </button>
           </div>
         </aside>
@@ -148,12 +150,13 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
           title={embedded ? 'Bật gợi ý pose' : undefined}
           className={
             embedded
-              ? 'grid size-11 place-items-center rounded-full bg-white text-[#4e090d] ring-1 ring-black/12'
+              ? 'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#4e090d] ring-1 ring-black/12 transition hover:bg-[#f4ccd0]'
               : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
           }
           onClick={() => setEnabled(true)}
         >
-          {embedded ? <Eye className="size-4" /> : 'Bật gợi ý pose'}
+          <Eye className="size-3.5 shrink-0" />
+          <span>Bật gợi ý pose</span>
         </button>
       )}
       <dialog
@@ -169,10 +172,10 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
         <button
           type="button"
           aria-label="Đóng"
-          className="ml-auto mt-2 grid size-10 place-items-center rounded-full bg-white text-[#171514]"
+          className="ml-auto mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514]"
           onClick={() => enlarged.current?.close()}
         >
-          <X className="size-4" />
+          <X className="size-3.5" /> Đóng
         </button>
       </dialog>
       <dialog

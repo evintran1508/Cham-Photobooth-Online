@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { io as clientIo } from 'socket.io-client'
 import { createPhotoboothServer } from '../server/index.mjs'
+import { validPosePlan } from '../server/posePlan.mjs'
 
 const posePlan = [
   { cells: [0, 1], images: ['pose-05'] },
@@ -244,12 +245,12 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
       roomId: created.roomId,
       frameId: 'kodak-film',
       filterId: 'vintage',
-      caption: 'SNAPORA TEST',
+      caption: 'CHẠM TEST',
       order: [0, 1, 2, 3],
     })
     const synced = await syncPromise
     assert.equal(synced.frameId, 'kodak-film')
-    assert.equal(synced.caption, 'SNAPORA TEST')
+    assert.equal(synced.caption, 'CHẠM TEST')
 
     const hostComp = new Promise((resolve) => host.on('live:editor-completed', resolve))
     const guestComp = new Promise((resolve) => guest.on('live:editor-completed', resolve))
@@ -257,7 +258,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
       roomId: created.roomId,
       frameId: 'kodak-film',
       filterId: 'vintage',
-      caption: 'SNAPORA TEST',
+      caption: 'CHẠM TEST',
       order: [0, 1, 2, 3],
       dateText: '11/12/2026',
     })
@@ -322,4 +323,19 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     guest.disconnect()
     await srv.close()
   }
+})
+
+test('validPosePlan accepts pose-25 through pose-36 and rejects pose-37', () => {
+  assert.equal(
+    validPosePlan(
+      [
+        { cells: [0], images: ['pose-25'] },
+        { cells: [1], images: ['pose-30'] },
+        { cells: [2], images: ['pose-36'] },
+      ],
+      3,
+    ),
+    true,
+  )
+  assert.equal(validPosePlan([{ cells: [0], images: ['pose-37'] }], 1), false)
 })

@@ -45,7 +45,7 @@ export function attachSocketServer(httpServer, options = {}) {
         guestId: null,
         settings: {
           layoutId: String(settings.layoutId || '1x4'),
-          frameId: String(settings.frameId || 'classic-white'),
+          frameId: String(settings.frameId || 'solid-white'),
           filterId: String(settings.filterId || 'none'),
           countdown: Number(settings.countdown || 3),
           liveStyle: settings.liveStyle === 'split' ? 'split' : 'alternating',
@@ -182,7 +182,7 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on('live:editor-sync', ({ roomId, frameId, filterId, caption, order }) => {
+    socket.on('live:editor-sync', ({ roomId, frameId, filterId, caption, order, decorSeed }) => {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
       socket.to(`live:${code}`).emit('live:editor-synced', {
@@ -190,10 +190,11 @@ export function attachSocketServer(httpServer, options = {}) {
         filterId,
         caption,
         order,
+        decorSeed,
       })
     })
 
-    socket.on('live:editor-complete', ({ roomId, frameId, filterId, caption, order, dateText }) => {
+    socket.on('live:editor-complete', ({ roomId, frameId, filterId, caption, order, decorSeed, dateText }) => {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
       io.to(`live:${code}`).emit('live:editor-completed', {
@@ -201,6 +202,7 @@ export function attachSocketServer(httpServer, options = {}) {
         filterId,
         caption,
         order,
+        decorSeed,
         dateText,
       })
     })

@@ -33,6 +33,7 @@ export interface EditorDraft {
   filterId: string
   caption: string
   order: number[]
+  decorSeed?: number
 }
 
 export interface FinalExportPayload extends EditorDraft {

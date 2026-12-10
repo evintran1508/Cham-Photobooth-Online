@@ -28,9 +28,39 @@ export const MEME_PRESETS: MemePreset[] = [
   { id: 'pose-22', url: '/memes/pose-22.jpg' },
   { id: 'pose-23', url: '/memes/pose-23.jpg' },
   { id: 'pose-24', url: '/memes/pose-24.jpg' },
+  { id: 'pose-25', url: '/memes/pose-25.jpg' },
+  { id: 'pose-26', url: '/memes/pose-26.jpg' },
+  { id: 'pose-27', url: '/memes/pose-27.jpg' },
+  { id: 'pose-28', url: '/memes/pose-28.jpg' },
+  { id: 'pose-29', url: '/memes/pose-29.jpg' },
+  { id: 'pose-30', url: '/memes/pose-30.jpg' },
+  { id: 'pose-31', url: '/memes/pose-31.jpg' },
+  { id: 'pose-32', url: '/memes/pose-32.jpg' },
+  { id: 'pose-33', url: '/memes/pose-33.jpg' },
+  { id: 'pose-34', url: '/memes/pose-34.jpg' },
+  { id: 'pose-35', url: '/memes/pose-35.jpg' },
+  { id: 'pose-36', url: '/memes/pose-36.jpg' },
 ]
 
-export const SOLO_IDS = ['pose-12', 'pose-13', 'pose-14', 'pose-18', 'pose-19']
+export const SOLO_IDS = [
+  'pose-12',
+  'pose-13',
+  'pose-14',
+  'pose-18',
+  'pose-19',
+  'pose-25',
+  'pose-26',
+  'pose-27',
+  'pose-28',
+  'pose-29',
+  'pose-30',
+  'pose-31',
+  'pose-32',
+  'pose-33',
+  'pose-34',
+  'pose-35',
+  'pose-36',
+]
 export const COUPLE_IDS = MEME_PRESETS.map((pose) => pose.id).filter((id) => !SOLO_IDS.includes(id))
 
 // One image shared by two cells is a couple pose. Two images are individual poses.

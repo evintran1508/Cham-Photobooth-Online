@@ -1,298 +1,529 @@
-import type { Layout } from './layouts'
+import { FOOTER, HEADER_PAD, PAD, stripSize, type Layout } from './layouts'
 
-export type FramePattern =
-  | 'minimal-white'
-  | 'kodak-film'
-  | 'velvet-crimson'
-  | 'coquette-ribbon'
-  | 'y2k-chrome'
-  | 'denim-stitch'
-  | 'matcha-daisy'
-  | 'sky-dream'
-  | 'checker-pop'
-  | 'newspaper-zine'
-  | 'sunset-aura'
-  | 'midnight-star'
+export interface FrameSlot {
+  x: number
+  y: number
+  w: number
+  h: number
+}
 
 export interface FrameTheme {
   id: string
   label: string
+  kind: 'solid' | 'special'
+  layoutId?: string
   bg: string
-  bgSecondary?: string
   fg: string
   accent: string
-  pattern: FramePattern
   cellRadius: number
   swatch: string
+  overlayUrl?: string
+  canvasSize?: { width: number; height: number }
+  slots?: FrameSlot[]
 }
 
-export const FRAME_THEMES: FrameTheme[] = [
+export const DEFAULT_FRAME_ID = 'solid-white'
+
+export const SOLID_FRAME_THEMES: FrameTheme[] = [
   {
-    id: 'classic-white',
-    label: 'Trắng Minimal',
+    id: 'solid-white',
+    label: 'Trắng',
+    kind: 'solid',
     bg: '#ffffff',
     fg: '#171514',
-    accent: '#d8d2ca',
-    pattern: 'minimal-white',
+    accent: '#9e1a22',
     cellRadius: 4,
     swatch: '#ffffff',
   },
   {
-    id: 'kodak-film',
-    label: 'Cuộn Film 35mm',
-    bg: '#181615',
-    fg: '#f5b841',
-    accent: '#e7e2da',
-    pattern: 'kodak-film',
-    cellRadius: 5,
-    swatch: 'linear-gradient(135deg, #181615 62%, #f5b841 100%)',
-  },
-  {
-    id: 'velvet-crimson',
-    label: 'Nhung Đỏ Booth',
-    bg: '#781016',
-    bgSecondary: '#4d080d',
-    fg: '#f7ead9',
+    id: 'solid-black',
+    label: 'Đen',
+    kind: 'solid',
+    bg: '#161413',
+    fg: '#f7f4ef',
     accent: '#e3b873',
-    pattern: 'velvet-crimson',
-    cellRadius: 6,
-    swatch: 'linear-gradient(145deg, #9b1a22 0%, #5b090e 100%)',
-  },
-  {
-    id: 'coquette-ribbon',
-    label: 'Nơ Coquette',
-    bg: '#fff0f5',
-    bgSecondary: '#ffd6e6',
-    fg: '#7a1f47',
-    accent: '#f45d96',
-    pattern: 'coquette-ribbon',
-    cellRadius: 14,
-    swatch: 'linear-gradient(135deg, #fff0f5 45%, #ff9ec4 100%)',
-  },
-  {
-    id: 'y2k-chrome',
-    label: 'Y2K Chrome',
-    bg: '#dce4ee',
-    bgSecondary: '#9aa9bd',
-    fg: '#172554',
-    accent: '#ff3b8b',
-    pattern: 'y2k-chrome',
-    cellRadius: 10,
-    swatch: 'linear-gradient(135deg, #eef2f7 0%, #98a8bc 55%, #ff78b4 100%)',
-  },
-  {
-    id: 'denim-stitch',
-    label: 'Denim Chỉ Vàng',
-    bg: '#27436e',
-    bgSecondary: '#1b3052',
-    fg: '#fef3c7',
-    accent: '#fbbf24',
-    pattern: 'denim-stitch',
-    cellRadius: 8,
-    swatch: 'linear-gradient(135deg, #33568a 0%, #1d3356 75%, #fbbf24 100%)',
-  },
-  {
-    id: 'matcha-daisy',
-    label: 'Matcha Hoa Cúc',
-    bg: '#e5f0d8',
-    bgSecondary: '#c7dca9',
-    fg: '#253b17',
-    accent: '#ffffff',
-    pattern: 'matcha-daisy',
-    cellRadius: 14,
-    swatch: 'linear-gradient(135deg, #eef6e4 0%, #a5c882 100%)',
-  },
-  {
-    id: 'sky-dream',
-    label: 'Mây Trời Pastel',
-    bg: '#cfe7ff',
-    bgSecondary: '#eff7ff',
-    fg: '#153a5b',
-    accent: '#ffffff',
-    pattern: 'sky-dream',
-    cellRadius: 16,
-    swatch: 'linear-gradient(180deg, #9fd0ff 0%, #eef7ff 100%)',
-  },
-  {
-    id: 'checker-pop',
-    label: 'Caro Retro Pop',
-    bg: '#fbf5ec',
-    bgSecondary: '#221c18',
-    fg: '#1d1815',
-    accent: '#ff4655',
-    pattern: 'checker-pop',
     cellRadius: 4,
-    swatch: 'repeating-conic-gradient(#221c18 0% 25%, #fbf5ec 0% 50%) 50% / 14px 14px',
+    swatch: '#161413',
   },
   {
-    id: 'newspaper-zine',
-    label: 'Tạp Chí Vintage',
-    bg: '#efe7d6',
-    fg: '#1d1a16',
-    accent: '#8a2323',
-    pattern: 'newspaper-zine',
-    cellRadius: 0,
-    swatch: 'linear-gradient(160deg, #f3ecdd 55%, #cfc4ae 100%)',
+    id: 'solid-red',
+    label: 'Đỏ',
+    kind: 'solid',
+    bg: '#8c141b',
+    fg: '#fff5f2',
+    accent: '#ffd6a5',
+    cellRadius: 4,
+    swatch: '#8c141b',
   },
   {
-    id: 'sunset-aura',
-    label: 'Hoàng Hôn Aura',
-    bg: '#ff758c',
-    bgSecondary: '#ff9e75',
-    fg: '#ffffff',
-    accent: '#ffe8b6',
-    pattern: 'sunset-aura',
-    cellRadius: 16,
-    swatch: 'linear-gradient(150deg, #ff6b8b 0%, #ff9b70 50%, #ffd298 100%)',
+    id: 'solid-pink',
+    label: 'Hồng',
+    kind: 'solid',
+    bg: '#f9d8e6',
+    fg: '#6b1d3d',
+    accent: '#d94884',
+    cellRadius: 6,
+    swatch: '#f9d8e6',
   },
   {
-    id: 'midnight-star',
-    label: 'Đêm Đầy Sao',
-    bg: '#0f172a',
-    bgSecondary: '#1e293b',
-    fg: '#fef08a',
-    accent: '#fde047',
-    pattern: 'midnight-star',
-    cellRadius: 10,
-    swatch: 'linear-gradient(145deg, #0f172a 45%, #334155 100%)',
+    id: 'solid-green',
+    label: 'Xanh lá',
+    kind: 'solid',
+    bg: '#245c3f',
+    fg: '#f3f8f2',
+    accent: '#b7e4c7',
+    cellRadius: 4,
+    swatch: '#245c3f',
+  },
+  {
+    id: 'solid-blue',
+    label: 'Xanh dương',
+    kind: 'solid',
+    bg: '#1d4c84',
+    fg: '#f0f7ff',
+    accent: '#bae6fd',
+    cellRadius: 4,
+    swatch: '#1d4c84',
+  },
+  {
+    id: 'solid-butter',
+    label: 'Vàng bơ',
+    kind: 'solid',
+    bg: '#fef0b8',
+    fg: '#433010',
+    accent: '#b45309',
+    cellRadius: 6,
+    swatch: '#fef0b8',
+  },
+  {
+    id: 'solid-lavender',
+    label: 'Tím pastel',
+    kind: 'solid',
+    bg: '#e8dff9',
+    fg: '#3b2063',
+    accent: '#7c3aed',
+    cellRadius: 6,
+    swatch: '#e8dff9',
+  },
+  {
+    id: 'solid-cream',
+    label: 'Kem be',
+    kind: 'solid',
+    bg: '#efe6d5',
+    fg: '#3a2b1d',
+    accent: '#8c5a32',
+    cellRadius: 4,
+    swatch: '#efe6d5',
+  },
+  {
+    id: 'solid-matcha',
+    label: 'Matcha',
+    kind: 'solid',
+    bg: '#dce9cb',
+    fg: '#243a18',
+    accent: '#4d7c0f',
+    cellRadius: 6,
+    swatch: '#dce9cb',
   },
 ]
 
-export const getFrameTheme = (id: string) =>
-  FRAME_THEMES.find((f) => f.id === id) ?? FRAME_THEMES[0]
+export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
+  {
+    id: '1x4-old-ticket',
+    layoutId: '1x4',
+    label: 'Tem Bưu Điện',
+    kind: 'special',
+    bg: '#d8c3a2',
+    fg: '#3e2c1c',
+    accent: '#8c6b47',
+    cellRadius: 0,
+    swatch: '#d8c3a2',
+    overlayUrl: '/frames/1x4-old-ticket.png',
+    canvasSize: { width: 341, height: 1024 },
+    slots: [
+      { x: 16, y: 23, w: 310, h: 215 },
+      { x: 16, y: 248, w: 310, h: 214 },
+      { x: 16, y: 473, w: 310, h: 214 },
+      { x: 16, y: 698, w: 310, h: 210 },
+    ],
+  },
+  {
+    id: '1x4-social-white',
+    layoutId: '1x4',
+    label: 'Social Trắng',
+    kind: 'special',
+    bg: '#ffffff',
+    fg: '#171514',
+    accent: '#ef4444',
+    cellRadius: 0,
+    swatch: '#ffffff',
+    overlayUrl: '/frames/1x4-social-white.png',
+    canvasSize: { width: 346, height: 1024 },
+    slots: [
+      { x: 38, y: 60, w: 278, h: 187 },
+      { x: 39, y: 275, w: 277, h: 186 },
+      { x: 41, y: 493, w: 277, h: 186 },
+      { x: 39, y: 708, w: 279, h: 187 },
+    ],
+  },
+  {
+    id: '1x4-music-black',
+    layoutId: '1x4',
+    label: 'Music Player',
+    kind: 'special',
+    bg: '#050505',
+    fg: '#ffffff',
+    accent: '#d4d4d8',
+    cellRadius: 0,
+    swatch: '#050505',
+    overlayUrl: '/frames/1x4-music-black.png',
+    canvasSize: { width: 344, height: 1024 },
+    slots: [
+      { x: 29, y: 60, w: 276, h: 187 },
+      { x: 29, y: 277, w: 276, h: 186 },
+      { x: 27, y: 496, w: 277, h: 186 },
+      { x: 29, y: 713, w: 276, h: 185 },
+    ],
+  },
+  {
+    id: '1x4-exclusive',
+    layoutId: '1x4',
+    label: 'Tạp Chí Exclusive',
+    kind: 'special',
+    bg: '#f5f4f0',
+    fg: '#111111',
+    accent: '#111111',
+    cellRadius: 0,
+    swatch: '#f5f4f0',
+    overlayUrl: '/frames/1x4-exclusive.png',
+    canvasSize: { width: 340, height: 1024 },
+    slots: [
+      { x: 21, y: 186, w: 297, h: 183 },
+      { x: 21, y: 381, w: 297, h: 183 },
+      { x: 21, y: 576, w: 297, h: 182 },
+      { x: 21, y: 771, w: 297, h: 182 },
+    ],
+  },
+  {
+    id: '1x4-chrome-white',
+    layoutId: '1x4',
+    label: 'Chrome Trắng',
+    kind: 'special',
+    bg: '#ffffff',
+    fg: '#171514',
+    accent: '#171514',
+    cellRadius: 0,
+    swatch: '#ffffff',
+    overlayUrl: '/frames/1x4-chrome-white.png',
+    canvasSize: { width: 407, height: 1024 },
+    slots: [
+      { x: 38, y: 41, w: 331, h: 193 },
+      { x: 38, y: 262, w: 331, h: 190 },
+      { x: 38, y: 481, w: 331, h: 190 },
+      { x: 38, y: 700, w: 331, h: 191 },
+    ],
+  },
+  {
+    id: '1x3-vintage-wood',
+    layoutId: '1x3',
+    label: 'Gỗ Cổ Điển',
+    kind: 'special',
+    bg: '#3b1c0e',
+    fg: '#f7efe4',
+    accent: '#d6b88d',
+    cellRadius: 0,
+    swatch: '#3b1c0e',
+    overlayUrl: '/frames/1x3-vintage-wood.png',
+    canvasSize: { width: 341, height: 1024 },
+    slots: [
+      { x: 30, y: 92, w: 283, h: 202 },
+      { x: 30, y: 325, w: 283, h: 202 },
+      { x: 30, y: 558, w: 283, h: 202 },
+    ],
+  },
+  {
+    id: '1x3-cinema-ticket',
+    layoutId: '1x3',
+    label: 'Vé Rạp Phim',
+    kind: 'special',
+    bg: '#1f2e43',
+    fg: '#f6e7bd',
+    accent: '#a92828',
+    cellRadius: 0,
+    swatch: '#1f2e43',
+    overlayUrl: '/frames/1x3-cinema-ticket.png',
+    canvasSize: { width: 341, height: 1024 },
+    slots: [
+      { x: 30, y: 41, w: 278, h: 262 },
+      { x: 30, y: 319, w: 278, h: 262 },
+      { x: 30, y: 598, w: 278, h: 263 },
+    ],
+  },
+  {
+    id: '1x3-y2k-chrome',
+    layoutId: '1x3',
+    label: 'Y2K Chrome',
+    kind: 'special',
+    bg: '#b7b4ae',
+    fg: '#1f1d1b',
+    accent: '#71717a',
+    cellRadius: 0,
+    swatch: '#b7b4ae',
+    overlayUrl: '/frames/1x3-y2k-chrome.png',
+    canvasSize: { width: 344, height: 1024 },
+    slots: [
+      { x: 33, y: 87, w: 279, h: 244 },
+      { x: 33, y: 370, w: 279, h: 244 },
+      { x: 33, y: 656, w: 279, h: 244 },
+    ],
+  },
+  {
+    id: '1x3-film-90s',
+    layoutId: '1x3',
+    label: 'Cuộn Film 90s',
+    kind: 'special',
+    bg: '#171717',
+    fg: '#f5f5f4',
+    accent: '#171717',
+    cellRadius: 0,
+    swatch: '#171717',
+    overlayUrl: '/frames/1x3-film-90s.png',
+    canvasSize: { width: 366, height: 1024 },
+    slots: [
+      { x: 60, y: 47, w: 245, h: 265 },
+      { x: 61, y: 367, w: 244, h: 258 },
+      { x: 61, y: 680, w: 244, h: 260 },
+    ],
+  },
+  {
+    id: '1x3-sport-ticket',
+    layoutId: '1x3',
+    label: 'Vé Thể Thao',
+    kind: 'special',
+    bg: '#153d5c',
+    fg: '#ffffff',
+    accent: '#dbeafe',
+    cellRadius: 0,
+    swatch: '#153d5c',
+    overlayUrl: '/frames/1x3-sport-ticket.png',
+    canvasSize: { width: 242, height: 729 },
+    slots: [
+      { x: 30, y: 54, w: 188, h: 160 },
+      { x: 30, y: 232, w: 188, h: 159 },
+      { x: 30, y: 410, w: 188, h: 159 },
+    ],
+  },
+  {
+    id: '1x3-denim-star',
+    layoutId: '1x3',
+    label: 'Denim Ngôi Sao',
+    kind: 'special',
+    bg: '#1c3252',
+    fg: '#f8fafc',
+    accent: '#93c5fd',
+    cellRadius: 0,
+    swatch: '#1c3252',
+    overlayUrl: '/frames/1x3-denim-star.png',
+    canvasSize: { width: 356, height: 991 },
+    slots: [
+      { x: 53, y: 53, w: 251, h: 227 },
+      { x: 52, y: 309, w: 250, h: 226 },
+      { x: 52, y: 562, w: 251, h: 221 },
+    ],
+  },
+  {
+    id: '2x2-spider-web',
+    layoutId: '2x2',
+    label: 'Mạng Nhện Đỏ',
+    kind: 'special',
+    bg: '#070707',
+    fg: '#dc2626',
+    accent: '#991b1b',
+    cellRadius: 0,
+    swatch: '#070707',
+    overlayUrl: '/frames/2x2-spider-web.png',
+    canvasSize: { width: 688, height: 1024 },
+    slots: [
+      { x: 42, y: 128, w: 285, h: 360 },
+      { x: 361, y: 128, w: 285, h: 360 },
+      { x: 42, y: 531, w: 285, h: 366 },
+      { x: 361, y: 531, w: 285, h: 366 },
+    ],
+  },
+  {
+    id: '2x2-velvet-star',
+    layoutId: '2x2',
+    label: 'Nhung Đỏ Sao',
+    kind: 'special',
+    bg: '#3a0909',
+    fg: '#f6eccb',
+    accent: '#e9d48b',
+    cellRadius: 0,
+    swatch: '#3a0909',
+    overlayUrl: '/frames/2x2-velvet-star.png',
+    canvasSize: { width: 683, height: 1024 },
+    slots: [
+      { x: 41, y: 58, w: 300, h: 416 },
+      { x: 350, y: 59, w: 299, h: 415 },
+      { x: 41, y: 482, w: 300, h: 416 },
+      { x: 350, y: 483, w: 299, h: 415 },
+    ],
+  },
+  {
+    id: '2x3-happy-daisy',
+    layoutId: '2x3',
+    label: 'Hoa Cúc Smile',
+    kind: 'special',
+    bg: '#ffffff',
+    fg: '#2e2d2b',
+    accent: '#facc15',
+    cellRadius: 0,
+    swatch: '#ffffff',
+    overlayUrl: '/frames/2x3-happy-daisy.png',
+    canvasSize: { width: 666, height: 880 },
+    slots: [
+      { x: 18, y: 49, w: 301, h: 228 },
+      { x: 335, y: 49, w: 302, h: 228 },
+      { x: 18, y: 292, w: 301, h: 228 },
+      { x: 335, y: 292, w: 302, h: 228 },
+      { x: 18, y: 536, w: 301, h: 227 },
+      { x: 335, y: 536, w: 302, h: 227 },
+    ],
+  },
+  {
+    id: '2x3-good-morning',
+    layoutId: '2x3',
+    label: 'Bữa Sáng Trứng',
+    kind: 'special',
+    bg: '#fc8a6b',
+    fg: '#ffffff',
+    accent: '#fde047',
+    cellRadius: 0,
+    swatch: '#fc8a6b',
+    overlayUrl: '/frames/2x3-good-morning.png',
+    canvasSize: { width: 681, height: 884 },
+    slots: [
+      { x: 34, y: 54, w: 296, h: 222 },
+      { x: 351, y: 54, w: 297, h: 222 },
+      { x: 34, y: 298, w: 296, h: 220 },
+      { x: 351, y: 298, w: 297, h: 220 },
+      { x: 34, y: 543, w: 296, h: 219 },
+      { x: 351, y: 543, w: 297, h: 219 },
+    ],
+  },
+  {
+    id: '2x3-kaiju-yellow',
+    layoutId: '2x3',
+    label: 'Khủng Long Vàng',
+    kind: 'special',
+    bg: '#ffc20e',
+    fg: '#171514',
+    accent: '#22c55e',
+    cellRadius: 0,
+    swatch: '#ffc20e',
+    overlayUrl: '/frames/2x3-kaiju-yellow.png',
+    canvasSize: { width: 684, height: 885 },
+    slots: [
+      { x: 34, y: 55, w: 294, h: 220 },
+      { x: 351, y: 55, w: 296, h: 220 },
+      { x: 34, y: 298, w: 294, h: 220 },
+      { x: 351, y: 298, w: 296, h: 220 },
+      { x: 34, y: 542, w: 294, h: 220 },
+      { x: 351, y: 542, w: 296, h: 220 },
+    ],
+  },
+  {
+    id: '2x3-party-confetti',
+    layoutId: '2x3',
+    label: 'Tiệc Sắc Màu',
+    kind: 'special',
+    bg: '#151515',
+    fg: '#ffffff',
+    accent: '#60a5fa',
+    cellRadius: 0,
+    swatch: '#151515',
+    overlayUrl: '/frames/2x3-party-confetti.png',
+    canvasSize: { width: 677, height: 880 },
+    slots: [
+      { x: 30, y: 50, w: 300, h: 226 },
+      { x: 347, y: 50, w: 300, h: 226 },
+      { x: 30, y: 293, w: 300, h: 226 },
+      { x: 347, y: 293, w: 300, h: 226 },
+      { x: 30, y: 537, w: 300, h: 226 },
+      { x: 347, y: 537, w: 300, h: 226 },
+    ],
+  },
+  {
+    id: '2x3-kpop-scrapbook',
+    layoutId: '2x3',
+    label: 'Scrapbook Đen',
+    kind: 'special',
+    bg: '#141414',
+    fg: '#ffffff',
+    accent: '#22c55e',
+    cellRadius: 0,
+    swatch: '#141414',
+    overlayUrl: '/frames/2x3-kpop-scrapbook.png',
+    canvasSize: { width: 461, height: 692 },
+    slots: [
+      { x: 15, y: 65, w: 199, h: 179 },
+      { x: 248, y: 67, w: 197, h: 179 },
+      { x: 13, y: 257, w: 201, h: 184 },
+      { x: 247, y: 255, w: 198, h: 179 },
+      { x: 15, y: 447, w: 197, h: 178 },
+      { x: 248, y: 447, w: 197, h: 177 },
+    ],
+  },
+]
+
+export const FRAME_THEMES: FrameTheme[] = [...SOLID_FRAME_THEMES, ...SPECIAL_FRAME_THEMES]
+
+export function getSolidFrames(): FrameTheme[] {
+  return SOLID_FRAME_THEMES
+}
+
+export function getSpecialFramesForLayout(layoutId: string): FrameTheme[] {
+  return SPECIAL_FRAME_THEMES.filter((f) => f.layoutId === layoutId)
+}
+
+export function getFrameTheme(id: string, layoutId?: string): FrameTheme {
+  const found = FRAME_THEMES.find((f) => f.id === id)
+  if (!found) return SOLID_FRAME_THEMES[0]
+  if (found.kind === 'special' && layoutId && found.layoutId !== layoutId) {
+    return SOLID_FRAME_THEMES[0]
+  }
+  return found
+}
+
+export function getFrameGeometry(
+  layout: Layout,
+  theme: FrameTheme,
+): { width: number; height: number; cells: FrameSlot[] } {
+  if (
+    theme.kind === 'special' &&
+    theme.canvasSize &&
+    theme.slots &&
+    theme.slots.length === layout.cells.length
+  ) {
+    return {
+      width: theme.canvasSize.width,
+      height: theme.canvasSize.height,
+      cells: theme.slots,
+    }
+  }
+  const { width, height } = stripSize(layout)
+  return {
+    width,
+    height,
+    cells: layout.cells,
+  }
+}
 
 export function frameContainerStyle(theme: FrameTheme): Record<string, string> {
-  if (theme.bgSecondary) {
-    return { background: `linear-gradient(165deg, ${theme.bg} 0%, ${theme.bgSecondary} 100%)` }
+  return {
+    backgroundColor: theme.bg,
+    color: theme.fg,
   }
-  return { backgroundColor: theme.bg }
-}
-
-function drawFourPointStar(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number,
-  color: string,
-) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = color
-  ctx.beginPath()
-  for (let i = 0; i < 8; i++) {
-    const rad = i % 2 === 0 ? r : r * 0.32
-    const a = (i * Math.PI) / 4
-    const x = Math.cos(a) * rad
-    const y = Math.sin(a) * rad
-    if (i === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
-  }
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawHeart(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = color
-  ctx.beginPath()
-  const s = size * 0.5
-  ctx.moveTo(0, s * 0.35)
-  ctx.bezierCurveTo(-s, -s * 0.35, -s * 1.1, s * 0.65, 0, s * 1.1)
-  ctx.bezierCurveTo(s * 1.1, s * 0.65, s, -s * 0.35, 0, s * 0.35)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawRibbonBow(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  scale: number,
-  color: string,
-  rot = 0,
-) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.rotate(rot)
-  ctx.scale(scale, scale)
-  ctx.fillStyle = color
-  ctx.strokeStyle = '#ffffff'
-  ctx.lineWidth = 1.5
-
-  // Left & Right loops
-  ctx.beginPath()
-  ctx.ellipse(-12, -2, 11, 7, -0.35, 0, Math.PI * 2)
-  ctx.ellipse(12, -2, 11, 7, 0.35, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-
-  // Tails
-  ctx.beginPath()
-  ctx.moveTo(-2, 2)
-  ctx.lineTo(-12, 18)
-  ctx.lineTo(-5, 16)
-  ctx.lineTo(0, 4)
-  ctx.lineTo(5, 16)
-  ctx.lineTo(12, 18)
-  ctx.lineTo(2, 2)
-  ctx.closePath()
-  ctx.fill()
-
-  // Center knot
-  ctx.beginPath()
-  ctx.arc(0, 0, 4.5, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
-}
-
-function drawDaisy(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = '#ffffff'
-  for (let i = 0; i < 8; i++) {
-    ctx.save()
-    ctx.rotate((i * Math.PI) / 4)
-    ctx.beginPath()
-    ctx.ellipse(0, -r * 0.62, r * 0.28, r * 0.48, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  }
-  ctx.fillStyle = '#facc15'
-  ctx.beginPath()
-  ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, alpha = 0.92) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.scale(scale, scale)
-  ctx.fillStyle = `rgba(255,255,255,${alpha})`
-  ctx.beginPath()
-  ctx.arc(-16, 4, 12, 0, Math.PI * 2)
-  ctx.arc(-2, -4, 16, 0, Math.PI * 2)
-  ctx.arc(14, 2, 13, 0, Math.PI * 2)
-  ctx.arc(0, 8, 12, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
-function drawCrescentMoon(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  ctx.save()
-  ctx.translate(cx, cy)
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.arc(0, 0, r, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.globalCompositeOperation = 'destination-out'
-  ctx.beginPath()
-  ctx.arc(r * 0.42, -r * 0.18, r * 0.84, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
 }
 
 export function drawFrameBackground(
@@ -301,146 +532,32 @@ export function drawFrameBackground(
   width: number,
   height: number,
 ) {
-  ctx.save()
+  ctx.fillStyle = theme.bg
+  ctx.fillRect(0, 0, width, height)
+}
 
-  if (theme.bgSecondary) {
-    const grad = ctx.createLinearGradient(0, 0, width * 0.4, height)
-    grad.addColorStop(0, theme.bg)
-    grad.addColorStop(1, theme.bgSecondary)
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, width, height)
-  } else {
-    ctx.fillStyle = theme.bg
-    ctx.fillRect(0, 0, width, height)
+function hashString(input: string): number {
+  let h = 2166136261
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 16777619)
   }
+  return h >>> 0
+}
 
-  if (theme.pattern === 'minimal-white') {
-    ctx.strokeStyle = 'rgba(23,21,20,0.09)'
-    ctx.lineWidth = 2
-    ctx.strokeRect(14, 14, width - 28, height - 28)
-  } else if (theme.pattern === 'velvet-crimson') {
-    ctx.strokeStyle = 'rgba(227, 184, 115, 0.7)'
-    ctx.lineWidth = 3
-    ctx.strokeRect(14, 14, width - 28, height - 28)
-    ctx.lineWidth = 1.2
-    ctx.strokeRect(21, 21, width - 42, height - 42)
-  } else if (theme.pattern === 'coquette-ribbon') {
-    // Soft gingham background squares
-    ctx.fillStyle = 'rgba(255, 165, 200, 0.22)'
-    const sq = 28
-    for (let y = 0; y < height; y += sq * 2) {
-      ctx.fillRect(0, y, width, sq)
-    }
-    for (let x = 0; x < width; x += sq * 2) {
-      ctx.fillRect(x, 0, sq, height)
-    }
-    // Inner scalloped/dashed cream mat
-    ctx.fillStyle = 'rgba(255, 246, 250, 0.86)'
-    ctx.beginPath()
-    ctx.roundRect(18, 18, width - 36, height - 36, 18)
-    ctx.fill()
-    ctx.setLineDash([7, 5])
-    ctx.strokeStyle = theme.accent
-    ctx.lineWidth = 2
-    ctx.strokeRect(23, 23, width - 46, height - 46)
-    ctx.setLineDash([])
-  } else if (theme.pattern === 'y2k-chrome') {
-    // Subtle metallic diagonal sheen + retro grid
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.lineWidth = 1
-    for (let x = 0; x < width; x += 32) {
-      ctx.beginPath()
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x, height)
-      ctx.stroke()
-    }
-    for (let y = 0; y < height; y += 32) {
-      ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(width, y)
-      ctx.stroke()
-    }
-    ctx.strokeStyle = theme.accent
-    ctx.lineWidth = 3
-    ctx.strokeRect(14, 14, width - 28, height - 28)
-  } else if (theme.pattern === 'denim-stitch') {
-    // Diagonal denim twill lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)'
-    ctx.lineWidth = 2
-    for (let i = -height; i < width + height; i += 14) {
-      ctx.beginPath()
-      ctx.moveTo(i, 0)
-      ctx.lineTo(i + height * 0.6, height)
-      ctx.stroke()
-    }
-    // Golden denim double stitch
-    ctx.setLineDash([10, 6])
-    ctx.strokeStyle = theme.accent
-    ctx.lineWidth = 2.5
-    ctx.strokeRect(14, 14, width - 28, height - 28)
-    ctx.strokeRect(20, 20, width - 40, height - 40)
-    ctx.setLineDash([])
-  } else if (theme.pattern === 'matcha-daisy') {
-    ctx.strokeStyle = 'rgba(37, 59, 23, 0.2)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.roundRect(16, 16, width - 32, height - 32, 18)
-    ctx.stroke()
-  } else if (theme.pattern === 'checker-pop') {
-    const size = 22
-    ctx.fillStyle = theme.bgSecondary || '#221c18'
-    for (let y = 0; y < height; y += size) {
-      for (let x = 0; x < width; x += size) {
-        if (((x / size + y / size) & 1) === 0) {
-          ctx.fillRect(x, y, size, size)
-        }
-      }
-    }
-    ctx.fillStyle = theme.bg
-    ctx.fillRect(22, 22, width - 44, height - 44)
-    ctx.strokeStyle = theme.accent
-    ctx.lineWidth = 3
-    ctx.strokeRect(22, 22, width - 44, height - 44)
-  } else if (theme.pattern === 'newspaper-zine') {
-    ctx.strokeStyle = '#1d1a16'
-    ctx.lineWidth = 3.5
-    ctx.strokeRect(14, 14, width - 28, height - 28)
-    ctx.lineWidth = 1.2
-    ctx.strokeRect(20, 20, width - 40, height - 40)
-
-    // Editorial header line
-    ctx.fillStyle = '#1d1a16'
-    ctx.font = '800 12px "Be Vietnam Pro", sans-serif'
-    ctx.textAlign = 'left'
-    ctx.fillText('SNAPORA JOURNAL', 30, 34)
-    ctx.textAlign = 'right'
-    ctx.fillText('ISSUE NO. 24', width - 30, 34)
-  } else if (theme.pattern === 'sunset-aura') {
-    const g1 = ctx.createRadialGradient(width * 0.15, height * 0.2, 10, width * 0.15, height * 0.2, 220)
-    g1.addColorStop(0, 'rgba(255, 232, 182, 0.55)')
-    g1.addColorStop(1, 'rgba(255, 232, 182, 0)')
-    ctx.fillStyle = g1
-    ctx.fillRect(0, 0, width, height)
-
-    const g2 = ctx.createRadialGradient(width * 0.85, height * 0.8, 10, width * 0.85, height * 0.8, 240)
-    g2.addColorStop(0, 'rgba(255, 80, 140, 0.5)')
-    g2.addColorStop(1, 'rgba(255, 80, 140, 0)')
-    ctx.fillStyle = g2
-    ctx.fillRect(0, 0, width, height)
-  } else if (theme.pattern === 'midnight-star') {
-    // Subtle constellation lines in corners
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.28)'
-    ctx.lineWidth = 1.2
-    ctx.beginPath()
-    ctx.moveTo(22, 24)
-    ctx.lineTo(54, 18)
-    ctx.lineTo(74, 34)
-    ctx.moveTo(width - 24, height - 32)
-    ctx.lineTo(width - 62, height - 22)
-    ctx.stroke()
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
 
-  ctx.restore()
+function pickRandom<T>(rng: () => number, list: readonly T[]): T {
+  return list[Math.floor(rng() * list.length)]
 }
 
 export function drawFrameForeground(
@@ -448,100 +565,130 @@ export function drawFrameForeground(
   theme: FrameTheme,
   width: number,
   height: number,
-  layout?: Layout,
+  layout: Layout,
+  options?: { dateText?: string; seed?: number },
 ) {
-  ctx.save()
+  if (theme.kind === 'special') return
 
-  if (theme.pattern === 'kodak-film') {
-    // Perforated film sprocket holes along left & right edges
-    ctx.fillStyle = theme.accent
-    ctx.globalAlpha = 0.9
-    const holeW = 14
-    const holeH = 20
-    for (let y = 26; y < height - 28; y += 40) {
-      ctx.beginPath()
-      ctx.roundRect(11, y, holeW, holeH, 3)
-      ctx.roundRect(width - 11 - holeW, y, holeW, holeH, 3)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-    // Authentic amber film frame numbers next to each cell
-    if (layout) {
-      ctx.fillStyle = theme.fg
-      ctx.font = '700 11px monospace'
-      ctx.textAlign = 'center'
-      layout.cells.forEach((c, idx) => {
-        ctx.fillText(`0${idx + 1}A`, c.x + c.w / 2, c.y - 5)
-      })
-    }
-  } else if (theme.pattern === 'velvet-crimson') {
-    drawFourPointStar(ctx, 22, 22, 8, theme.accent)
-    drawFourPointStar(ctx, width - 22, 22, 8, theme.accent)
-    drawFourPointStar(ctx, 22, height - 22, 8, theme.accent)
-    drawFourPointStar(ctx, width - 22, height - 22, 8, theme.accent)
-  } else if (theme.pattern === 'coquette-ribbon') {
-    drawRibbonBow(ctx, 32, 26, 0.95, theme.accent, -0.2)
-    drawRibbonBow(ctx, width - 32, 26, 0.95, theme.accent, 0.2)
-    drawRibbonBow(ctx, 44, height - 34, 0.85, theme.accent, 0.15)
-    drawRibbonBow(ctx, width - 44, height - 34, 0.85, theme.accent, -0.15)
-    drawHeart(ctx, 22, height * 0.42, 12, '#ff85b3')
-    drawHeart(ctx, width - 22, height * 0.56, 12, '#ff85b3')
-    drawFourPointStar(ctx, width / 2, 22, 8, theme.accent)
-  } else if (theme.pattern === 'y2k-chrome') {
-    drawFourPointStar(ctx, 28, 28, 13, '#ffffff')
-    drawFourPointStar(ctx, 28, 28, 8, theme.accent)
-    drawFourPointStar(ctx, width - 30, 32, 11, '#ffffff')
-    drawFourPointStar(ctx, width - 28, height - 34, 14, theme.accent)
-    drawFourPointStar(ctx, 30, height - 34, 10, '#172554')
-  } else if (theme.pattern === 'denim-stitch') {
-    drawFourPointStar(ctx, 28, 28, 10, theme.accent)
-    drawFourPointStar(ctx, width - 28, 28, 10, theme.accent)
-    drawFourPointStar(ctx, 34, height - 36, 11, theme.accent)
-    drawFourPointStar(ctx, width - 34, height - 36, 11, theme.accent)
-  } else if (theme.pattern === 'matcha-daisy') {
-    drawDaisy(ctx, 28, 28, 14)
-    drawDaisy(ctx, width - 28, 34, 12)
-    drawDaisy(ctx, 26, height * 0.52, 10)
-    drawDaisy(ctx, width - 26, height * 0.62, 11)
-    drawDaisy(ctx, 42, height - 38, 13)
-    drawDaisy(ctx, width - 42, height - 38, 13)
-  } else if (theme.pattern === 'sky-dream') {
-    drawCloud(ctx, 38, 22, 0.9)
-    drawCloud(ctx, width - 38, 30, 0.82)
-    drawCloud(ctx, 34, height * 0.52, 0.72, 0.85)
-    drawCloud(ctx, width - 34, height * 0.66, 0.8, 0.85)
-    drawFourPointStar(ctx, width / 2, 20, 8, '#ffffff')
-    drawFourPointStar(ctx, 42, height - 36, 9, '#ffffff')
-    drawFourPointStar(ctx, width - 42, height - 36, 9, '#ffffff')
-  } else if (theme.pattern === 'checker-pop') {
-    drawFourPointStar(ctx, 32, height - 36, 11, theme.accent)
-    drawFourPointStar(ctx, width - 32, height - 36, 11, theme.accent)
-  } else if (theme.pattern === 'sunset-aura') {
-    drawFourPointStar(ctx, 28, 28, 11, theme.accent)
-    drawFourPointStar(ctx, width - 28, 34, 9, '#ffffff')
-    drawFourPointStar(ctx, 34, height - 38, 12, '#ffffff')
-    drawFourPointStar(ctx, width - 34, height - 38, 10, theme.accent)
-  } else if (theme.pattern === 'midnight-star') {
-    drawCrescentMoon(ctx, width - 36, 30, 12, theme.accent)
-    drawFourPointStar(ctx, 26, 26, 10, theme.accent)
-    drawFourPointStar(ctx, 22, height * 0.45, 7, '#ffffff')
-    drawFourPointStar(ctx, width - 22, height * 0.58, 8, theme.accent)
-    drawFourPointStar(ctx, 38, height - 38, 10, theme.accent)
-    drawFourPointStar(ctx, width - 38, height - 38, 8, '#ffffff')
+  const seedNum = hashString(`${theme.id}:${layout.id}:${options?.seed ?? 1}`)
+  const rng = mulberry32(seedNum)
+  const dateStr = options?.dateText || new Date().toLocaleDateString('vi-VN')
+
+  const topPool = [
+    'CHẠM PHOTOBOOTH',
+    'CHẠM · STUDIO',
+    dateStr,
+    'MEMORY FRAME',
+    'GOOD TIMES',
+    'KEEP THIS MOMENT',
+  ]
+  const sidePool = [
+    'CHẠM PHOTOBOOTH',
+    'MEMORY',
+    'MEMORIES',
+    dateStr,
+    'GOOD TIMES',
+    'KEEP THIS MOMENT',
+  ]
+  const cornerPool = [
+    'MEMORY',
+    dateStr,
+    'CHẠM ★',
+    'KEEP THIS',
+    'SNAPSHOT',
+    'MEMORIES',
+  ]
+
+  const topLabel = pickRandom(rng, topPool)
+  let sideLeftLabel = pickRandom(rng, sidePool)
+  if (sideLeftLabel === topLabel) {
+    sideLeftLabel = sidePool[(sidePool.indexOf(sideLeftLabel) + 1) % sidePool.length]
+  }
+  let sideRightLabel = pickRandom(rng, sidePool)
+  if (sideRightLabel === sideLeftLabel) {
+    sideRightLabel = sidePool[(sidePool.indexOf(sideRightLabel) + 2) % sidePool.length]
+  }
+  const bottomLeft = pickRandom(rng, cornerPool)
+  let bottomRight = pickRandom(rng, cornerPool)
+  if (bottomRight === bottomLeft) {
+    bottomRight = cornerPool[(cornerPool.indexOf(bottomRight) + 1) % cornerPool.length]
   }
 
-  // Crisp subtle inner edge stroke around photo cells for magazine-grade polish
-  if (layout) {
-    ctx.strokeStyle =
-      theme.pattern === 'kodak-film' || theme.pattern === 'midnight-star'
-        ? 'rgba(255,255,255,0.18)'
-        : 'rgba(23,21,20,0.12)'
-    ctx.lineWidth = 1.5
-    for (const c of layout.cells) {
-      ctx.beginPath()
-      ctx.roundRect(c.x, c.y, c.w, c.h, theme.cellRadius)
-      ctx.stroke()
-    }
+  ctx.save()
+  ctx.fillStyle = theme.fg
+
+  // 1. Top margin stamp (y strictly inside HEADER_PAD safe zone above first photo cell)
+  const topMode = Math.floor(rng() * 3)
+  const topY = Math.max(14, HEADER_PAD - 20)
+  ctx.font = '700 11px "Be Vietnam Pro", sans-serif'
+  ctx.textBaseline = 'middle'
+  ctx.globalAlpha = 0.72
+  if (topMode === 0) {
+    ctx.textAlign = 'left'
+    ctx.fillText(`✦ ${topLabel}`, PAD, topY)
+    ctx.textAlign = 'right'
+    ctx.fillText(dateStr, width - PAD, topY)
+  } else if (topMode === 1) {
+    ctx.textAlign = 'center'
+    ctx.fillText(`★ ${topLabel} · ${dateStr} ★`, width / 2, topY)
+  } else {
+    ctx.textAlign = 'left'
+    ctx.fillText(dateStr, PAD, topY)
+    ctx.textAlign = 'right'
+    ctx.fillText(`${topLabel} ✦`, width - PAD, topY)
+  }
+
+  // 2. Vertical side margin stamps (strictly in outer PAD margins, never touching cells)
+  const midY = HEADER_PAD + (height - HEADER_PAD - FOOTER) * (0.28 + rng() * 0.44)
+  const altY = HEADER_PAD + (height - HEADER_PAD - FOOTER) * (0.25 + rng() * 0.5)
+  const showLeft = rng() > 0.22
+  const showRight = rng() > 0.22
+
+  ctx.font = '700 10px "Be Vietnam Pro", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.globalAlpha = 0.58
+
+  if (showLeft) {
+    ctx.save()
+    ctx.translate(PAD / 2 - 2, midY)
+    ctx.rotate(-Math.PI / 2)
+    ctx.fillText(`✦ ${sideLeftLabel}`, 0, 0)
+    ctx.restore()
+  }
+
+  if (showRight) {
+    ctx.save()
+    ctx.translate(width - PAD / 2 + 2, altY)
+    ctx.rotate(Math.PI / 2)
+    ctx.fillText(`${sideRightLabel} ★`, 0, 0)
+    ctx.restore()
+  }
+
+  // 3. Bottom corner micro-stamps inside footer edge (away from centered caption & date)
+  const cornerY = height - 18
+  ctx.font = '700 10px "Be Vietnam Pro", sans-serif'
+  ctx.textBaseline = 'bottom'
+  ctx.globalAlpha = 0.55
+
+  if (rng() > 0.2) {
+    ctx.textAlign = 'left'
+    ctx.fillText(`✦ ${bottomLeft}`, PAD, cornerY)
+  }
+  if (rng() > 0.2) {
+    ctx.textAlign = 'right'
+    ctx.fillText(`${bottomRight} ★`, width - PAD, cornerY)
+  }
+
+  // 4. Subtle accent star/sparkle dots in safe top/bottom corners
+  ctx.fillStyle = theme.accent
+  ctx.globalAlpha = 0.85
+  ctx.font = '700 12px "Be Vietnam Pro", sans-serif'
+  ctx.textBaseline = 'middle'
+  if (rng() > 0.35) {
+    ctx.textAlign = 'center'
+    const starX = rng() > 0.5 ? PAD / 2 : width - PAD / 2
+    ctx.fillText('✦', starX, HEADER_PAD + 14)
   }
 
   ctx.restore()

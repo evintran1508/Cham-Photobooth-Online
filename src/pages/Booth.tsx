@@ -1,5 +1,4 @@
 import type { PoseRound } from '../features/meme-pose/presets'
-import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BoothSession } from '../features/wysiwyg-booth/BoothSession'
@@ -52,30 +51,9 @@ export default function Booth() {
   }
 
   return (
-    <section className="space-y-3 md:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-0.5">
-          <button
-            type="button"
-            onClick={() => nav('/setup')}
-            className="inline-flex items-center gap-1 rounded-md text-xs font-semibold text-[#f4ccd0] transition hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Đổi khung ảnh
-          </button>
-          <h1 className="text-lg font-bold tracking-[-0.02em] text-white sm:text-3xl">
-            {isRelay
-              ? `Chụp phần của bạn (${indices.length}/${total} ô)`
-              : 'Căn góc và tạo dáng'}
-          </h1>
-        </div>
-
-        <span className="silver-panel rounded-full px-3 py-1 text-xs font-bold sm:px-3.5 sm:py-1.5">
-          {layout.label}
-        </span>
-      </div>
-
+    <section className="space-y-3 md:space-y-4">
       {err && (
-        <div className="silver-panel rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
           {err}
         </div>
       )}
@@ -84,8 +62,12 @@ export default function Booth() {
         indices={indices}
         relayFirstCells={isRelay ? indices : undefined}
         busy={busy}
+        modeLabel={isRelay ? 'Chụp nối tiếp qua link' : 'Chụp một mình'}
+        otherOwnerLabel="Phần bạn kia"
+        onExit={() => nav('/setup')}
+        exitLabel="Thoát về chọn khung"
         onFinish={finish}
-        finishLabel={isRelay ? 'Tạo link gửi bạn' : 'Tiếp tục chỉnh sửa'}
+        finishLabel={isRelay ? 'Tạo link gửi bạn' : 'Chỉnh sửa & xuất ảnh'}
       />
     </section>
   )

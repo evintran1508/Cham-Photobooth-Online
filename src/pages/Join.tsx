@@ -23,7 +23,7 @@ export default function Join() {
         setS(d)
         const st = useBooth.getState()
         st.setLayout(d.layoutId)
-        st.setFrameId(d.frameId || 'classic-white')
+        st.setFrameId(d.frameId || 'solid-white')
         st.setFilter(d.filterId || 'none')
         st.setCountdown(d.countdown || 3)
       })
@@ -97,25 +97,16 @@ export default function Join() {
   }
 
   return (
-    <section className="space-y-3 md:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold tracking-[-0.02em] text-white sm:text-3xl">
-          Nửa còn lại là của bạn
-        </h1>
-        <span className="silver-panel rounded-full px-3 py-1 text-xs font-bold tabular-nums sm:px-3.5 sm:py-1.5">
-          Chụp {mine.length}/{total} ô
-        </span>
-      </div>
-
+    <section className="space-y-3 md:space-y-4">
       {forkNotice && (
-        <div className="silver-panel rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
           Phòng gốc đã có người hoàn thành trước — hệ thống đã tự tạo một bản hoàn chỉnh riêng cho
           bạn và người gửi link.
         </div>
       )}
 
       {err && (
-        <div className="silver-panel rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
           {err}
         </div>
       )}
@@ -126,8 +117,12 @@ export default function Join() {
         sharedPoses={s.posePlan}
         preFilledShots={s.cells}
         busy={busy}
+        modeLabel="Chụp nối tiếp qua link"
+        otherOwnerLabel="Ảnh bạn gửi"
+        onExit={() => nav('/')}
+        exitLabel="Thoát về trang chủ"
         onFinish={finish}
-        finishLabel="Tiếp tục chỉnh sửa"
+        finishLabel="Chỉnh sửa & xuất ảnh"
       />
     </section>
   )

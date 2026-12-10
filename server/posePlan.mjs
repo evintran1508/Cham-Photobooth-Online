@@ -24,7 +24,7 @@ export function validPosePlan(plan, total) {
     for (const image of round.images) {
       if (typeof image !== 'string' || image.length > 30000) return false
       if (
-        !/^pose-(0[1-9]|1\d|2[0-4])$/.test(image) &&
+        !/^pose-(0[1-9]|[12]\d|3[0-6])$/.test(image) &&
         !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)
       )
         return false

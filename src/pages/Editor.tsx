@@ -1,4 +1,4 @@
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, Shuffle } from 'lucide-react'
 import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
@@ -8,10 +8,12 @@ import { FILTERS, getFilter, renderFilteredImage, type PhotoFilter } from '../li
 import {
   drawFrameBackground,
   drawFrameForeground,
-  FRAME_THEMES,
+  getFrameGeometry,
   getFrameTheme,
+  getSolidFrames,
+  getSpecialFramesForLayout,
 } from '../lib/frames'
-import { cellCount, FOOTER, getLayout, PAD, stripSize } from '../lib/layouts'
+import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
 import { loadImageSafe } from '../lib/stripRenderer'
 import { useBooth } from '../store'
 
@@ -40,6 +42,52 @@ function useFilteredCanvases(photos: string[], filter: PhotoFilter) {
   return imgs
 }
 
+function useOverlayImage(url?: string) {
+  const [loaded, setLoaded] = useState<{ url: string; img: HTMLImageElement } | null>(null)
+  useEffect(() => {
+    if (!url) return
+    let alive = true
+    loadImageSafe(url)
+      .then((img) => {
+        if (alive) setLoaded({ url, img })
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [url])
+  return url && loaded?.url === url ? loaded.img : null
+}
+
+function useFrameCanvases(
+  theme: ReturnType<typeof getFrameTheme>,
+  layout: ReturnType<typeof getLayout>,
+  dateText: string,
+  decorSeed: number,
+) {
+  return useMemo(() => {
+    const geom = getFrameGeometry(layout, theme)
+    const bg = document.createElement('canvas')
+    bg.width = geom.width
+    bg.height = geom.height
+    const bgCtx = bg.getContext('2d')
+    if (bgCtx) drawFrameBackground(bgCtx, theme, geom.width, geom.height)
+
+    const fg = document.createElement('canvas')
+    fg.width = geom.width
+    fg.height = geom.height
+    const fgCtx = fg.getContext('2d')
+    if (fgCtx) {
+      drawFrameForeground(fgCtx, theme, geom.width, geom.height, layout, {
+        dateText,
+        seed: decorSeed,
+      })
+    }
+
+    return { bgCanvas: bg, fgCanvas: fg }
+  }, [theme, layout, dateText, decorSeed])
+}
+
 function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number) {
   const srcRatio = srcW / Math.max(srcH, 1)
   const dstRatio = dstW / Math.max(dstH, 1)
@@ -57,34 +105,24 @@ export default function Editor() {
     useBooth()
 
   const layout = getLayout(layoutId)
-  const theme = getFrameTheme(frameId)
+  const theme = getFrameTheme(frameId, layout.id)
+  const solidFrames = getSolidFrames()
+  const specialFrames = getSpecialFramesForLayout(layout.id)
   const filter = getFilter(filterId)
   const n = cellCount(layout)
-  const { width, height } = stripSize(layout)
+  const { width, height, cells } = getFrameGeometry(layout, theme)
 
   const [order, setOrder] = useState(() => photos.map((_, i) => i))
   const [dateText] = useState(() => new Date().toLocaleDateString('vi-VN'))
+  const [decorSeed, setDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
   const [revealOpen, setRevealOpen] = useState(false)
 
   const stageRef = useRef<Konva.Stage>(null)
   const imgs = useFilteredCanvases(photos, filter)
+  const overlayImg = useOverlayImage(theme.kind === 'special' ? theme.overlayUrl : undefined)
   const scale = Math.min(350 / width, 540 / height)
 
-  const { bgCanvas, fgCanvas } = useMemo(() => {
-    const bg = document.createElement('canvas')
-    bg.width = width
-    bg.height = height
-    const bgCtx = bg.getContext('2d')
-    if (bgCtx) drawFrameBackground(bgCtx, theme, width, height)
-
-    const fg = document.createElement('canvas')
-    fg.width = width
-    fg.height = height
-    const fgCtx = fg.getContext('2d')
-    if (fgCtx) drawFrameForeground(fgCtx, theme, width, height, layout)
-
-    return { bgCanvas: bg, fgCanvas: fg }
-  }, [theme, width, height, layout])
+  const { bgCanvas, fgCanvas } = useFrameCanvases(theme, layout, dateText, decorSeed)
 
   useEffect(() => {
     document.fonts?.load('800 32px "Be Vietnam Pro"').then(() => stageRef.current?.batchDraw())
@@ -93,14 +131,15 @@ export default function Editor() {
   if (photos.length !== n) return <Navigate to="/" replace />
 
   const swapCells = (from: number, node: Konva.Node) => {
-    const fromCell = layout.cells[from]
+    const fromCell = cells[from]
     if (!fromCell) return
     const cx = node.x() + fromCell.w / 2
     const cy = node.y() + fromCell.h / 2
     let best = from
     let bd = Infinity
     for (let i = 0; i < n; i++) {
-      const p = layout.cells[i]
+      const p = cells[i]
+      if (!p) continue
       const d = (p.x + p.w / 2 - cx) ** 2 + (p.y + p.h / 2 - cy) ** 2
       if (d < bd) {
         bd = d
@@ -125,7 +164,7 @@ export default function Editor() {
             Trang trí ảnh của bạn
           </h1>
           <p className="text-sm text-[#f4ccd0]">
-            Chọn khung họa tiết, màu lọc và chú thích trước khi nhận ảnh.
+            Chọn khung màu hoặc khung đặc biệt, màu lọc và chú thích trước khi nhận ảnh.
           </p>
         </div>
 
@@ -157,7 +196,7 @@ export default function Editor() {
                   <Layer>
                     <KImage image={bgCanvas} x={0} y={0} width={width} height={height} listening={false} />
                     {imgs.length === n &&
-                      layout.cells.map((p, i) => {
+                      cells.map((p, i) => {
                         const img = imgs[order[i]]
                         const crop = img
                           ? computeCoverCrop(img.width, img.height, p.w, p.h)
@@ -178,31 +217,53 @@ export default function Editor() {
                           />
                         )
                       })}
-                    <KImage image={fgCanvas} x={0} y={0} width={width} height={height} listening={false} />
-                    <Text
-                      x={PAD}
-                      y={height - FOOTER + 14}
-                      width={width - PAD * 2}
-                      align="center"
-                      text={caption || 'SNAPORA · MEMORIES'}
-                      fontFamily="'Be Vietnam Pro', sans-serif"
-                      fontStyle="800"
-                      fontSize={32}
-                      fill={theme.fg}
-                      listening={false}
-                    />
-                    <Text
-                      x={PAD}
-                      y={height - FOOTER + 58}
-                      width={width - PAD * 2}
-                      align="center"
-                      text={dateText}
-                      fontFamily="'Be Vietnam Pro', sans-serif"
-                      fontSize={18}
-                      fill={theme.fg}
-                      opacity={0.78}
-                      listening={false}
-                    />
+                    {theme.kind === 'special' ? (
+                      overlayImg && (
+                        <KImage
+                          image={overlayImg}
+                          x={0}
+                          y={0}
+                          width={width}
+                          height={height}
+                          listening={false}
+                        />
+                      )
+                    ) : (
+                      <>
+                        <KImage
+                          image={fgCanvas}
+                          x={0}
+                          y={0}
+                          width={width}
+                          height={height}
+                          listening={false}
+                        />
+                        <Text
+                          x={PAD}
+                          y={height - FOOTER + 14}
+                          width={width - PAD * 2}
+                          align="center"
+                          text={caption || 'CHẠM · MEMORIES'}
+                          fontFamily="'Be Vietnam Pro', sans-serif"
+                          fontStyle="800"
+                          fontSize={32}
+                          fill={theme.fg}
+                          listening={false}
+                        />
+                        <Text
+                          x={PAD}
+                          y={height - FOOTER + 58}
+                          width={width - PAD * 2}
+                          align="center"
+                          text={dateText}
+                          fontFamily="'Be Vietnam Pro', sans-serif"
+                          fontSize={18}
+                          fill={theme.fg}
+                          opacity={0.78}
+                          listening={false}
+                        />
+                      </>
+                    )}
                   </Layer>
                 </Stage>
               </div>
@@ -215,14 +276,29 @@ export default function Editor() {
 
         {/* Right: Brushed Silver Studio Inspector */}
         <aside className="silver-panel space-y-6 rounded-2xl p-5 sm:p-6">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-[#171514]">Khung họa tiết</h2>
-              <span className="text-xs font-semibold text-[#4a433d]">{theme.label}</span>
+          {/* Default Solid Frames */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#171514]">Mặc định</h2>
+                <p className="text-[11px] text-[#4a433d]">
+                  Khung màu trơn kèm chữ Chạm photobooth, ngày chụp và memory
+                </p>
+              </div>
+              {theme.kind === 'solid' && (
+                <button
+                  type="button"
+                  onClick={() => setDecorSeed((s) => s + 1)}
+                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white"
+                >
+                  <Shuffle className="h-3 w-3" /> Đổi vị trí chữ
+                </button>
+              )}
             </div>
+
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {FRAME_THEMES.map((t) => {
-                const active = t.id === frameId
+              {solidFrames.map((t) => {
+                const active = t.id === theme.id
                 return (
                   <button
                     key={t.id}
@@ -245,6 +321,49 @@ export default function Editor() {
             </div>
           </div>
 
+          {/* Special Uploaded Frames (only for layouts that have special frames) */}
+          {specialFrames.length > 0 && (
+            <div className="space-y-3 border-t border-black/10 pt-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-[#171514]">Đặc biệt</h2>
+                <span className="text-xs font-semibold text-[#4a433d]">
+                  {specialFrames.length} mẫu cho khổ {layout.label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {specialFrames.map((t) => {
+                  const active = t.id === theme.id
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setFrameId(t.id)}
+                      className={`flex flex-col items-center gap-2 rounded-xl p-2.5 text-center transition ${
+                        active
+                          ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
+                          : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded-lg bg-[#d9d3cb]/70 p-1">
+                        {t.overlayUrl && (
+                          <img
+                            src={t.overlayUrl}
+                            alt={t.label}
+                            className="h-full w-auto max-w-full object-contain"
+                          />
+                        )}
+                      </div>
+                      <span className="w-full truncate text-xs font-semibold text-[#171514]">
+                        {t.label}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2.5 border-t border-black/10 pt-5">
             <h2 className="text-sm font-bold text-[#171514]">Bộ lọc màu</h2>
             <div className="flex flex-wrap gap-1.5">
@@ -265,18 +384,20 @@ export default function Editor() {
             </div>
           </div>
 
-          <div className="space-y-1.5 border-t border-black/10 pt-5">
-            <label htmlFor="strip-caption-input" className="block text-sm font-bold text-[#171514]">
-              Chữ dưới khung
-            </label>
-            <input
-              id="strip-caption-input"
-              value={caption}
-              maxLength={32}
-              onChange={(e) => setCaption(e.target.value)}
-              className="w-full rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-[#171514] ring-1 ring-black/15"
-            />
-          </div>
+          {theme.kind === 'solid' && (
+            <div className="space-y-1.5 border-t border-black/10 pt-5">
+              <label htmlFor="strip-caption-input" className="block text-sm font-bold text-[#171514]">
+                Chữ dưới khung
+              </label>
+              <input
+                id="strip-caption-input"
+                value={caption}
+                maxLength={32}
+                onChange={(e) => setCaption(e.target.value)}
+                className="w-full rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-[#171514] ring-1 ring-black/15"
+              />
+            </div>
+          )}
 
           {/* Complete & Reveal in Dispenser */}
           <div className="border-t border-black/10 pt-5">
@@ -301,6 +422,7 @@ export default function Editor() {
             order,
             caption,
             dateText,
+            decorSeed,
           }}
           onClose={() => setRevealOpen(false)}
         />

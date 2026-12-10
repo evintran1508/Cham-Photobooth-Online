@@ -9,7 +9,7 @@ export function openEditor(s: SessionData, nav: (to: string) => void) {
   const store = useBooth.getState()
   useBooth.setState({
     layoutId: s.layoutId,
-    frameId: s.frameId || 'classic-white',
+    frameId: s.frameId || 'solid-white',
     filterId: s.filterId || 'none',
   })
   store.setPhotos(Array.from({ length: total }, (_, i) => s.cells[i]))

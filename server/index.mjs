@@ -168,10 +168,10 @@ async function serveStaticDist(distDir, pathname, res) {
 export function createPhotoboothServer(options = {}) {
   const isVercel = Boolean(process.env.VERCEL)
   const dataDir =
-    options.dataDir || (isVercel ? path.join(os.tmpdir(), 'snapora-data') : path.join(__dirname, 'data'))
+    options.dataDir || (isVercel ? path.join(os.tmpdir(), 'cham-data') : path.join(__dirname, 'data'))
   const uploadsDir =
     options.uploadsDir ||
-    (isVercel ? path.join(os.tmpdir(), 'snapora-uploads') : path.join(__dirname, 'uploads'))
+    (isVercel ? path.join(os.tmpdir(), 'cham-uploads') : path.join(__dirname, 'uploads'))
   const distDir = options.distDir || path.join(ROOT_DIR, 'dist')
   const shouldAttachSocket = options.attachSocket ?? true
   const shouldServeStatic = options.serveStatic ?? !isVercel

@@ -14,7 +14,7 @@ interface DispenserRevealModalProps {
 }
 
 function makeFilename(ext: 'png' | 'jpg') {
-  return `snapora-${Date.now()}.${ext}`
+  return `cham-${Date.now()}.${ext}`
 }
 
 export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
@@ -93,7 +93,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       const blob = await canvasToBlob(stripCanvas, 'image/png')
       const file = new File([blob], makeFilename('png'), { type: 'image/png' })
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: 'Ảnh từ SNAPORA', files: [file] })
+        await navigator.share({ title: 'Ảnh từ CHẠM', files: [file] })
       }
     } catch {
       // User cancelled share dialog
@@ -129,10 +129,10 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
         <button
           type="button"
           onClick={onClose}
-          className="grid h-9 w-9 place-items-center rounded-full bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
+          className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
           aria-label="Đóng"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" /> Đóng
         </button>
       </div>
 

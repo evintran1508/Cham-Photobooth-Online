@@ -1,22 +1,26 @@
 import {
+  AlertTriangle,
   Camera,
-  Check,
+  LayoutGrid,
+  LogOut,
+  Play,
   RefreshCw,
+  RotateCcw,
+  Settings,
+  Sparkles,
   SwitchCamera,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { cellCount, getLayout } from '../../lib/layouts'
+import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
 import { PoseGuide } from '../meme-pose/PoseGuide'
 import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
-import { MobileViewfinderStage } from './MobileViewfinderStage'
-import { WysiwygFrameStage } from './WysiwygFrameStage'
 
 interface BoothSessionProps {
   /** Indices owned by the current person */
@@ -27,6 +31,10 @@ interface BoothSessionProps {
   busy?: boolean
   relayFirstCells?: number[]
   sharedPoses?: PoseRound[]
+  modeLabel?: string
+  otherOwnerLabel?: string
+  onExit?: () => void
+  exitLabel?: string
   onFinish: (shots: Record<number, string>, poses: PoseRound[]) => void
 }
 
@@ -38,17 +46,26 @@ export function BoothSession({
   onFinish,
   relayFirstCells,
   sharedPoses,
+  modeLabel = 'Chụp ảnh',
+  otherOwnerLabel = 'Phần bạn kia',
+  onExit,
+  exitLabel = 'Thoát phòng chụp',
 }: BoothSessionProps) {
   const {
     layoutId,
     countdown,
     setCountdown,
+    caption,
     soundEnabled,
     setSoundEnabled,
   } = useBooth()
 
   const layout = getLayout(layoutId)
-  const [rounds, setRounds] = useState(() => sharedPoses ?? buildPoseRounds(cellCount(layout), relayFirstCells))
+  const total = cellCount(layout)
+  const allIndices = Array.from({ length: total }, (_, i) => i)
+  const footerPct = (FOOTER / layout.height) * 100
+
+  const [rounds, setRounds] = useState(() => sharedPoses ?? buildPoseRounds(total, relayFirstCells))
   const [facing, setFacing] = useState<FacingMode>('user')
   const { error: cameraError, attachVideo } = useCamera(facing)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -60,9 +77,11 @@ export function BoothSession({
   const [countVal, setCountVal] = useState(0)
   const [flash, setFlash] = useState(false)
   const [showFullStrip, setShowFullStrip] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const isMobile = useIsMobile()
 
   const takenCount = indices.filter((idx) => Boolean(shots[idx])).length
+  const totalTakenCount = allIndices.filter((idx) => Boolean(shots[idx])).length
   const allDone = takenCount === indices.length
   const nextPendingCell = indices.find((idx) => !shots[idx]) ?? null
 
@@ -71,6 +90,16 @@ export function BoothSession({
     : !shots[selectedCell] && indices.includes(selectedCell)
       ? selectedCell
       : nextPendingCell
+
+  const targetCell = activeCell ?? indices[0] ?? 0
+
+  const setLocalVideoNode = useCallback(
+    (el: HTMLVideoElement | null) => {
+      localVideoRef.current = el
+      attachVideo(el)
+    },
+    [attachVideo],
+  )
 
   const soundRef = useRef(soundEnabled)
   useEffect(() => {
@@ -159,129 +188,405 @@ export function BoothSession({
     onFinish(mineOnly, rounds)
   }
 
-  const showMobileViewfinder = isMobile && !allDone && !showFullStrip
+  const mirrorLocal = facing === 'user'
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 pb-24 md:gap-5 md:pb-8">
-      <PoseGuide
-        rounds={rounds}
-        cell={activeCell}
-        shots={shots}
-        shooting={shooting}
-        shared={Boolean(relayFirstCells)}
-        onChange={setRounds}
-      />
+    <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
+      {/* Compact Single-Row Top Bar matching LiveBooth */}
+      <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="inline-flex shrink-0 items-center rounded-full bg-[#171514] px-3.5 py-1.5 text-xs font-bold text-white sm:text-sm">
+            {modeLabel}
+          </span>
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
+              allDone ? 'bg-emerald-100 text-emerald-950' : 'bg-white/85 text-[#4a433d]'
+            }`}
+          >
+            {layout.label} · {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `${takenCount}/${indices.length} ô`}
+          </span>
+        </div>
 
-      {/* Brushed Silver Studio Control Strip: single-row scrollable on mobile */}
-      <div className="silver-panel flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl px-3 py-2 md:flex-wrap md:justify-between md:px-3.5 md:py-2.5">
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 transition hover:bg-white"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Cài đặt chụp"
+            title="Cài đặt chụp"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#171514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
           >
-            <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
+            <Settings className="size-4 shrink-0" />
+            <span>Cài đặt</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#171514] ring-1 ring-black/10 transition hover:bg-white"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
-            )}
-            {soundEnabled ? 'Âm bật' : 'Tắt tiếng'}
-          </button>
-
-          <div className="inline-flex shrink-0 rounded-full bg-[#c4bdb4] p-0.5">
-            {[3, 5, 10].map((sec) => (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => setCountdown(sec)}
-                className={`rounded-full px-2.5 py-1 text-xs font-bold tabular-nums transition ${
-                  countdown === sec
-                    ? 'bg-white text-[#171514] shadow-xs'
-                    : 'text-[#332e2a] hover:text-[#171514]'
-                }`}
-              >
-                {sec}s
-              </button>
-            ))}
-          </div>
+          {onExit && (
+            <button
+              type="button"
+              onClick={onExit}
+              aria-label={exitLabel}
+              title={exitLabel}
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+            >
+              <LogOut className="size-4" />
+            </button>
+          )}
         </div>
-
       </div>
 
-      {cameraError && (
-        <div className="silver-panel w-full max-w-md rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
-          {cameraError}
+      {/* Settings Gear Modal */}
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSettingsOpen(false)
+          }}
+        >
+          <div className="silver-panel max-h-[90dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-black/10 pb-3">
+              <div className="flex items-center gap-2 text-base font-bold text-[#171514]">
+                <Settings className="h-4.5 w-4.5 text-[#9e1a22]" />
+                Cài đặt chụp
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="Đóng cài đặt"
+                className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+              >
+                <X className="h-3.5 w-3.5" /> Đóng
+              </button>
+            </div>
+
+            {/* Countdown Timer */}
+            <div className="space-y-2">
+              <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
+              <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
+                {[3, 5, 10].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    disabled={shooting}
+                    onClick={() => setCountdown(sec)}
+                    className={`rounded-full py-1.5 text-xs font-bold tabular-nums transition disabled:opacity-50 ${
+                      countdown === sec
+                        ? 'bg-white text-[#171514] shadow-xs'
+                        : 'text-[#332e2a] hover:text-[#171514]'
+                    }`}
+                  >
+                    {sec} giây
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Shutter Sound + Utilities */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
+              <button
+                type="button"
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
+                )}
+                Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+              >
+                <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
+              </button>
+
+              {onExit && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsOpen(false)
+                    onExit()
+                  }}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> {exitLabel}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Main Capture Stage */}
-      <div className="flex w-full flex-col items-center justify-center gap-4 md:flex-row md:items-start md:gap-6">
-        {showMobileViewfinder ? (
-          <MobileViewfinderStage
-            layout={layout}
-            filterId="none"
-            editableIndices={indices}
-            activeCell={activeCell}
-            shots={shots}
-            countdownValue={countVal}
-            flash={flash}
-            localVideoRef={localVideoRef}
-            attachLocalVideo={attachVideo}
-            mirrorLocal={facing === 'user'}
-            onSelectCell={(idx) => !shooting && setSelectedCell(idx)}
-            onRetakeCell={handleRetakeCell}
-            onToggleFullStrip={() => setShowFullStrip(true)}
-          />
-        ) : (
-          <div
-            className="flex w-full flex-col items-center gap-2.5"
-            style={{ maxWidth: layout.width <= 630 ? '390px' : '500px' }}
-          >
-            {isMobile && showFullStrip && !allDone && (
-              <button
-                type="button"
-                onClick={() => setShowFullStrip(false)}
-                className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#171514]"
-              >
-                <Camera className="h-3.5 w-3.5 text-[#9e1a22]" /> Quay lại ống ngắm lớn
-              </button>
-            )}
+      {cameraError && (
+        <div className="silver-panel flex w-full items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
+          <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
+          <span>{cameraError}</span>
+        </div>
+      )}
 
-            {/* Brushed Steel Photobooth Bay (tight wrap around strip) */}
-            <div className="silver-bezel w-full rounded-2xl p-3">
-              <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                <WysiwygFrameStage
-                  layout={layout}
-                  frameId="classic-white"
-                  filterId="none"
-                  editableIndices={indices}
-                  activeCell={activeCell}
-                  shots={shots}
-                  countdownValue={countVal}
-                  flash={flash}
-                  localVideoRef={localVideoRef}
-                  attachLocalVideo={attachVideo}
-                  mirrorLocal={facing === 'user'}
-                  onRetakeCell={handleRetakeCell}
-                  onSelectCell={(idx) => !shooting && setSelectedCell(idx)}
+      {/* Main Capture Grid matching LiveCallStage */}
+      <div className="grid w-full gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:grid-rows-[auto_1fr] lg:items-start">
+        {isMobile ? (
+          <div className="flex w-full flex-col items-center gap-2.5">
+            {!showFullStrip ? (
+              <>
+                <div className="silver-bezel w-full max-w-md rounded-2xl p-2">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
+                    <video
+                      ref={setLocalVideoNode}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="h-full w-full object-cover"
+                      style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                    />
+
+                    <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                      {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `Ô #${targetCell + 1}/${total}`}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowFullStrip(true)}
+                      className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
+                    >
+                      <LayoutGrid className="h-3 w-3" /> Xem khung ({totalTakenCount}/{total})
+                    </button>
+
+                    {countVal > 0 && (
+                      <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
+                        <span className="font-display text-7xl font-black tabular-nums text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
+                          {countVal}
+                        </span>
+                      </div>
+                    )}
+
+                    {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
+                  </div>
+                </div>
+
+                {/* Live Printing Strip Row */}
+                <div className="flex w-full items-center justify-center gap-2 overflow-x-auto py-0.5">
+                  {allIndices.map((i) => {
+                    const mine = indices.includes(i)
+                    const isNext = !allDone && targetCell === i
+                    const thumb = shots[i]
+
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={!mine || shooting}
+                        onClick={() => {
+                          if (!mine || shooting) return
+                          if (thumb) handleRetakeCell(i)
+                          else setSelectedCell(i)
+                        }}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                          isNext
+                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                            : thumb
+                              ? 'bg-[#1a1817] ring-1 ring-white/45'
+                              : mine
+                                ? 'bg-white/18 ring-1 ring-white/30'
+                                : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
+                        }`}
+                      >
+                        {thumb ? (
+                          <>
+                            <img src={thumb} alt="" className="h-full w-full object-cover" />
+                            <span
+                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                                mine ? 'text-white' : 'text-[#ffd84d]'
+                              }`}
+                            >
+                              #{i + 1}
+                            </span>
+                          </>
+                        ) : (
+                          <div
+                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                              mine ? 'text-white' : 'text-[#ffd84d]'
+                            }`}
+                          >
+                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
+                          </div>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            ) : (
+              /* Expanded Full Proportional Frame View on Mobile */
+              <div className="flex w-full flex-col items-center gap-2.5">
+                <div className="flex w-full max-w-md items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowFullStrip(false)}
+                    className="silver-panel inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#171514]"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-[#9e1a22]" /> Quay lại màn hình chụp
+                  </button>
+
+                  <div className="h-9 w-12 overflow-hidden rounded-lg bg-black ring-1 ring-white/40">
+                    <video
+                      ref={setLocalVideoNode}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="h-full w-full object-cover"
+                      style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                    />
+                  </div>
+                </div>
+
+                <div className="silver-bezel w-full max-w-[360px] rounded-2xl p-2.5">
+                  <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
+                    <div
+                      className="relative w-full overflow-hidden rounded-sm bg-white"
+                      style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
+                    >
+                      {layout.cells.map((cell, i) => {
+                        const mine = indices.includes(i)
+                        const shot = shots[i]
+                        const isNext = !allDone && targetCell === i
+
+                        return (
+                          <div
+                            key={i}
+                            className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${
+                              isNext ? 'z-20 ring-2 ring-[#ff4655]' : 'z-10'
+                            }`}
+                            style={{
+                              left: `${(cell.x / layout.width) * 100}%`,
+                              top: `${(cell.y / layout.height) * 100}%`,
+                              width: `${(cell.w / layout.width) * 100}%`,
+                              height: `${(cell.h / layout.height) * 100}%`,
+                            }}
+                          >
+                            {shot ? (
+                              <>
+                                <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                                <span
+                                  className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                                    mine ? 'text-white' : 'text-[#ffd84d]'
+                                  }`}
+                                >
+                                  #{i + 1}
+                                </span>
+                                {mine && (
+                                  <button
+                                    type="button"
+                                    disabled={shooting}
+                                    onClick={() => handleRetakeCell(i)}
+                                    className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white"
+                                  >
+                                    <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!mine || shooting}
+                                onClick={() => {
+                                  if (!mine || shooting) return
+                                  setSelectedCell(i)
+                                  setShowFullStrip(false)
+                                }}
+                                className={`flex h-full w-full flex-col items-center justify-center ${
+                                  mine ? 'text-white' : 'cursor-default text-[#ffd84d]'
+                                }`}
+                              >
+                                <span className="text-sm font-bold">#{i + 1}</span>
+                                <span className="text-[10px] font-semibold">
+                                  {mine ? 'Chọn ô này' : otherOwnerLabel}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })}
+                      <div
+                        className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
+                        style={{ height: `${footerPct}%` }}
+                      >
+                        {caption || 'CHẠM · MEMORIES'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="silver-bezel rounded-2xl p-3">
+            <div className="rounded-xl bg-[#161413] p-3 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)]">
+              <div
+                className={`relative mx-auto aspect-[4/3] w-full max-w-[560px] overflow-hidden rounded-xl bg-[#23201e] transition ${
+                  !allDone
+                    ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]'
+                    : 'ring-1 ring-white/12'
+                }`}
+              >
+                <video
+                  ref={setLocalVideoNode}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover"
+                  style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                 />
+
+                <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                  <span>{modeLabel}</span>
+                </div>
+
+                <span
+                  className={`pointer-events-none absolute right-2.5 bottom-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white ${
+                    allDone ? 'bg-emerald-700' : 'bg-[#9e1a22]'
+                  }`}
+                >
+                  {allDone ? 'Đủ ảnh' : `Lượt ô #${targetCell + 1}`}
+                </span>
+
+                {countVal > 0 && (
+                  <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
+                    <span className="font-display text-7xl font-black tabular-nums text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
+                      {countVal}
+                    </span>
+                  </div>
+                )}
+
+                {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
               </div>
             </div>
           </div>
         )}
 
-        {/* Right Sticky Column on Desktop; Ergonomic Thumb Bar on Mobile */}
-        <div className="flex w-full max-w-[390px] flex-col gap-4 md:sticky md:top-20 md:w-72 md:shrink-0">
-          {/* Primary Shutter Dock */}
-          <div className="silver-panel fixed inset-x-0 bottom-0 z-30 flex flex-row items-center gap-2 rounded-t-2xl border-t border-black/15 px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(0,0,0,0.38)] md:static md:flex-col md:gap-2.5 md:rounded-2xl md:border-none md:p-3.5 md:shadow-none">
+        {/* Bottom Control Dock */}
+        <div
+          role="region"
+          aria-label="Điều khiển chụp"
+          className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3.5 lg:col-start-1 lg:row-start-2"
+        >
+          <div className="col-start-1 row-start-1 flex items-center gap-2 md:self-end">
+            <button
+              type="button"
+              onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+              aria-label="Đổi camera"
+              title="Đổi camera"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+            >
+              <SwitchCamera className="size-4" />
+            </button>
+          </div>
+
+          <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 md:col-start-1 md:self-start">
             {!shooting && !allDone && (
               <>
                 <button
@@ -289,29 +594,25 @@ export function BoothSession({
                   disabled={Boolean(cameraError)}
                   onClick={() => {
                     unlockAudio()
-                    runSequence(indices.filter((idx) => !shots[idx]))
+                    void runSequence([targetCell])
                   }}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:cursor-not-allowed disabled:bg-[#b8b0a7] disabled:text-[#2e2925] md:w-full md:flex-none md:px-5"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
                 >
-                  <Camera className="h-4 w-4" />
-                  {takenCount === 0
-                    ? `Chụp ${indices.length} tấm`
-                    : `Chụp tiếp ${indices.length - takenCount} ô`}
+                  <Camera className="size-4 shrink-0" />
+                  <span>Chụp ô #{targetCell + 1}</span>
                 </button>
-
-                {activeCell !== null && (
-                  <button
-                    type="button"
-                    disabled={Boolean(cameraError)}
-                    onClick={() => {
-                      unlockAudio()
-                      runSequence([activeCell])
-                    }}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-3.5 py-3 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 md:w-full md:py-2.5"
-                  >
-                    Riêng ô #{activeCell + 1}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={Boolean(cameraError)}
+                  onClick={() => {
+                    unlockAudio()
+                    void runSequence(indices.filter((idx) => !shots[idx]))
+                  }}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
+                >
+                  <Play className="size-3.5 shrink-0" />
+                  <span>Chụp tự động {indices.length - takenCount} ô</span>
+                </button>
               </>
             )}
 
@@ -319,9 +620,10 @@ export function BoothSession({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#171514] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#9e1a22]"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#9e1a22] md:flex-none"
               >
-                <X className="h-4 w-4" /> Hủy lượt chụp
+                <X className="size-4 shrink-0" />
+                <span>Hủy lượt chụp</span>
               </button>
             )}
 
@@ -331,23 +633,122 @@ export function BoothSession({
                   type="button"
                   disabled={busy}
                   onClick={handleFinishClick}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-40 md:w-full md:flex-none md:px-5"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
                 >
-                  <Check className="h-4 w-4" />
-                  {busy ? 'Đang gửi ảnh...' : finishLabel}
+                  <Sparkles className="size-4 shrink-0" />
+                  <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-3.5 py-3 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white md:w-full md:py-2.5"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" /> Chụp lại
+                  <RefreshCw className="size-3.5 shrink-0" />
+                  <span>Chụp lại tất cả</span>
                 </button>
               </>
             )}
           </div>
 
+          <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
+            <PoseGuide
+              rounds={rounds}
+              cell={activeCell}
+              shots={shots}
+              shooting={shooting}
+              shared={Boolean(relayFirstCells)}
+              embedded
+              onChange={setRounds}
+            />
+          </div>
         </div>
+
+        {/* Desktop Right Sticky Strip */}
+        {!isMobile && (
+          <div className="flex flex-col items-center gap-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <div className="silver-bezel w-full max-w-[310px] rounded-2xl p-2.5">
+              <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
+                <div
+                  className="relative w-full overflow-hidden rounded-sm bg-white"
+                  style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
+                >
+                  {layout.cells.map((cell, i) => {
+                    const mine = indices.includes(i)
+                    const shot = shots[i]
+                    const isNext = !allDone && targetCell === i
+
+                    return (
+                      <div
+                        key={i}
+                        className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition ${
+                          isNext ? 'z-20 ring-2 ring-[#ff4655]' : 'z-10'
+                        }`}
+                        style={{
+                          left: `${(cell.x / layout.width) * 100}%`,
+                          top: `${(cell.y / layout.height) * 100}%`,
+                          width: `${(cell.w / layout.width) * 100}%`,
+                          height: `${(cell.h / layout.height) * 100}%`,
+                        }}
+                      >
+                        {shot ? (
+                          <>
+                            <img
+                              src={shot}
+                              alt={`Ô ${i + 1}`}
+                              draggable={false}
+                              className="h-full w-full object-cover"
+                            />
+                            <span
+                              className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                                mine ? 'text-white' : 'text-[#ffd84d]'
+                              }`}
+                            >
+                              #{i + 1}
+                            </span>
+                            {mine && (
+                              <button
+                                type="button"
+                                disabled={shooting}
+                                onClick={() => handleRetakeCell(i)}
+                                className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-[#9e1a22]"
+                              >
+                                <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!mine || shooting}
+                            onClick={() => {
+                              if (mine && !shooting) setSelectedCell(i)
+                            }}
+                            className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${
+                              mine
+                                ? 'text-white hover:bg-[#2f2b28]'
+                                : 'cursor-default text-[#ffd84d]'
+                            }`}
+                          >
+                            <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
+                            <span className="text-[10px] font-semibold">
+                              {mine ? 'Chọn ô này' : otherOwnerLabel}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )
+                  })}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
+                    style={{ height: `${footerPct}%` }}
+                  >
+                    {caption || 'CHẠM · MEMORIES'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

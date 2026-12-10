@@ -547,7 +547,7 @@ export function LiveCallStage({
                       className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
                       style={{ height: `${footerPct}%` }}
                     >
-                      {caption || 'SNAPORA · MEMORIES'}
+                      {caption || 'CHẠM · MEMORIES'}
                     </div>
                   </div>
                 </div>
@@ -678,9 +678,7 @@ export function LiveCallStage({
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
               >
                 <Play className="size-3.5 shrink-0" />
-                <span>
-                  Chụp tự động<span className="hidden min-[375px]:inline"> {total - takenCount} ô</span>
-                </span>
+                <span>Chụp tự động {total - takenCount} ô</span>
               </button>
             </>
           ) : (
@@ -689,9 +687,10 @@ export function LiveCallStage({
               onClick={onStartEditing}
               aria-label="Chỉnh sửa và xuất ảnh"
               title="Chỉnh sửa và xuất ảnh"
-              className="grid size-11 place-items-center rounded-full bg-[#9e1a22] text-white shadow-sm transition hover:bg-[#171514]"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
             >
-              <Sparkles className="size-4" />
+              <Sparkles className="size-4 shrink-0" />
+              <span>Chỉnh sửa & xuất ảnh</span>
             </button>
           )}
         </div>
@@ -812,7 +811,7 @@ export function LiveCallStage({
                   className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
                   style={{ height: `${footerPct}%` }}
                 >
-                  {caption || 'SNAPORA · MEMORIES'}
+                  {caption || 'CHẠM · MEMORIES'}
                 </div>
               </div>
             </div>
