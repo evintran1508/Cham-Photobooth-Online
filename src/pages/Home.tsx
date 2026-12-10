@@ -47,13 +47,24 @@ export default function Home() {
 
   return (
     <section className="space-y-8 pb-10">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
-          Chọn kiểu chụp của bạn
-        </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-[#f4ccd0]">
-          Chọn một chế độ để thiết lập bố cục khung ảnh, vào chụp và chọn màu sắc trước khi nhận ảnh.
-        </p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-[#171214] px-4 py-5 ring-1 ring-white/15 sm:gap-8 sm:px-8 sm:py-6">
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+            Chọn kiểu chụp của bạn
+          </h1>
+          <p className="max-w-md text-sm leading-relaxed text-[#e1cdd0]">
+            Chọn chế độ chụp, bố cục khung và màu sắc cho bộ ảnh của bạn.
+          </p>
+        </div>
+        <div className="border-l border-white/15 pl-3 sm:pr-2 sm:pl-8">
+          <img
+            src="/cham-logo.png"
+            alt="CHẠM Photobooth Online"
+            width={376}
+            height={500}
+            className="h-24 w-auto sm:h-36"
+          />
+        </div>
       </div>
 
       {/* 3 Brushed-Silver Mode Cards */}

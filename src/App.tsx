@@ -1,4 +1,4 @@
-import { Aperture, Video } from 'lucide-react'
+import { Video } from 'lucide-react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import Booth from './pages/Booth'
 import Editor from './pages/Editor'
@@ -17,14 +17,10 @@ function TopBar() {
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <Link
           to="/"
-          className="font-display inline-flex items-center gap-2.5 rounded-lg text-lg font-extrabold tracking-tight text-white no-underline sm:text-xl"
+          aria-label="CHẠM – Trang chủ"
+          className="inline-flex shrink-0 items-center rounded-lg px-1"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-b from-[#eeeae5] to-[#cbc4bc] text-[#171514] shadow-sm">
-            <Aperture className="h-4.5 w-4.5 text-[#9e1a22]" />
-          </span>
-          <span>
-            SNAP<span className="text-[#f4ccd0]">ORA</span>
-          </span>
+          <img src="/cham-wordmark.png" alt="" width={282} height={108} className="h-9 w-auto" />
         </Link>
 
         {!onLive && (
