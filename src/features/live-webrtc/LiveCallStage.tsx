@@ -449,10 +449,8 @@ export function LiveCallStage({
               })}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
-              <span className="text-white">Trắng: Lượt bạn</span>
-              <span className="text-[#ffd84d]">Vàng: Lượt bạn kia</span>
-              {canArrangeTurns && !shooting && (
+            {canArrangeTurns && !shooting && (
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
                 <button
                   type="button"
                   onClick={() => {
@@ -471,8 +469,8 @@ export function LiveCallStage({
                       : `Đổi ô #${mobileSwapSource + 1} với...`
                     : 'Đổi vị trí ô'}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             {selectedMobilePeerCell !== null && shots[selectedMobilePeerCell] && (
               <div className="silver-panel flex w-full max-w-md items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
@@ -972,11 +970,11 @@ export function LiveCallStage({
           </div>
         </div>
 
-        <p className="text-center text-xs font-semibold text-[#f4ccd0]">
-          {canArrangeTurns
-            ? 'Kéo thả giữa các ô để đổi vị trí · Trắng: Lượt bạn · Vàng: Bạn kia'
-            : 'Chữ trắng: Lượt bạn · Chữ vàng: Lượt bạn kia'}
-        </p>
+        {canArrangeTurns && (
+          <p className="text-center text-xs font-semibold text-[#f4ccd0]">
+            Kéo thả giữa các ô để đổi vị trí
+          </p>
+        )}
 
         {poseUrl && (
           <img
