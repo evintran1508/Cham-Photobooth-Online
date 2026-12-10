@@ -214,17 +214,11 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     assert.equal(mediaEv.role, 'guest')
     assert.equal(mediaEv.micEnabled, false)
 
-    // Peer retake request + decline flow
-    const retakeReqPromise = new Promise((resolve) => guest.on('live:retake-requested', resolve))
-    host.emit('live:request-retake', { roomId: created.roomId, cellIndex: 1 })
-    const retakeReq = await retakeReqPromise
-    assert.equal(retakeReq.cellIndex, 1)
-    assert.equal(retakeReq.fromRole, 'host')
-
-    const retakeDeclinePromise = new Promise((resolve) => host.on('live:retake-declined', resolve))
-    guest.emit('live:decline-retake', { roomId: created.roomId, cellIndex: 1 })
-    const declined = await retakeDeclinePromise
-    assert.equal(declined.cellIndex, 1)
+    // Own-cell retake broadcast
+    const peerRetakePromise = new Promise((resolve) => guest.on('live:peer-retake', resolve))
+    host.emit('live:retake', { roomId: created.roomId, cellIndex: 0 })
+    const retaken = await peerRetakePromise
+    assert.equal(retaken.cellIndex, 0)
 
     // Editor start + sync + complete broadcast
     const hostEditStart = new Promise((resolve) => host.on('live:editor-started', resolve))

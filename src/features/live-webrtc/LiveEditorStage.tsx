@@ -1,6 +1,6 @@
-import { ArrowLeft, Check, Lock, Mic, MicOff, Volume2 } from 'lucide-react'
+import { ArrowLeft, Check, Lock, Mic, MicOff } from 'lucide-react'
 import type Konva from 'konva'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { DispenserRevealModal } from '../export-reveal/DispenserRevealModal'
 import { FILTERS, getFilter, renderFilteredImage, type PhotoFilter } from '../../lib/filters'
@@ -27,7 +27,6 @@ interface LiveEditorStageProps {
   hasAudio: boolean
   micEnabled: boolean
   peerMicEnabled: boolean
-  remoteVolume: number
   onToggleMic: () => void
   editorDraft: EditorDraft | null
   finalExport: FinalExportPayload | null
@@ -37,51 +36,30 @@ interface LiveEditorStageProps {
   onReturnToBooth: () => void
 }
 
-function MiniRemoteMedia({ stream, volume }: { stream: MediaStream; volume: number }) {
+function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
   const ref = useRef<HTMLVideoElement>(null)
-  const [blocked, setBlocked] = useState(false)
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     el.playsInline = true
     el.setAttribute('playsinline', 'true')
-    el.muted = volume <= 0
-    el.volume = Math.max(0, Math.min(1, volume))
+    el.muted = true
     if (el.srcObject !== stream) el.srcObject = stream
-    el.play()
-      .then(() => setBlocked(false))
-      .catch(() => {
-        el.muted = true
-        el.play().catch(() => {})
-        setBlocked(true)
-      })
-  }, [stream, volume])
+    el.play().catch(() => {})
+  }, [stream])
 
   return (
-    <div className="relative h-full w-full">
-      <video
-        ref={ref}
-        autoPlay
-        playsInline
-        className="h-full w-full object-cover"
-        style={{ transform: 'scaleX(-1)' }}
-      />
-      {blocked && (
-        <button
-          type="button"
-          onClick={() => {
-            const el = ref.current
-            if (!el) return
-            el.muted = false
-            el.play().then(() => setBlocked(false)).catch(() => {})
-          }}
-          className="absolute inset-0 grid place-items-center bg-black/55 text-[10px] font-bold text-white"
-        >
-          <Volume2 className="h-3.5 w-3.5" />
-        </button>
-      )}
-    </div>
+    <video
+      ref={ref}
+      autoPlay
+      playsInline
+      muted
+      onLoadedMetadata={() => ref.current?.play().catch(() => {})}
+      onCanPlay={() => ref.current?.play().catch(() => {})}
+      className="h-full w-full object-cover"
+      style={{ transform: 'scaleX(-1)' }}
+    />
   )
 }
 
@@ -133,7 +111,6 @@ export function LiveEditorStage({
   hasAudio,
   micEnabled,
   peerMicEnabled,
-  remoteVolume,
   onToggleMic,
   editorDraft,
   finalExport,
@@ -162,10 +139,13 @@ export function LiveEditorStage({
   const imgs = useFilteredCanvases(photos, filter)
   const scale = Math.min(340 / width, 520 / height)
 
-  const setLocalVideoNode = (el: HTMLVideoElement | null) => {
-    localVideoRef.current = el
-    attachLocalVideo(el)
-  }
+  const setLocalVideoNode = useCallback(
+    (el: HTMLVideoElement | null) => {
+      localVideoRef.current = el
+      attachLocalVideo(el)
+    },
+    [attachLocalVideo, localVideoRef],
+  )
 
   const { bgCanvas, fgCanvas } = useMemo(() => {
     const bg = document.createElement('canvas')
@@ -247,7 +227,7 @@ export function LiveEditorStage({
           </div>
           {remoteStream && (
             <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#171514] ring-1 ring-black/15">
-              <MiniRemoteMedia stream={remoteStream} volume={remoteVolume} />
+              <MiniRemoteMedia stream={remoteStream} />
             </div>
           )}
           <div>

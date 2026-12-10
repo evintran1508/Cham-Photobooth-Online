@@ -61,20 +61,54 @@ function getIceServers(): RTCIceServer[] {
   ]
 }
 
+let fallbackCanvas: HTMLCanvasElement | null = null
+
 function captureTinyPreview(video: HTMLVideoElement): string | null {
   if (!video || video.videoWidth === 0 || video.videoHeight === 0) return null
-  const width = 320
+  const width = 240
   const aspect = video.videoWidth / video.videoHeight
-  const height = Math.round(width / aspect)
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
+  const height = Math.max(1, Math.round(width / aspect))
+  if (!fallbackCanvas) {
+    fallbackCanvas = document.createElement('canvas')
+  }
+  if (fallbackCanvas.width !== width || fallbackCanvas.height !== height) {
+    fallbackCanvas.width = width
+    fallbackCanvas.height = height
+  }
+  const ctx = fallbackCanvas.getContext('2d')
   if (!ctx) return null
+  ctx.save()
   ctx.translate(width, 0)
   ctx.scale(-1, 1)
   ctx.drawImage(video, 0, 0, width, height)
-  return canvas.toDataURL('image/jpeg', 0.55)
+  ctx.restore()
+  return fallbackCanvas.toDataURL('image/jpeg', 0.45)
+}
+
+async function applyVideoSenderQuality(pc: RTCPeerConnection) {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== 'video') continue
+    try {
+      const params = sender.getParameters()
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}]
+      }
+      params.encodings[0].maxBitrate = 900_000
+      params.encodings[0].maxFramerate = 24
+      params.degradationPreference = 'maintain-framerate'
+      await sender.setParameters(params)
+    } catch {
+      try {
+        const params = sender.getParameters()
+        if (params.encodings?.[0]) {
+          params.encodings[0].maxBitrate = 900_000
+          await sender.setParameters(params)
+        }
+      } catch {
+        // ignore unsupported sender parameters
+      }
+    }
+  }
 }
 
 function buildDefaultCellOwners(total: number): LiveRole[] {
@@ -126,6 +160,7 @@ export function useLiveRoom({
   const [peerConnected, setPeerConnected] = useState(false)
   const [webrtcState, setWebrtcState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
+  const [remoteTrackCount, setRemoteTrackCount] = useState(0)
   const [remoteFallbackFrame, setRemoteFallbackFrame] = useState<string | null>(null)
   const [peerMicEnabled, setPeerMicEnabled] = useState(true)
   const [roomError, setRoomError] = useState('')
@@ -137,8 +172,6 @@ export function useLiveRoom({
   const [countVal, setCountVal] = useState(0)
   const [flash, setFlash] = useState(false)
 
-  const [incomingRetakeCell, setIncomingRetakeCell] = useState<number | null>(null)
-  const [outgoingRetakeCell, setOutgoingRetakeCell] = useState<number | null>(null)
   const [editorDraft, setEditorDraft] = useState<EditorDraft | null>(null)
   const [finalExport, setFinalExport] = useState<FinalExportPayload | null>(null)
 
@@ -148,6 +181,7 @@ export function useLiveRoom({
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([])
   const makingOfferRef = useRef(false)
   const ignoreOfferRef = useRef(false)
+  const disconnectTimerRef = useRef<number | null>(null)
 
   const localStreamRef = useRef<MediaStream | null>(localStream)
   const remoteStreamRef = useRef<MediaStream | null>(null)
@@ -166,7 +200,6 @@ export function useLiveRoom({
   const layoutRef = useRef(getLayout(layoutId))
   const countdownRef = useRef(countdown)
   const shotsRef = useRef(shots)
-  const outgoingRetakeCellRef = useRef(outgoingRetakeCell)
   const onFinishedRef = useRef(onFinishedPhotos)
 
   useEffect(() => {
@@ -182,7 +215,6 @@ export function useLiveRoom({
     layoutRef.current = getLayout(layoutId)
     countdownRef.current = countdown
     shotsRef.current = shots
-    outgoingRetakeCellRef.current = outgoingRetakeCell
     onFinishedRef.current = onFinishedPhotos
   }, [
     countdown,
@@ -192,7 +224,6 @@ export function useLiveRoom({
     liveStyle,
     localStream,
     onFinishedPhotos,
-    outgoingRetakeCell,
     remoteFallbackFrame,
     remoteStream,
     role,
@@ -219,13 +250,19 @@ export function useLiveRoom({
   }, [])
 
   const cleanupPeer = useCallback(() => {
+    if (disconnectTimerRef.current) {
+      window.clearTimeout(disconnectTimerRef.current)
+      disconnectTimerRef.current = null
+    }
     pcRef.current?.close()
     pcRef.current = null
     inboundStreamRef.current = null
+    remoteStreamRef.current = null
     pendingCandidatesRef.current = []
     makingOfferRef.current = false
     ignoreOfferRef.current = false
     setRemoteStream(null)
+    setRemoteTrackCount(0)
     setRemoteFallbackFrame(null)
     setWebrtcState('idle')
   }, [])
@@ -235,27 +272,32 @@ export function useLiveRoom({
     const pc = new RTCPeerConnection({ iceServers: getIceServers() })
     setWebrtcState('connecting')
 
-    const stream = localStreamRef.current
-    if (stream) {
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream))
-    }
-
     const inbound = new MediaStream()
     inboundStreamRef.current = inbound
 
     pc.ontrack = (ev) => {
       const target = inboundStreamRef.current || inbound
       const incomingTracks = ev.streams[0]?.getTracks() ?? [ev.track]
+      let changed = false
       incomingTracks.forEach((t) => {
+        t.enabled = true
         if (!target.getTracks().some((existing) => existing.id === t.id)) {
           target.addTrack(t)
+          changed = true
         }
       })
-      setRemoteStream(new MediaStream(target.getTracks()))
+      if (remoteStreamRef.current !== target) {
+        remoteStreamRef.current = target
+        setRemoteStream(target)
+      }
+      if (changed || remoteStreamRef.current !== target) {
+        setRemoteTrackCount(target.getTracks().length)
+      }
     }
 
     pc.onnegotiationneeded = async () => {
       if (roleRef.current !== 'host' && !pc.remoteDescription) return
+      if (makingOfferRef.current || pc.signalingState !== 'stable') return
       try {
         makingOfferRef.current = true
         const offer = await pc.createOffer()
@@ -285,15 +327,34 @@ export function useLiveRoom({
       const ic = pc.iceConnectionState
       const cs = pc.connectionState
       if (ic === 'connected' || ic === 'completed' || cs === 'connected') {
+        if (disconnectTimerRef.current) {
+          window.clearTimeout(disconnectTimerRef.current)
+          disconnectTimerRef.current = null
+        }
         setWebrtcState('connected')
         setRemoteFallbackFrame(null)
       } else if (ic === 'failed' || cs === 'failed' || cs === 'closed') {
+        if (disconnectTimerRef.current) {
+          window.clearTimeout(disconnectTimerRef.current)
+          disconnectTimerRef.current = null
+        }
         setWebrtcState('failed')
-        if (roleRef.current === 'host' && typeof pc.restartIce === 'function') {
+        if (roleRef.current === 'host' && cs !== 'closed' && typeof pc.restartIce === 'function') {
           pc.restartIce()
         }
       } else if (ic === 'disconnected') {
-        setWebrtcState('failed')
+        setWebrtcState('connecting')
+        if (!disconnectTimerRef.current) {
+          disconnectTimerRef.current = window.setTimeout(() => {
+            disconnectTimerRef.current = null
+            if (pcRef.current === pc && pc.iceConnectionState === 'disconnected') {
+              setWebrtcState('failed')
+              if (roleRef.current === 'host' && typeof pc.restartIce === 'function') {
+                pc.restartIce()
+              }
+            }
+          }, 4000)
+        }
       } else if (ic === 'checking') {
         setWebrtcState('connecting')
       }
@@ -302,48 +363,46 @@ export function useLiveRoom({
     pc.oniceconnectionstatechange = syncConnectionState
     pc.onconnectionstatechange = syncConnectionState
 
+    const stream = localStreamRef.current
+    if (stream && stream.getTracks().length > 0) {
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream))
+      applyVideoSenderQuality(pc)
+    } else {
+      pc.addTransceiver('video', { direction: 'recvonly' })
+      pc.addTransceiver('audio', { direction: 'recvonly' })
+    }
+
     pcRef.current = pc
     return pc
   }, [])
 
-  // Attach/replace local tracks whenever camera or mic stream changes
+  // Attach/replace local tracks seamlessly without duplicate offer creation
   useEffect(() => {
     const pc = pcRef.current
-    if (!pc || !localStream) return
-    const senders = pc.getSenders()
-    let addedTrack = false
+    if (!pc || !localStream || !peerConnected || !roomId) return
+    const transceivers = pc.getTransceivers()
 
     localStream.getTracks().forEach((track) => {
-      const existing = senders.find((s) => s.track?.kind === track.kind)
-      if (existing) {
-        existing.replaceTrack(track).catch(() => {})
+      const match = transceivers.find(
+        (t) => t.sender.track?.kind === track.kind || t.receiver.track?.kind === track.kind,
+      )
+      if (match) {
+        match.sender.replaceTrack(track).catch(() => {})
+        if (match.direction === 'recvonly' || match.direction === 'inactive') {
+          match.direction = 'sendrecv'
+        }
       } else {
         pc.addTrack(track, localStream)
-        addedTrack = true
       }
     })
-
-    if (addedTrack && peerConnected && roomId && pc.signalingState === 'stable') {
-      makingOfferRef.current = true
-      pc.createOffer()
-        .then((offer) => pc.setLocalDescription(offer).then(() => offer))
-        .then((offer) => {
-          socketRef.current?.emit('live:signal', {
-            roomId,
-            payload: { type: 'offer', sdp: offer },
-          })
-        })
-        .catch(() => {})
-        .finally(() => {
-          makingOfferRef.current = false
-        })
-    }
+    applyVideoSenderQuality(pc)
   }, [localStream, peerConnected, roomId])
 
-  // Socket.IO Volatile Live Video Fallback when strict 4G/NAT blocks P2P ICE
+  // Socket.IO low-overhead preview fallback only when direct WebRTC cannot establish
   useEffect(() => {
     if (!peerConnected || !roomId || webrtcState === 'connected') return
     let intervalId: number | null = null
+    const graceMs = webrtcState === 'failed' ? 2500 : 8000
     const graceId = window.setTimeout(() => {
       intervalId = window.setInterval(() => {
         const vid = localVideoRef.current
@@ -352,8 +411,8 @@ export function useLiveRoom({
         if (frame) {
           socketRef.current?.emit('live:preview-frame', { roomId, frame })
         }
-      }, 260)
-    }, 3000)
+      }, 450)
+    }, graceMs)
 
     return () => {
       window.clearTimeout(graceId)
@@ -484,9 +543,6 @@ export function useLiveRoom({
 
         shotsRef.current = { ...nextShots }
         setShots({ ...nextShots })
-        if (outgoingRetakeCellRef.current === step.cell) {
-          setOutgoingRetakeCell(null)
-        }
         await new Promise((r) => setTimeout(r, 240))
         setFlash(false)
         await new Promise((r) => setTimeout(r, 380))
@@ -532,31 +588,26 @@ export function useLiveRoom({
       setSocketConnected(false)
     })
 
-    socket.on('live:peer-joined', async () => {
+    socket.on('live:peer-joined', () => {
       setPeerConnected(true)
       setPeerMicEnabled(true)
       pushNotice('Bạn của bạn vừa vào phòng! Có thể trò chuyện và bắt đầu chụp.', 'success')
       const code = roomIdRef.current
       if (!code) return
-      const pc = ensurePeerConnection(code)
-      try {
-        makingOfferRef.current = true
-        const offer = await pc.createOffer()
-        await pc.setLocalDescription(offer)
-        socket.emit('live:signal', {
-          roomId: code,
-          payload: { type: 'offer', sdp: pc.localDescription },
-        })
-      } catch {
-        // ignore offer collision
-      } finally {
-        makingOfferRef.current = false
-      }
+      cleanupPeer()
+      ensurePeerConnection(code)
     })
 
     socket.on('live:signal', async ({ roomId: msgRoomId, payload }) => {
       const code = roomIdRef.current || msgRoomId
       if (!code || !payload) return
+
+      if (payload.type === 'reset-peer') {
+        cleanupPeer()
+        ensurePeerConnection(code)
+        return
+      }
+
       const pc = ensurePeerConnection(code)
 
       try {
@@ -656,16 +707,6 @@ export function useLiveRoom({
       setPeerMicEnabled(Boolean(micEnabled))
     })
 
-    socket.on('live:retake-requested', ({ cellIndex }: { cellIndex: number }) => {
-      setIncomingRetakeCell(cellIndex)
-      pushNotice(`Bạn kia nhờ bạn chụp lại ô #${cellIndex + 1}.`, 'warn')
-    })
-
-    socket.on('live:retake-declined', ({ cellIndex }: { cellIndex: number }) => {
-      setOutgoingRetakeCell((prev) => (prev === cellIndex ? null : prev))
-      pushNotice(`Bạn kia chọn giữ lại ảnh ô #${cellIndex + 1}.`, 'info')
-    })
-
     socket.on('live:editor-started', ({ editorRole: assigned }: { editorRole?: EditorRole }) => {
       if (assigned) setEditorRole(assigned)
       setPhase('editing')
@@ -757,12 +798,11 @@ export function useLiveRoom({
             shotsRef.current = {}
             setShots({})
             setActiveCell(0)
-            ensurePeerConnection(res.roomId)
           }
         },
       )
     },
-    [countdown, ensurePeerConnection, filterId, frameId, layoutId],
+    [countdown, filterId, frameId, layoutId],
   )
 
   const joinRoom = useCallback(
@@ -810,32 +850,26 @@ export function useLiveRoom({
               cellOwnersRef.current = nextOwners
               setCellOwners(nextOwners)
             }
-            ensurePeerConnection(res.roomId)
+            if (hostPresent) {
+              cleanupPeer()
+              ensurePeerConnection(res.roomId)
+            }
           }
         },
       )
     },
-    [ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
+    [cleanupPeer, ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
   )
 
-  const reconnectPeer = useCallback(async () => {
+  const reconnectPeer = useCallback(() => {
     const code = roomIdRef.current
     if (!code) return
+    socketRef.current?.emit('live:signal', {
+      roomId: code,
+      payload: { type: 'reset-peer' },
+    })
     cleanupPeer()
-    const pc = ensurePeerConnection(code)
-    try {
-      makingOfferRef.current = true
-      const offer = await pc.createOffer({ iceRestart: true })
-      await pc.setLocalDescription(offer)
-      socketRef.current?.emit('live:signal', {
-        roomId: code,
-        payload: { type: 'offer', sdp: pc.localDescription },
-      })
-    } catch {
-      // ignore error
-    } finally {
-      makingOfferRef.current = false
-    }
+    ensurePeerConnection(code)
   }, [cleanupPeer, ensurePeerConnection])
 
   const updateRoomSettings = useCallback(
@@ -923,30 +957,6 @@ export function useLiveRoom({
     [shooting],
   )
 
-  const requestPeerRetake = useCallback(
-    (cellIndex: number) => {
-      if (!roomId || shooting) return
-      setOutgoingRetakeCell(cellIndex)
-      socketRef.current?.emit('live:request-retake', { roomId, cellIndex })
-      pushNotice(`Đã gửi yêu cầu chụp lại ô #${cellIndex + 1} tới bạn của bạn.`, 'info')
-    },
-    [pushNotice, roomId, shooting],
-  )
-
-  const acceptRetakeRequest = useCallback(() => {
-    if (incomingRetakeCell === null || shooting) return
-    const target = incomingRetakeCell
-    setIncomingRetakeCell(null)
-    triggerSyncCapture(target)
-  }, [incomingRetakeCell, shooting, triggerSyncCapture])
-
-  const declineRetakeRequest = useCallback(() => {
-    if (incomingRetakeCell === null || !roomId) return
-    const target = incomingRetakeCell
-    setIncomingRetakeCell(null)
-    socketRef.current?.emit('live:decline-retake', { roomId, cellIndex: target })
-  }, [incomingRetakeCell, roomId])
-
   const startEditing = useCallback(() => {
     if (!roomId) return
     if (editorRoleRef.current === 'both') {
@@ -1007,6 +1017,7 @@ export function useLiveRoom({
     peerConnected,
     webrtcState,
     remoteStream,
+    remoteTrackCount,
     remoteFallbackFrame,
     peerMicEnabled,
     roomError,
@@ -1016,8 +1027,6 @@ export function useLiveRoom({
     shooting,
     countVal,
     flash,
-    incomingRetakeCell,
-    outgoingRetakeCell,
     editorDraft,
     finalExport,
     createRoom,
@@ -1028,9 +1037,6 @@ export function useLiveRoom({
     triggerSyncCapture,
     retakeCell,
     swapCells,
-    requestPeerRetake,
-    acceptRetakeRequest,
-    declineRetakeRequest,
     startEditing,
     syncEditorDraft,
     completeLiveEdit,

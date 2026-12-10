@@ -8,9 +8,8 @@ import {
   RotateCcw,
   Sparkles,
   SwitchCamera,
-  Volume2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cellCount, FOOTER, type Layout } from '../../lib/layouts'
 import type { LiveRole } from './useLiveRoom'
 
@@ -28,7 +27,6 @@ interface LiveCallStageProps {
   hasAudio: boolean
   micEnabled: boolean
   peerMicEnabled: boolean
-  remoteVolume: number
   activeCell: number | null
   shots: Record<number, string>
   shooting: boolean
@@ -36,11 +34,9 @@ interface LiveCallStageProps {
   flash: boolean
   editableIndices: number[]
   canArrangeTurns: boolean
-  outgoingRetakeCell: number | null
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
   onRetakeOwnCell: (cellIndex: number) => void
-  onRequestPeerRetake: (cellIndex: number) => void
   onSwapCells: (from: number, to: number) => void
   onToggleMic: () => void
   onSwitchCamera: () => void
@@ -52,65 +48,36 @@ interface LiveCallStageProps {
 
 function RemoteCallVideo({
   stream,
-  volume,
   className = 'h-full w-full object-cover',
 }: {
   stream: MediaStream
-  volume: number
   className?: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
-  const [audioBlocked, setAudioBlocked] = useState(false)
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
     el.playsInline = true
     el.setAttribute('playsinline', 'true')
-    el.muted = volume <= 0
-    el.volume = Math.max(0, Math.min(1, volume))
+    el.muted = true
     if (el.srcObject !== stream) {
       el.srcObject = stream
     }
-    el.play()
-      .then(() => setAudioBlocked(false))
-      .catch(() => {
-        el.muted = true
-        el.play().catch(() => {})
-        setAudioBlocked(true)
-      })
-  }, [stream, volume])
-
-  const unlockSpeaker = () => {
-    const el = ref.current
-    if (!el) return
-    el.muted = false
-    el.play()
-      .then(() => setAudioBlocked(false))
-      .catch(() => {})
-  }
+    el.play().catch(() => {})
+  }, [stream])
 
   return (
-    <div className="relative h-full w-full">
-      <video
-        ref={ref}
-        autoPlay
-        playsInline
-        onLoadedMetadata={() => ref.current?.play().catch(() => {})}
-        onCanPlay={() => ref.current?.play().catch(() => {})}
-        className={className}
-        style={{ transform: 'scaleX(-1)' }}
-      />
-      {audioBlocked && (
-        <button
-          type="button"
-          onClick={unlockSpeaker}
-          className="absolute top-2.5 right-2.5 z-30 inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1 text-[11px] font-bold text-white shadow-md"
-        >
-          <Volume2 className="h-3.5 w-3.5" /> Bật loa
-        </button>
-      )}
-    </div>
+    <video
+      ref={ref}
+      autoPlay
+      playsInline
+      muted
+      onLoadedMetadata={() => ref.current?.play().catch(() => {})}
+      onCanPlay={() => ref.current?.play().catch(() => {})}
+      className={className}
+      style={{ transform: 'scaleX(-1)' }}
+    />
   )
 }
 
@@ -119,7 +86,6 @@ function RemotePeerFeed({
   webrtcState,
   remoteStream,
   remoteFallbackFrame,
-  remoteVolume,
   onReconnectPeer,
   compact = false,
 }: {
@@ -127,12 +93,11 @@ function RemotePeerFeed({
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   remoteStream: MediaStream | null
   remoteFallbackFrame: string | null
-  remoteVolume: number
   onReconnectPeer: () => void
   compact?: boolean
 }) {
   if (remoteStream && webrtcState === 'connected') {
-    return <RemoteCallVideo stream={remoteStream} volume={remoteVolume} />
+    return <RemoteCallVideo stream={remoteStream} />
   }
 
   if (remoteFallbackFrame) {
@@ -160,7 +125,7 @@ function RemotePeerFeed({
   if (remoteStream && webrtcState === 'connecting') {
     return (
       <div className="relative h-full w-full">
-        <RemoteCallVideo stream={remoteStream} volume={remoteVolume} />
+        <RemoteCallVideo stream={remoteStream} />
         {!compact && (
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
             Đang kết nối video...
@@ -214,7 +179,6 @@ export function LiveCallStage({
   hasAudio,
   micEnabled,
   peerMicEnabled,
-  remoteVolume,
   activeCell,
   shots,
   shooting,
@@ -222,11 +186,9 @@ export function LiveCallStage({
   flash,
   editableIndices,
   canArrangeTurns,
-  outgoingRetakeCell,
   onCaptureCell,
   onCaptureRemaining,
   onRetakeOwnCell,
-  onRequestPeerRetake,
   onSwapCells,
   onToggleMic,
   onSwitchCamera,
@@ -236,7 +198,6 @@ export function LiveCallStage({
   caption,
 }: LiveCallStageProps) {
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
-  const [selectedMobilePeerCell, setSelectedMobilePeerCell] = useState<number | null>(null)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
   const [mobileSwapMode, setMobileSwapMode] = useState(false)
@@ -250,10 +211,13 @@ export function LiveCallStage({
   const isMyTurn = editableIndices.includes(nextCell)
   const footerPct = (FOOTER / layout.height) * 100
 
-  const setLocalVideoNode = (el: HTMLVideoElement | null) => {
-    localVideoRef.current = el
-    attachLocalVideo(el)
-  }
+  const setLocalVideoNode = useCallback(
+    (el: HTMLVideoElement | null) => {
+      localVideoRef.current = el
+      attachLocalVideo(el)
+    },
+    [attachLocalVideo, localVideoRef],
+  )
 
   const localRoleLabel = role === 'host' ? 'Bạn (Chủ phòng)' : 'Bạn (Khách)'
   const peerRoleLabel = role === 'host' ? 'Bạn mời' : 'Chủ phòng'
@@ -287,7 +251,6 @@ export function LiveCallStage({
                     webrtcState={webrtcState}
                     remoteStream={remoteStream}
                     remoteFallbackFrame={remoteFallbackFrame}
-                    remoteVolume={remoteVolume}
                     onReconnectPeer={onReconnectPeer}
                   />
                 )}
@@ -302,7 +265,6 @@ export function LiveCallStage({
                           webrtcState={webrtcState}
                           remoteStream={remoteStream}
                           remoteFallbackFrame={remoteFallbackFrame}
-                          remoteVolume={remoteVolume}
                           onReconnectPeer={onReconnectPeer}
                           compact
                         />
@@ -376,7 +338,6 @@ export function LiveCallStage({
                 const mine = editableIndices.includes(i)
                 const isNext = !allDone && nextCell === i
                 const thumb = shots[i]
-                const awaitingPeer = outgoingRetakeCell === i
                 const isSwapPicked = mobileSwapSource === i
 
                 return (
@@ -400,8 +361,6 @@ export function LiveCallStage({
                       if (mine) {
                         if (thumb) onRetakeOwnCell(i)
                         else onCaptureCell(i)
-                      } else if (thumb) {
-                        setSelectedMobilePeerCell((prev) => (prev === i ? null : i))
                       }
                     }}
                     className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
@@ -409,13 +368,11 @@ export function LiveCallStage({
                         ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
                         : isNext
                           ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                          : selectedMobilePeerCell === i
-                            ? 'ring-2 ring-[#ffd84d]'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-white/18 ring-1 ring-white/30'
-                                : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
+                          : thumb
+                            ? 'bg-[#1a1817] ring-1 ring-white/45'
+                            : mine
+                              ? 'bg-white/18 ring-1 ring-white/30'
+                              : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
                     }`}
                   >
                     {thumb ? (
@@ -428,11 +385,6 @@ export function LiveCallStage({
                         >
                           #{i + 1}
                         </span>
-                        {awaitingPeer && (
-                          <span className="absolute inset-x-0 top-0 bg-[#9e1a22] py-0.5 text-[9px] font-bold text-white">
-                            Chờ lại
-                          </span>
-                        )}
                       </>
                     ) : (
                       <div
@@ -468,25 +420,6 @@ export function LiveCallStage({
                       ? 'Chọn ô 1'
                       : `Đổi ô #${mobileSwapSource + 1} với...`
                     : 'Đổi vị trí ô'}
-                </button>
-              </div>
-            )}
-
-            {selectedMobilePeerCell !== null && shots[selectedMobilePeerCell] && (
-              <div className="silver-panel flex w-full max-w-md items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
-                <span className="font-semibold text-[#171514]">
-                  Ảnh ô #{selectedMobilePeerCell + 1} của bạn kia
-                </span>
-                <button
-                  type="button"
-                  disabled={shooting || outgoingRetakeCell === selectedMobilePeerCell}
-                  onClick={() => {
-                    onRequestPeerRetake(selectedMobilePeerCell)
-                    setSelectedMobilePeerCell(null)
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1 font-bold text-white disabled:opacity-50"
-                >
-                  <RefreshCw className="h-3 w-3" /> Yêu cầu chụp lại
                 </button>
               </div>
             )}
@@ -526,7 +459,6 @@ export function LiveCallStage({
                     const mine = editableIndices.includes(i)
                     const shot = shots[i]
                     const isNext = !allDone && nextCell === i
-                    const awaitingPeer = outgoingRetakeCell === i
                     const isDragTarget = dragOverCell === i && dragFromCell !== i
                     const isSwapPicked = mobileSwapSource === i
                     return (
@@ -588,7 +520,7 @@ export function LiveCallStage({
                             >
                               #{i + 1}
                             </span>
-                            {mine ? (
+                            {mine && (
                               <button
                                 type="button"
                                 disabled={shooting}
@@ -599,19 +531,6 @@ export function LiveCallStage({
                                 className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white"
                               >
                                 <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={shooting || awaitingPeer}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onRequestPeerRetake(i)
-                                }}
-                                className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-[#ffd84d] disabled:opacity-60"
-                              >
-                                <RefreshCw className="h-2.5 w-2.5" />
-                                {awaitingPeer ? 'Đã nhờ...' : 'Nhờ chụp lại'}
                               </button>
                             )}
                           </>
@@ -753,7 +672,6 @@ export function LiveCallStage({
                 webrtcState={webrtcState}
                 remoteStream={remoteStream}
                 remoteFallbackFrame={remoteFallbackFrame}
-                remoteVolume={remoteVolume}
                 onReconnectPeer={onReconnectPeer}
               />
 
@@ -854,7 +772,6 @@ export function LiveCallStage({
                 const mine = editableIndices.includes(i)
                 const shot = shots[i]
                 const isNext = !allDone && nextCell === i
-                const awaitingPeer = outgoingRetakeCell === i
                 const isDragTarget = dragOverCell === i && dragFromCell !== i
 
                 return (
@@ -913,7 +830,7 @@ export function LiveCallStage({
                         >
                           #{i + 1}
                         </span>
-                        {mine ? (
+                        {mine && (
                           <button
                             type="button"
                             disabled={shooting}
@@ -921,16 +838,6 @@ export function LiveCallStage({
                             className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-[#9e1a22]"
                           >
                             <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={shooting || awaitingPeer}
-                            onClick={() => onRequestPeerRetake(i)}
-                            className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-[#ffd84d] transition hover:bg-[#171514] disabled:opacity-60"
-                          >
-                            <RefreshCw className="h-2.5 w-2.5" />
-                            {awaitingPeer ? 'Đã nhờ...' : 'Yêu cầu chụp lại'}
                           </button>
                         )}
                       </>

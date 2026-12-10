@@ -17,7 +17,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
@@ -56,6 +56,7 @@ export default function LiveBooth() {
   const {
     stream: localStream,
     error: camErr,
+    audioWarning,
     ready: camReady,
     attachVideo,
     hasAudio,
@@ -63,8 +64,9 @@ export default function LiveBooth() {
     toggleMic,
     micVolume,
     setMicVolume,
-  } = useCamera(facing, { audio: true })
+  } = useCamera(facing, { audio: true, idealWidth: 960, idealHeight: 720, idealFps: 24 })
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
 
   const [joinCode, setJoinCode] = useState(paramRoomId || '')
   const [lobbyEditorRole, setLobbyEditorRole] = useState<EditorRole>('host')
@@ -73,6 +75,7 @@ export default function LiveBooth() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [remoteVolume, setRemoteVolume] = useState(1)
+  const [speakerBlocked, setSpeakerBlocked] = useState(false)
   const isMobile = useIsMobile()
   const autoJoinedRef = useRef(false)
 
@@ -80,6 +83,39 @@ export default function LiveBooth() {
     localStream,
     localVideoRef,
   })
+
+  // Keep a single persistent <audio> element mounted across mobile PiP flips and phase changes
+  useEffect(() => {
+    const el = remoteAudioRef.current
+    if (!el) return
+    const stream = live.remoteStream
+    if (!stream) {
+      el.srcObject = null
+      return
+    }
+    el.volume = Math.max(0, Math.min(1, remoteVolume))
+    el.muted = remoteVolume <= 0
+    if (el.srcObject !== stream) {
+      el.srcObject = stream
+    }
+    if (stream.getAudioTracks().length > 0 && remoteVolume > 0) {
+      el.play()
+        .then(() => setSpeakerBlocked(false))
+        .catch(() => setSpeakerBlocked(true))
+    }
+  }, [live.remoteStream, live.remoteTrackCount, remoteVolume])
+
+  const unlockSpeakerAudio = useCallback(() => {
+    const el = remoteAudioRef.current
+    if (!el || !live.remoteStream) return
+    el.volume = Math.max(0, Math.min(1, remoteVolume))
+    el.muted = remoteVolume <= 0
+    if (remoteVolume > 0) {
+      el.play()
+        .then(() => setSpeakerBlocked(false))
+        .catch(() => {})
+    }
+  }, [live.remoteStream, remoteVolume])
 
   useEffect(() => {
     if (
@@ -117,6 +153,7 @@ export default function LiveBooth() {
   }
 
   const handleToggleMic = () => {
+    unlockSpeakerAudio()
     const nextEnabled = !micEnabled
     toggleMic()
     live.sendMediaState(nextEnabled && micVolume > 0)
@@ -185,6 +222,13 @@ export default function LiveBooth() {
           <div className="silver-panel flex items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
             <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
             <span>{camErr}</span>
+          </div>
+        )}
+
+        {audioWarning && !camErr && (
+          <div className="silver-panel flex items-center gap-3 rounded-2xl p-4 text-xs font-semibold text-amber-950 sm:text-sm">
+            <MicOff className="h-4.5 w-4.5 shrink-0 text-[#9e1a22]" />
+            <span>{audioWarning}</span>
           </div>
         )}
 
@@ -280,6 +324,7 @@ export default function LiveBooth() {
   // Connected Live Call & Editor View
   return (
     <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-24 md:gap-4 md:pb-10">
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <PosePromptModal
         open={promptOpen && live.phase === 'calling'}
         onAccept={() => {
@@ -327,6 +372,17 @@ export default function LiveBooth() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {speakerBlocked && live.remoteStream && (
+            <button
+              type="button"
+              onClick={unlockSpeakerAudio}
+              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#171514]"
+            >
+              <Volume2 className="h-3.5 w-3.5" />
+              <span>Bật loa</span>
+            </button>
+          )}
+
           {live.phase === 'calling' && memePose.enabled && (
             <>
               <button
@@ -579,39 +635,6 @@ export default function LiveBooth() {
         </div>
       )}
 
-      {/* Peer Retake Request Action Banner */}
-      {live.incomingRetakeCell !== null && live.phase === 'calling' && (
-        <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ring-2 ring-[#ff4655]">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#171514] sm:text-sm">
-            <RefreshCw className="h-4 w-4 text-[#9e1a22]" />
-            <span>
-              Bạn của bạn yêu cầu chụp lại ô #{live.incomingRetakeCell + 1}. Bạn có muốn chụp lại
-              không?
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={live.shooting}
-              onClick={() => {
-                unlockAudio()
-                live.acceptRetakeRequest()
-              }}
-              className="rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-50"
-            >
-              Chụp lại ngay
-            </button>
-            <button
-              type="button"
-              onClick={live.declineRetakeRequest}
-              className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/15 transition hover:bg-white/80"
-            >
-              Giữ ảnh cũ
-            </button>
-          </div>
-        </div>
-      )}
-
       {memePose.enabled && pickerOpen && live.phase === 'calling' && (
         <div className="w-full max-w-2xl">
           <PosePicker activeCell={currentActiveCell} onClose={() => setPickerOpen(false)} />
@@ -633,7 +656,6 @@ export default function LiveBooth() {
           hasAudio={hasAudio}
           micEnabled={micEnabled}
           peerMicEnabled={live.peerMicEnabled}
-          remoteVolume={remoteVolume}
           activeCell={live.activeCell}
           shots={live.shots}
           shooting={live.shooting}
@@ -641,17 +663,17 @@ export default function LiveBooth() {
           flash={live.flash}
           editableIndices={editableIndices}
           canArrangeTurns={canArrangeTurns}
-          outgoingRetakeCell={live.outgoingRetakeCell}
           onCaptureCell={(cellIdx) => {
             unlockAudio()
+            unlockSpeakerAudio()
             live.triggerSyncCapture(cellIdx)
           }}
           onCaptureRemaining={() => {
             unlockAudio()
+            unlockSpeakerAudio()
             live.triggerSyncCapture(null)
           }}
           onRetakeOwnCell={(idx) => live.retakeCell(idx)}
-          onRequestPeerRetake={(idx) => live.requestPeerRetake(idx)}
           onSwapCells={live.swapCells}
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
@@ -673,7 +695,6 @@ export default function LiveBooth() {
           hasAudio={hasAudio}
           micEnabled={micEnabled}
           peerMicEnabled={live.peerMicEnabled}
-          remoteVolume={remoteVolume}
           onToggleMic={handleToggleMic}
           editorDraft={live.editorDraft}
           finalExport={live.finalExport}

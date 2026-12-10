@@ -160,24 +160,6 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on('live:request-retake', ({ roomId, cellIndex }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
-      socket.to(`live:${code}`).emit('live:retake-requested', {
-        cellIndex: Number(cellIndex),
-        fromRole: socket.data.liveRole,
-      })
-    })
-
-    socket.on('live:decline-retake', ({ roomId, cellIndex }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
-      socket.to(`live:${code}`).emit('live:retake-declined', {
-        cellIndex: Number(cellIndex),
-        fromRole: socket.data.liveRole,
-      })
-    })
-
     socket.on('live:editor-start', ({ roomId }) => {
       const code = String(roomId || '').toUpperCase()
       const room = rooms.get(code)
