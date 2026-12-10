@@ -28,6 +28,7 @@ interface LiveCallStageProps {
   hasAudio: boolean
   micEnabled: boolean
   peerMicEnabled: boolean
+  remoteVolume: number
   activeCell: number | null
   shots: Record<number, string>
   shooting: boolean
@@ -51,9 +52,11 @@ interface LiveCallStageProps {
 
 function RemoteCallVideo({
   stream,
+  volume,
   className = 'h-full w-full object-cover',
 }: {
   stream: MediaStream
+  volume: number
   className?: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
@@ -64,7 +67,8 @@ function RemoteCallVideo({
     if (!el) return
     el.playsInline = true
     el.setAttribute('playsinline', 'true')
-    el.muted = false
+    el.muted = volume <= 0
+    el.volume = Math.max(0, Math.min(1, volume))
     if (el.srcObject !== stream) {
       el.srcObject = stream
     }
@@ -75,7 +79,7 @@ function RemoteCallVideo({
         el.play().catch(() => {})
         setAudioBlocked(true)
       })
-  }, [stream])
+  }, [stream, volume])
 
   const unlockSpeaker = () => {
     const el = ref.current
@@ -115,6 +119,7 @@ function RemotePeerFeed({
   webrtcState,
   remoteStream,
   remoteFallbackFrame,
+  remoteVolume,
   onReconnectPeer,
   compact = false,
 }: {
@@ -122,11 +127,12 @@ function RemotePeerFeed({
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   remoteStream: MediaStream | null
   remoteFallbackFrame: string | null
+  remoteVolume: number
   onReconnectPeer: () => void
   compact?: boolean
 }) {
   if (remoteStream && webrtcState === 'connected') {
-    return <RemoteCallVideo stream={remoteStream} />
+    return <RemoteCallVideo stream={remoteStream} volume={remoteVolume} />
   }
 
   if (remoteFallbackFrame) {
@@ -154,7 +160,7 @@ function RemotePeerFeed({
   if (remoteStream && webrtcState === 'connecting') {
     return (
       <div className="relative h-full w-full">
-        <RemoteCallVideo stream={remoteStream} />
+        <RemoteCallVideo stream={remoteStream} volume={remoteVolume} />
         {!compact && (
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
             Đang kết nối video...
@@ -208,6 +214,7 @@ export function LiveCallStage({
   hasAudio,
   micEnabled,
   peerMicEnabled,
+  remoteVolume,
   activeCell,
   shots,
   shooting,
@@ -280,6 +287,7 @@ export function LiveCallStage({
                     webrtcState={webrtcState}
                     remoteStream={remoteStream}
                     remoteFallbackFrame={remoteFallbackFrame}
+                    remoteVolume={remoteVolume}
                     onReconnectPeer={onReconnectPeer}
                   />
                 )}
@@ -294,6 +302,7 @@ export function LiveCallStage({
                           webrtcState={webrtcState}
                           remoteStream={remoteStream}
                           remoteFallbackFrame={remoteFallbackFrame}
+                          remoteVolume={remoteVolume}
                           onReconnectPeer={onReconnectPeer}
                           compact
                         />
@@ -746,6 +755,7 @@ export function LiveCallStage({
                 webrtcState={webrtcState}
                 remoteStream={remoteStream}
                 remoteFallbackFrame={remoteFallbackFrame}
+                remoteVolume={remoteVolume}
                 onReconnectPeer={onReconnectPeer}
               />
 

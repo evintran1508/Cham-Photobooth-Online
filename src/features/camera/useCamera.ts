@@ -16,16 +16,22 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
   const [ready, setReady] = useState(false)
   const [hasAudio, setHasAudio] = useState(false)
   const [micEnabled, setMicEnabled] = useState(true)
+  const [micVolume, setMicVolumeState] = useState(1)
   const micEnabledRef = useRef(true)
+  const micVolumeRef = useRef(1)
+  const gainNodeRef = useRef<GainNode | null>(null)
+  const rawStreamRef = useRef<MediaStream | null>(null)
 
   useEffect(() => {
     micEnabledRef.current = micEnabled
-  }, [micEnabled])
+    micVolumeRef.current = micVolume
+  }, [micEnabled, micVolume])
 
   useEffect(() => {
     if (!supported) return
     let active = true
-    let localStream: MediaStream | null = null
+    let rawStream: MediaStream | null = null
+    let micAudioCtx: AudioContext | null = null
 
     const openCamera = async () => {
       const videoConstraint: MediaTrackConstraints = {
@@ -63,13 +69,42 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
           s.getTracks().forEach((t) => t.stop())
           return
         }
-        const audioTracks = s.getAudioTracks()
-        audioTracks.forEach((t) => {
-          t.enabled = micEnabledRef.current
+        rawStream = s
+        rawStreamRef.current = s
+        const rawAudioTracks = s.getAudioTracks()
+        let outgoingStream = s
+
+        if (rawAudioTracks.length > 0) {
+          try {
+            const Ctor =
+              window.AudioContext ||
+              (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+            if (Ctor) {
+              micAudioCtx = new Ctor()
+              const src = micAudioCtx.createMediaStreamSource(new MediaStream([rawAudioTracks[0]]))
+              const gain = micAudioCtx.createGain()
+              gain.gain.value = micVolumeRef.current
+              const dest = micAudioCtx.createMediaStreamDestination()
+              src.connect(gain)
+              gain.connect(dest)
+              gainNodeRef.current = gain
+              outgoingStream = new MediaStream([
+                ...s.getVideoTracks(),
+                ...dest.stream.getAudioTracks(),
+              ])
+            }
+          } catch {
+            gainNodeRef.current = null
+          }
+        } else {
+          gainNodeRef.current = null
+        }
+
+        outgoingStream.getAudioTracks().forEach((t) => {
+          t.enabled = micEnabledRef.current && micVolumeRef.current > 0
         })
-        localStream = s
-        setHasAudio(audioTracks.length > 0)
-        setStream(s)
+        setHasAudio(rawAudioTracks.length > 0)
+        setStream(outgoingStream)
         setError('')
         setReady(true)
       })
@@ -82,7 +117,10 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
 
     return () => {
       active = false
-      localStream?.getTracks().forEach((t) => t.stop())
+      gainNodeRef.current = null
+      rawStream?.getTracks().forEach((t) => t.stop())
+      rawStreamRef.current = null
+      micAudioCtx?.close().catch(() => {})
     }
   }, [facingMode, supported, wantAudio])
 
@@ -91,11 +129,32 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
       const next = !prev
       micEnabledRef.current = next
       stream?.getAudioTracks().forEach((t) => {
-        t.enabled = next
+        t.enabled = next && micVolumeRef.current > 0
+      })
+      rawStreamRef.current?.getAudioTracks().forEach((t) => {
+        t.enabled = next && micVolumeRef.current > 0
       })
       return next
     })
   }, [stream])
+
+  const setMicVolume = useCallback(
+    (vol: number) => {
+      const clamped = Math.max(0, Math.min(1, vol))
+      micVolumeRef.current = clamped
+      setMicVolumeState(clamped)
+      if (gainNodeRef.current) {
+        gainNodeRef.current.gain.value = clamped
+      }
+      stream?.getAudioTracks().forEach((t) => {
+        t.enabled = micEnabledRef.current && clamped > 0
+      })
+      rawStreamRef.current?.getAudioTracks().forEach((t) => {
+        t.enabled = micEnabledRef.current && clamped > 0
+      })
+    },
+    [stream],
+  )
 
   const attachVideo = useCallback(
     (el: HTMLVideoElement | null) => {
@@ -111,7 +170,7 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
     [stream],
   )
 
-  return { stream, error, ready, attachVideo, hasAudio, micEnabled, toggleMic }
+  return { stream, error, ready, attachVideo, hasAudio, micEnabled, toggleMic, micVolume, setMicVolume }
 }
 
 /**

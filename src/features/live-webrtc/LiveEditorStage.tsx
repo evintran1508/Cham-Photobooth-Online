@@ -27,6 +27,7 @@ interface LiveEditorStageProps {
   hasAudio: boolean
   micEnabled: boolean
   peerMicEnabled: boolean
+  remoteVolume: number
   onToggleMic: () => void
   editorDraft: EditorDraft | null
   finalExport: FinalExportPayload | null
@@ -36,7 +37,7 @@ interface LiveEditorStageProps {
   onReturnToBooth: () => void
 }
 
-function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
+function MiniRemoteMedia({ stream, volume }: { stream: MediaStream; volume: number }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [blocked, setBlocked] = useState(false)
 
@@ -45,7 +46,8 @@ function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
     if (!el) return
     el.playsInline = true
     el.setAttribute('playsinline', 'true')
-    el.muted = false
+    el.muted = volume <= 0
+    el.volume = Math.max(0, Math.min(1, volume))
     if (el.srcObject !== stream) el.srcObject = stream
     el.play()
       .then(() => setBlocked(false))
@@ -54,7 +56,7 @@ function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
         el.play().catch(() => {})
         setBlocked(true)
       })
-  }, [stream])
+  }, [stream, volume])
 
   return (
     <div className="relative h-full w-full">
@@ -131,6 +133,7 @@ export function LiveEditorStage({
   hasAudio,
   micEnabled,
   peerMicEnabled,
+  remoteVolume,
   onToggleMic,
   editorDraft,
   finalExport,
@@ -244,7 +247,7 @@ export function LiveEditorStage({
           </div>
           {remoteStream && (
             <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#171514] ring-1 ring-black/15">
-              <MiniRemoteMedia stream={remoteStream} />
+              <MiniRemoteMedia stream={remoteStream} volume={remoteVolume} />
             </div>
           )}
           <div>
