@@ -34,11 +34,13 @@ interface LiveCallStageProps {
   countVal: number
   flash: boolean
   editableIndices: number[]
+  canArrangeTurns: boolean
   outgoingRetakeCell: number | null
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
   onRetakeOwnCell: (cellIndex: number) => void
   onRequestPeerRetake: (cellIndex: number) => void
+  onSwapCells: (from: number, to: number) => void
   onToggleMic: () => void
   onSwitchCamera: () => void
   onStartEditing: () => void
@@ -212,11 +214,13 @@ export function LiveCallStage({
   countVal,
   flash,
   editableIndices,
+  canArrangeTurns,
   outgoingRetakeCell,
   onCaptureCell,
   onCaptureRemaining,
   onRetakeOwnCell,
   onRequestPeerRetake,
+  onSwapCells,
   onToggleMic,
   onSwitchCamera,
   onStartEditing,
@@ -226,6 +230,10 @@ export function LiveCallStage({
 }: LiveCallStageProps) {
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [selectedMobilePeerCell, setSelectedMobilePeerCell] = useState<number | null>(null)
+  const [dragFromCell, setDragFromCell] = useState<number | null>(null)
+  const [dragOverCell, setDragOverCell] = useState<number | null>(null)
+  const [mobileSwapMode, setMobileSwapMode] = useState(false)
+  const [mobileSwapSource, setMobileSwapSource] = useState<number | null>(null)
 
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
@@ -307,7 +315,11 @@ export function LiveCallStage({
                 )}
 
                 {/* Live Turn & Progress Pill */}
-                <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                <span
+                  className={`pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold backdrop-blur-sm ${
+                    allDone || isMyTurn ? 'text-white' : 'text-[#ffd84d]'
+                  }`}
+                >
                   {allDone
                     ? `Đủ ${total}/${total} ô`
                     : `Ô #${nextCell + 1}/${total} · ${isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'}`}
@@ -349,13 +361,14 @@ export function LiveCallStage({
               />
             )}
 
-            {/* Live Printing Strip Row */}
+            {/* Live Printing Strip Row + Touch Turn Swap */}
             <div className="flex w-full items-center justify-center gap-2 overflow-x-auto py-0.5">
               {allIndices.map((i) => {
                 const mine = editableIndices.includes(i)
                 const isNext = !allDone && nextCell === i
                 const thumb = shots[i]
                 const awaitingPeer = outgoingRetakeCell === i
+                const isSwapPicked = mobileSwapSource === i
 
                 return (
                   <button
@@ -363,6 +376,18 @@ export function LiveCallStage({
                     type="button"
                     onClick={() => {
                       if (shooting) return
+                      if (mobileSwapMode && canArrangeTurns) {
+                        if (mobileSwapSource === null) {
+                          setMobileSwapSource(i)
+                        } else if (mobileSwapSource === i) {
+                          setMobileSwapSource(null)
+                        } else {
+                          onSwapCells(mobileSwapSource, i)
+                          setMobileSwapSource(null)
+                          setMobileSwapMode(false)
+                        }
+                        return
+                      }
                       if (mine) {
                         if (thumb) onRetakeOwnCell(i)
                         else onCaptureCell(i)
@@ -371,21 +396,27 @@ export function LiveCallStage({
                       }
                     }}
                     className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                      isNext
-                        ? 'bg-[#9e1a22] text-white ring-2 ring-white shadow-sm'
-                        : selectedMobilePeerCell === i
-                          ? 'ring-2 ring-[#f5b841]'
-                          : thumb
-                            ? 'bg-[#1a1817] text-white ring-1 ring-white/45'
-                            : mine
-                              ? 'bg-white/18 text-white ring-1 ring-white/30'
-                              : 'bg-black/30 text-white/75 ring-1 ring-white/15'
+                      isSwapPicked
+                        ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
+                        : isNext
+                          ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                          : selectedMobilePeerCell === i
+                            ? 'ring-2 ring-[#ffd84d]'
+                            : thumb
+                              ? 'bg-[#1a1817] ring-1 ring-white/45'
+                              : mine
+                                ? 'bg-white/18 ring-1 ring-white/30'
+                                : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
                     }`}
                   >
                     {thumb ? (
                       <>
                         <img src={thumb} alt="" className="h-full w-full object-cover" />
-                        <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[10px] font-bold tabular-nums text-white">
+                        <span
+                          className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                            mine ? 'text-white' : 'text-[#ffd84d]'
+                          }`}
+                        >
                           #{i + 1}
                         </span>
                         {awaitingPeer && (
@@ -395,14 +426,43 @@ export function LiveCallStage({
                         )}
                       </>
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center leading-tight">
+                      <div
+                        className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                          mine ? 'text-white' : 'text-[#ffd84d]'
+                        }`}
+                      >
                         <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                        <span className="text-[9px]">{mine ? 'Bạn' : 'Bạn kia'}</span>
+                        <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
                       </div>
                     )}
                   </button>
                 )
               })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
+              <span className="text-white">Trắng: Lượt bạn</span>
+              <span className="text-[#ffd84d]">Vàng: Lượt bạn kia</span>
+              {canArrangeTurns && !shooting && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSwapMode((v) => !v)
+                    setMobileSwapSource(null)
+                  }}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                    mobileSwapMode
+                      ? 'bg-[#ffd84d] text-[#171514]'
+                      : 'bg-white/85 text-[#171514]'
+                  }`}
+                >
+                  {mobileSwapMode
+                    ? mobileSwapSource === null
+                      ? 'Chọn ô 1'
+                      : `Đổi ô #${mobileSwapSource + 1} với...`
+                    : 'Đổi vị trí ô'}
+                </button>
+              )}
             </div>
 
             {selectedMobilePeerCell !== null && shots[selectedMobilePeerCell] && (
@@ -460,11 +520,49 @@ export function LiveCallStage({
                     const shot = shots[i]
                     const isNext = !allDone && nextCell === i
                     const awaitingPeer = outgoingRetakeCell === i
+                    const isDragTarget = dragOverCell === i && dragFromCell !== i
+                    const isSwapPicked = mobileSwapSource === i
                     return (
                       <div
                         key={i}
-                        className={`absolute overflow-hidden rounded bg-[#23201e] ${
-                          isNext ? 'ring-2 ring-[#ff4655]' : ''
+                        draggable={canArrangeTurns && !shooting}
+                        onDragStart={() => setDragFromCell(i)}
+                        onDragOver={(e) => {
+                          if (!canArrangeTurns || shooting) return
+                          e.preventDefault()
+                          if (dragOverCell !== i) setDragOverCell(i)
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverCell === i) setDragOverCell(null)
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault()
+                          if (canArrangeTurns && !shooting && dragFromCell !== null && dragFromCell !== i) {
+                            onSwapCells(dragFromCell, i)
+                          }
+                          setDragFromCell(null)
+                          setDragOverCell(null)
+                        }}
+                        onDragEnd={() => {
+                          setDragFromCell(null)
+                          setDragOverCell(null)
+                        }}
+                        onClick={() => {
+                          if (!mobileSwapMode || !canArrangeTurns || shooting) return
+                          if (mobileSwapSource === null) setMobileSwapSource(i)
+                          else if (mobileSwapSource === i) setMobileSwapSource(null)
+                          else {
+                            onSwapCells(mobileSwapSource, i)
+                            setMobileSwapSource(null)
+                            setMobileSwapMode(false)
+                          }
+                        }}
+                        className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${
+                          isDragTarget || isSwapPicked
+                            ? 'z-30 ring-2 ring-[#ffd84d]'
+                            : isNext
+                              ? 'z-20 ring-2 ring-[#ff4655]'
+                              : 'z-10'
                         }`}
                         style={{
                           left: `${(cell.x / layout.width) * 100}%`,
@@ -476,11 +574,21 @@ export function LiveCallStage({
                         {shot ? (
                           <>
                             <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                            <span
+                              className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                                mine ? 'text-white' : 'text-[#ffd84d]'
+                              }`}
+                            >
+                              #{i + 1}
+                            </span>
                             {mine ? (
                               <button
                                 type="button"
                                 disabled={shooting}
-                                onClick={() => onRetakeOwnCell(i)}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onRetakeOwnCell(i)
+                                }}
                                 className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white"
                               >
                                 <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
@@ -489,8 +597,11 @@ export function LiveCallStage({
                               <button
                                 type="button"
                                 disabled={shooting || awaitingPeer}
-                                onClick={() => onRequestPeerRetake(i)}
-                                className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-white disabled:opacity-60"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  onRequestPeerRetake(i)
+                                }}
+                                className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-[#ffd84d] disabled:opacity-60"
                               >
                                 <RefreshCw className="h-2.5 w-2.5" />
                                 {awaitingPeer ? 'Đã nhờ...' : 'Nhờ chụp lại'}
@@ -498,9 +609,15 @@ export function LiveCallStage({
                             )}
                           </>
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center text-white/80">
+                          <div
+                            className={`flex h-full w-full flex-col items-center justify-center ${
+                              mine ? 'text-white' : 'text-[#ffd84d]'
+                            }`}
+                          >
                             <span className="text-sm font-bold">#{i + 1}</span>
-                            <span className="text-[10px]">{mine ? 'Lượt bạn' : 'Lượt bạn kia'}</span>
+                            <span className="text-[10px] font-semibold">
+                              {mine ? 'Lượt bạn' : 'Lượt bạn kia'}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -632,13 +749,13 @@ export function LiveCallStage({
                 onReconnectPeer={onReconnectPeer}
               />
 
-              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#ffd84d] backdrop-blur-sm">
                 <span>{peerRoleLabel}</span>
                 {peerConnected && !peerMicEnabled && <MicOff className="h-3 w-3 text-[#f4ccd0]" />}
               </div>
 
               {!allDone && !isMyTurn && (
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-[#ffd84d]">
                   Lượt ô #{nextCell + 1}
                 </span>
               )}
@@ -730,12 +847,41 @@ export function LiveCallStage({
                 const shot = shots[i]
                 const isNext = !allDone && nextCell === i
                 const awaitingPeer = outgoingRetakeCell === i
+                const isDragTarget = dragOverCell === i && dragFromCell !== i
 
                 return (
                   <div
                     key={i}
-                    className={`absolute overflow-hidden rounded bg-[#24211f] transition ${
-                      isNext ? 'z-20 ring-2 ring-[#ff4655]' : 'z-10'
+                    draggable={canArrangeTurns && !shooting}
+                    onDragStart={() => setDragFromCell(i)}
+                    onDragOver={(e) => {
+                      if (!canArrangeTurns || shooting) return
+                      e.preventDefault()
+                      if (dragOverCell !== i) setDragOverCell(i)
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverCell === i) setDragOverCell(null)
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      if (canArrangeTurns && !shooting && dragFromCell !== null && dragFromCell !== i) {
+                        onSwapCells(dragFromCell, i)
+                      }
+                      setDragFromCell(null)
+                      setDragOverCell(null)
+                    }}
+                    onDragEnd={() => {
+                      setDragFromCell(null)
+                      setDragOverCell(null)
+                    }}
+                    className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition ${
+                      canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''
+                    } ${
+                      isDragTarget
+                        ? 'z-30 ring-2 ring-[#ffd84d] ring-offset-1 ring-offset-white'
+                        : isNext
+                          ? 'z-20 ring-2 ring-[#ff4655]'
+                          : 'z-10'
                     }`}
                     style={{
                       left: `${(cell.x / layout.width) * 100}%`,
@@ -746,7 +892,19 @@ export function LiveCallStage({
                   >
                     {shot ? (
                       <>
-                        <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                        <img
+                          src={shot}
+                          alt={`Ô ${i + 1}`}
+                          draggable={false}
+                          className="h-full w-full object-cover"
+                        />
+                        <span
+                          className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                            mine ? 'text-white' : 'text-[#ffd84d]'
+                          }`}
+                        >
+                          #{i + 1}
+                        </span>
                         {mine ? (
                           <button
                             type="button"
@@ -761,7 +919,7 @@ export function LiveCallStage({
                             type="button"
                             disabled={shooting || awaitingPeer}
                             onClick={() => onRequestPeerRetake(i)}
-                            className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-[#171514] disabled:opacity-60"
+                            className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#9e1a22]/90 px-2 py-0.5 text-[10px] font-semibold text-[#ffd84d] transition hover:bg-[#171514] disabled:opacity-60"
                           >
                             <RefreshCw className="h-2.5 w-2.5" />
                             {awaitingPeer ? 'Đã nhờ...' : 'Yêu cầu chụp lại'}
@@ -769,17 +927,27 @@ export function LiveCallStage({
                         )}
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        disabled={shooting}
-                        onClick={() => onCaptureCell(i)}
-                        className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-white/85 transition hover:bg-[#2f2b28]"
+                      <div
+                        role="button"
+                        tabIndex={shooting ? -1 : 0}
+                        onClick={() => {
+                          if (!shooting) onCaptureCell(i)
+                        }}
+                        onKeyDown={(e) => {
+                          if ((e.key === 'Enter' || e.key === ' ') && !shooting) {
+                            e.preventDefault()
+                            onCaptureCell(i)
+                          }
+                        }}
+                        className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition hover:bg-[#2f2b28] ${
+                          mine ? 'text-white' : 'text-[#ffd84d]'
+                        }`}
                       >
                         <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
-                        <span className="text-[10px] font-medium">
+                        <span className="text-[10px] font-semibold">
                           {mine ? 'Lượt bạn · Bấm chụp' : 'Lượt bạn kia'}
                         </span>
-                      </button>
+                      </div>
                     )}
                   </div>
                 )
@@ -793,6 +961,12 @@ export function LiveCallStage({
             </div>
           </div>
         </div>
+
+        <p className="text-center text-xs font-semibold text-[#f4ccd0]">
+          {canArrangeTurns
+            ? 'Kéo thả giữa các ô để đổi vị trí · Trắng: Lượt bạn · Vàng: Bạn kia'
+            : 'Chữ trắng: Lượt bạn · Chữ vàng: Lượt bạn kia'}
+        </p>
 
         {poseUrl && (
           <img

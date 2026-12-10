@@ -18,6 +18,7 @@ export interface LiveSettings {
   countdown: number
   liveStyle: LiveStyle
   editorRole: EditorRole
+  cellOwners?: LiveRole[]
 }
 
 export interface PresenceNotice {
@@ -76,6 +77,25 @@ function captureTinyPreview(video: HTMLVideoElement): string | null {
   return canvas.toDataURL('image/jpeg', 0.55)
 }
 
+function buildDefaultCellOwners(total: number): LiveRole[] {
+  return Array.from({ length: total }, (_, i) => (i % 2 === 0 ? 'host' : 'guest'))
+}
+
+function swapShotRecord(
+  prev: Record<number, string>,
+  from: number,
+  to: number,
+): Record<number, string> {
+  const next = { ...prev }
+  const a = prev[from]
+  const b = prev[to]
+  if (b !== undefined) next[from] = b
+  else delete next[from]
+  if (a !== undefined) next[to] = a
+  else delete next[to]
+  return next
+}
+
 export function useLiveRoom({
   localStream,
   localVideoRef,
@@ -98,6 +118,9 @@ export function useLiveRoom({
   const [role, setRole] = useState<LiveRole | null>(null)
   const [liveStyle, setLiveStyle] = useState<LiveStyle>('alternating')
   const [editorRole, setEditorRole] = useState<EditorRole>('host')
+  const [cellOwners, setCellOwners] = useState<LiveRole[]>(() =>
+    buildDefaultCellOwners(cellCount(getLayout(layoutId))),
+  )
   const [phase, setPhase] = useState<LivePhase>('calling')
 
   const [peerConnected, setPeerConnected] = useState(false)
@@ -138,6 +161,7 @@ export function useLiveRoom({
   const roomIdRef = useRef(roomId)
   const liveStyleRef = useRef(liveStyle)
   const editorRoleRef = useRef(editorRole)
+  const cellOwnersRef = useRef(cellOwners)
   const soundRef = useRef(soundEnabled)
   const layoutRef = useRef(getLayout(layoutId))
   const countdownRef = useRef(countdown)
@@ -153,6 +177,7 @@ export function useLiveRoom({
     roomIdRef.current = roomId
     liveStyleRef.current = liveStyle
     editorRoleRef.current = editorRole
+    cellOwnersRef.current = cellOwners
     soundRef.current = soundEnabled
     layoutRef.current = getLayout(layoutId)
     countdownRef.current = countdown
@@ -162,6 +187,7 @@ export function useLiveRoom({
   }, [
     countdown,
     editorRole,
+    cellOwners,
     layoutId,
     liveStyle,
     localStream,
@@ -396,9 +422,8 @@ export function useLiveRoom({
               peerRole: currentRole === 'host' ? 'guest' : 'host',
             }))
           : targetCells.map((c) => {
-              const isHostCell = c % 2 === 0
-              const mine =
-                (currentRole === 'host' && isHostCell) || (currentRole === 'guest' && !isHostCell)
+              const owner = cellOwnersRef.current[c] ?? (c % 2 === 0 ? 'host' : 'guest')
+              const mine = owner === currentRole
               return { cell: c, mine, peerRole: currentRole === 'host' ? 'guest' : 'host' }
             })
 
@@ -659,6 +684,27 @@ export function useLiveRoom({
       setPhase('calling')
     })
 
+    socket.on(
+      'live:cells-swapped',
+      ({ from, to, cellOwners: incomingOwners }: { from: number; to: number; cellOwners?: LiveRole[] }) => {
+        const nextOwners = Array.isArray(incomingOwners)
+          ? incomingOwners
+          : (() => {
+              const copy = [...cellOwnersRef.current]
+              if (copy[from] && copy[to]) {
+                ;[copy[from], copy[to]] = [copy[to], copy[from]]
+              }
+              return copy
+            })()
+        cellOwnersRef.current = nextOwners
+        setCellOwners(nextOwners)
+        const swappedShots = swapShotRecord(shotsRef.current, from, to)
+        shotsRef.current = swappedShots
+        setShots(swappedShots)
+        pushNotice(`Đã đổi vị trí lượt chụp giữa ô #${from + 1} và ô #${to + 1}.`, 'info')
+      },
+    )
+
     socket.on('live:peer-left', () => {
       setPeerConnected(false)
       cleanupPeer()
@@ -686,9 +732,20 @@ export function useLiveRoom({
       setRoomError('')
       setLiveStyle(style)
       setEditorRole(initialEditorRole)
+      const defaultOwners = buildDefaultCellOwners(cellCount(getLayout(layoutId)))
+      cellOwnersRef.current = defaultOwners
+      setCellOwners(defaultOwners)
       socketRef.current?.emit(
         'live:create',
-        { layoutId, frameId, filterId, countdown, liveStyle: style, editorRole: initialEditorRole },
+        {
+          layoutId,
+          frameId,
+          filterId,
+          countdown,
+          liveStyle: style,
+          editorRole: initialEditorRole,
+          cellOwners: defaultOwners,
+        },
         (res: { ok: boolean; roomId: string; role: LiveRole; settings: LiveSettings }) => {
           if (res?.ok) {
             roomIdRef.current = res.roomId
@@ -747,6 +804,11 @@ export function useLiveRoom({
               setCountdown(res.settings.countdown)
               setLiveStyle(res.settings.liveStyle)
               setEditorRole(res.settings.editorRole || 'host')
+              const nextOwners = Array.isArray(res.settings.cellOwners)
+                ? res.settings.cellOwners
+                : buildDefaultCellOwners(cellCount(getLayout(res.settings.layoutId)))
+              cellOwnersRef.current = nextOwners
+              setCellOwners(nextOwners)
             }
             ensurePeerConnection(res.roomId)
           }
@@ -832,6 +894,35 @@ export function useLiveRoom({
     [roomId, shooting],
   )
 
+  const swapCells = useCallback(
+    (from: number, to: number) => {
+      if (shooting || from === to) return
+      const total = cellCount(layoutRef.current)
+      if (from < 0 || from >= total || to < 0 || to >= total) return
+      const base =
+        cellOwnersRef.current.length === total
+          ? [...cellOwnersRef.current]
+          : buildDefaultCellOwners(total)
+      ;[base[from], base[to]] = [base[to], base[from]]
+      cellOwnersRef.current = base
+      setCellOwners(base)
+
+      const swappedShots = swapShotRecord(shotsRef.current, from, to)
+      shotsRef.current = swappedShots
+      setShots(swappedShots)
+
+      if (roomIdRef.current) {
+        socketRef.current?.emit('live:swap-cells', {
+          roomId: roomIdRef.current,
+          from,
+          to,
+          cellOwners: base,
+        })
+      }
+    },
+    [shooting],
+  )
+
   const requestPeerRetake = useCallback(
     (cellIndex: number) => {
       if (!roomId || shooting) return
@@ -911,6 +1002,7 @@ export function useLiveRoom({
     role,
     liveStyle,
     editorRole,
+    cellOwners,
     phase,
     peerConnected,
     webrtcState,
@@ -935,6 +1027,7 @@ export function useLiveRoom({
     sendMediaState,
     triggerSyncCapture,
     retakeCell,
+    swapCells,
     requestPeerRetake,
     acceptRetakeRequest,
     declineRetakeRequest,

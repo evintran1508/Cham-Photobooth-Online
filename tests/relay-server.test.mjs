@@ -272,6 +272,20 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     const previewEv = await previewPromise
     assert.equal(previewEv.frame, 'data:image/jpeg;base64,abc')
 
+    // Swap turn positions between cells
+    const swapPromise = new Promise((resolve) => guest.on('live:cells-swapped', resolve))
+    const nextOwners = ['guest', 'host', 'host', 'guest']
+    host.emit('live:swap-cells', {
+      roomId: created.roomId,
+      from: 0,
+      to: 1,
+      cellOwners: nextOwners,
+    })
+    const swapped = await swapPromise
+    assert.equal(swapped.from, 0)
+    assert.equal(swapped.to, 1)
+    assert.deepEqual(swapped.cellOwners, nextOwners)
+
     // Capture trigger sync
     const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))
     const guestTrig = new Promise((resolve) => guest.on('live:capture-triggered', resolve))

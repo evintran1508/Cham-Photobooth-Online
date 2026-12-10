@@ -51,6 +51,7 @@ export function attachSocketServer(httpServer, options = {}) {
           editorRole: ['host', 'guest', 'both'].includes(settings.editorRole)
             ? settings.editorRole
             : 'host',
+          cellOwners: Array.isArray(settings.cellOwners) ? settings.cellOwners : null,
         },
         shots: {},
       }
@@ -133,6 +134,20 @@ export function attachSocketServer(httpServer, options = {}) {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
       socket.to(`live:${code}`).emit('live:peer-retake', { cellIndex })
+    })
+
+    socket.on('live:swap-cells', ({ roomId, from, to, cellOwners }) => {
+      const code = String(roomId || '').toUpperCase()
+      const room = rooms.get(code)
+      if (!room) return
+      if (Array.isArray(cellOwners)) {
+        room.settings.cellOwners = cellOwners
+      }
+      socket.to(`live:${code}`).emit('live:cells-swapped', {
+        from: Number(from),
+        to: Number(to),
+        cellOwners: Array.isArray(cellOwners) ? cellOwners : room.settings.cellOwners,
+      })
     })
 
     socket.on('live:media-state', ({ roomId, micEnabled, camEnabled }) => {

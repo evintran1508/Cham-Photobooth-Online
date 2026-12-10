@@ -87,10 +87,14 @@ export default function LiveBooth() {
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
 
+  const canArrangeTurns = live.editorRole === 'both' || live.editorRole === live.role
+
   const editableIndices =
     live.liveStyle === 'split'
       ? allIndices
-      : allIndices.filter((i) => (live.role === 'host' ? i % 2 === 0 : i % 2 === 1))
+      : allIndices.filter(
+          (i) => (live.cellOwners[i] ?? (i % 2 === 0 ? 'host' : 'guest')) === live.role,
+        )
 
   const inviteUrl = live.roomId ? `${location.origin}/live/${live.roomId}` : ''
 
@@ -496,6 +500,7 @@ export default function LiveBooth() {
           countVal={live.countVal}
           flash={live.flash}
           editableIndices={editableIndices}
+          canArrangeTurns={canArrangeTurns}
           outgoingRetakeCell={live.outgoingRetakeCell}
           onCaptureCell={(cellIdx) => {
             unlockAudio()
@@ -507,6 +512,7 @@ export default function LiveBooth() {
           }}
           onRetakeOwnCell={(idx) => live.retakeCell(idx)}
           onRequestPeerRetake={(idx) => live.requestPeerRetake(idx)}
+          onSwapCells={live.swapCells}
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
           onStartEditing={live.startEditing}
