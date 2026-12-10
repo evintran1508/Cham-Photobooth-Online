@@ -17,10 +17,13 @@ function TopBar() {
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <Link
           to="/"
-          aria-label="CHẠM – Trang chủ"
-          className="inline-flex shrink-0 items-center rounded-lg px-1"
+          aria-label="CHẠM Photobooth Online – Trang chủ"
+          className="inline-flex shrink-0 flex-col items-center gap-1 rounded-lg px-1"
         >
-          <img src="/cham-wordmark.png" alt="" width={282} height={108} className="h-9 w-auto" />
+          <img src="/cham-wordmark.png" alt="" width={282} height={108} className="h-8 w-auto sm:h-9" />
+          <span className="text-[10px] leading-none font-semibold tracking-wider text-[#f4ccd0] uppercase">
+            Photobooth Online
+          </span>
         </Link>
 
         {!onLive && (

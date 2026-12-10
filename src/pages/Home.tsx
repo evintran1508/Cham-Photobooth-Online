@@ -47,22 +47,13 @@ export default function Home() {
 
   return (
     <section className="space-y-8 pb-10">
-      <div className="flex items-center justify-between gap-4 py-1 sm:gap-8 sm:py-2">
-        <div className="space-y-2">
-          <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
-            Chọn kiểu chụp của bạn
-          </h1>
-          <p className="max-w-md text-sm leading-relaxed text-[#f4ccd0]">
-            Chọn chế độ chụp, bố cục khung và màu sắc cho bộ ảnh của bạn.
-          </p>
-        </div>
-        <img
-          src="/cham-mode-icon.webp"
-          alt=""
-          width={336}
-          height={336}
-          className="size-20 shrink-0 brightness-125 drop-shadow-[0_0_1px_#ffd6cfb3] sm:size-28"
-        />
+      <div className="space-y-2 py-1 sm:py-2">
+        <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+          Chọn kiểu chụp của bạn
+        </h1>
+        <p className="max-w-md text-sm leading-relaxed text-[#f4ccd0]">
+          Chọn chế độ chụp, bố cục khung và màu sắc cho bộ ảnh của bạn.
+        </p>
       </div>
 
       {/* 3 Brushed-Silver Mode Cards */}
