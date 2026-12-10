@@ -297,6 +297,7 @@ export function useLiveRoom({
 
     socket.on('connect', () => {
       setSocketConnected(true)
+      setRoomError('')
       const t0 = Date.now()
       socket.emit('live:sync-time', (res: { serverTime: number }) => {
         if (res?.serverTime) {
@@ -304,6 +305,13 @@ export function useLiveRoom({
           clockOffsetRef.current = res.serverTime + rtt / 2 - Date.now()
         }
       })
+    })
+
+    socket.on('connect_error', () => {
+      setSocketConnected(false)
+      setRoomError(
+        'Không kết nối được máy chủ phòng. Nếu đang chạy máy cá nhân, hãy khởi chạy bằng npm run dev.',
+      )
     })
 
     socket.on('disconnect', () => {
