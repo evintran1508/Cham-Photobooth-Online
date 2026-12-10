@@ -15,7 +15,6 @@ export interface MemePoseConfig {
   selectedId: string
   /** Distinct pose id assigned per cell index so every photo gets a different pose */
   cellPoses: Record<number, string>
-  flipped: boolean
   customMemes: CustomMemeItem[]
 }
 
@@ -64,7 +63,6 @@ function saveStoredSettings(state: BoothState) {
         enabled: state.memePose.enabled,
         selectedId: state.memePose.selectedId,
         cellPoses: state.memePose.cellPoses,
-        flipped: state.memePose.flipped,
       },
     }
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))
@@ -175,7 +173,6 @@ export const useBooth = create<BoothState>((set) => {
       cellPoses:
         initial.memePose?.cellPoses ||
         buildDistinctCellPoses(cellCount(getLayout(initialLayout)), []),
-      flipped: initial.memePose?.flipped ?? false,
       customMemes: [],
     },
 

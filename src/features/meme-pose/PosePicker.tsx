@@ -1,4 +1,4 @@
-import { FlipHorizontal2, ImagePlus, Shuffle, X } from 'lucide-react'
+import { ImagePlus, Shuffle, X } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import { cellCount, getLayout } from '../../lib/layouts'
 import { useBooth } from '../../store'
@@ -117,18 +117,6 @@ export function PosePicker({ activeCell, onClose }: PosePickerProps) {
           <ImagePlus className="h-3.5 w-3.5" /> Thêm ảnh riêng
           <input type="file" accept="image/*" className="hidden" onChange={handleUpload} />
         </label>
-
-        <button
-          type="button"
-          onClick={() => updateMemePose({ flipped: !memePose.flipped })}
-          className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-            memePose.flipped
-              ? 'bg-[#171514] text-white'
-              : 'bg-white/80 text-[#4a433d] ring-1 ring-black/12 hover:bg-white hover:text-[#171514]'
-          }`}
-        >
-          <FlipHorizontal2 className="h-3.5 w-3.5" /> Lật
-        </button>
       </div>
     </div>
   )

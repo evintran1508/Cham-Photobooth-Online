@@ -20,7 +20,6 @@ interface MobileViewfinderStageProps {
   onRetakeCell?: (cellIndex: number) => void
   onToggleFullStrip: () => void
   poseUrl?: string | null
-  poseFlipped?: boolean
 }
 
 function RemoteVideo({
@@ -72,7 +71,6 @@ export function MobileViewfinderStage({
   onRetakeCell,
   onToggleFullStrip,
   poseUrl,
-  poseFlipped = false,
 }: MobileViewfinderStageProps) {
   const filter = getFilter(filterId)
   const total = cellCount(layout)
@@ -93,7 +91,6 @@ export function MobileViewfinderStage({
           src={poseUrl}
           alt=""
           className="mx-auto block max-h-[21dvh] w-auto max-w-full rounded-xl shadow-[0_10px_22px_rgba(0,0,0,0.4)]"
-          style={{ transform: poseFlipped ? 'scaleX(-1)' : undefined }}
         />
       )}
 

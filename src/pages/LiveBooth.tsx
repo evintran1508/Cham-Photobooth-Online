@@ -4,7 +4,6 @@ import {
   Camera,
   Check,
   Copy,
-  FlipHorizontal2,
   Grid2x2,
   Image as ImageIcon,
   RefreshCw,
@@ -321,18 +320,6 @@ export default function LiveBooth() {
               >
                 <Grid2x2 className="h-3.5 w-3.5" /> {pickerOpen ? 'Ẩn kho ảnh' : 'Chọn ảnh'}
               </button>
-
-              <button
-                type="button"
-                onClick={() => updateMemePose({ flipped: !memePose.flipped })}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-black/10 transition ${
-                  memePose.flipped
-                    ? 'bg-[#171514] text-white'
-                    : 'bg-white/85 text-[#171514] hover:bg-white'
-                }`}
-              >
-                <FlipHorizontal2 className="h-3.5 w-3.5" /> Lật
-              </button>
             </>
           )}
 
@@ -376,7 +363,6 @@ export default function LiveBooth() {
             onRetakeCell={(idx) => live.retakeCell(idx)}
             onToggleFullStrip={() => setShowFullStrip(true)}
             poseUrl={memePose.enabled && activeMeme ? activeMeme.url : null}
-            poseFlipped={memePose.flipped}
           />
         ) : (
           <div
@@ -461,7 +447,6 @@ export default function LiveBooth() {
               src={activeMeme.url}
               alt=""
               className="hidden h-auto w-full rounded-xl shadow-[0_14px_30px_rgba(0,0,0,0.42)] md:block"
-              style={{ transform: memePose.flipped ? 'scaleX(-1)' : undefined }}
             />
           )}
         </div>
