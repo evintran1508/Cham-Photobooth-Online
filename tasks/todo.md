@@ -99,6 +99,38 @@ Sau mục 7, dùng lại cách đặt video của mục 8. Phạm vi vừa, gồ
 
 - [ ] Chạy `npm run lint`, `npm test`, `npm run build`. Kiểm tra trên Safari iPhone và Chrome Android, đối chiếu ảnh đã xuất với bố cục từng ô và ghi rõ phần nào chỉ được thử bằng mô phỏng.
 
+### Kết quả kiểm tra trên Chrome cho mục 7–9
+
+- [x] Đã thử ở chiều rộng 320, 390 và 430 px với camera mô phỏng. Đổi cách xem giữ cùng phần tử video và nguồn camera. Đã thử chụp lại, tự cuộn khung 1×4, đổi camera, chụp tự động khung 1 to 3 nhỏ và đổi cách xem trong lúc đếm. Đã chuyển sang màn hình ngang và máy tính 1200 px.
+- [x] Hoàn thành cả hai lượt Relay với các ô xen kẽ. Hai phiên Live dùng nguồn hình khác màu đã kiểm tra trạng thái chờ, vào/rời phòng, đổi lượt, đổi vị trí, chụp lại, chuyển camera và ảnh dự phòng khi mất kết nối trực tiếp. Đã mô phỏng phiên ghép đôi 3×3 để đối chiếu hai nửa ảnh trước và sau khi chụp.
+
+## 10. Xem ảnh sau khi in và tinh gọn Kho ảnh
+
+Phạm vi gồm `History.tsx`, `DispenserRevealModal.tsx`, trình xem dùng chung và `PhotoDownloads.tsx`. Có thể triển khai độc lập với bố cục phòng chụp.
+
+- [ ] Sau khi in xong, chạm ảnh để xem toàn màn hình, thử thu phóng, kéo, chạm hai lần và đóng. Thử bàn phím, xoay màn hình, in lại, tắt tự lưu và lưu lỗi. Xác nhận mở/đóng giữ nguyên ảnh, số lần lưu và số lần tải.
+- [ ] Gỡ nút **Xem ảnh nhỏ**. Chạm bìa trong Kho ảnh để mở chi tiết, chọn từng ảnh đơn và kiểm tra tệp **Tải ảnh này** khớp với ảnh đang xem. Thử bộ cũ chỉ có ảnh photobooth.
+- [ ] Nút **Chia sẻ** gửi đúng một ảnh hoàn chỉnh. Thử chia sẻ thành công, hủy, lỗi và thiết bị thiếu hỗ trợ. **Tải Ảnh** vẫn tải đúng một tệp.
+
+## 11. Tăng diện tích khung chụp trên mobile
+
+Mở rộng mục 7–9. Phạm vi gồm `MobileCapturePreview.tsx`, `BoothSession.tsx`, `LiveCallStage.tsx` và `LiveBooth.tsx`.
+
+- [ ] Đo vùng ảnh trước và sau ở chiều rộng 320, 390 và 430 px, cả hai chiều màn hình. Kiểm tra **Cam lớn**, dải 1×4, khung bất đối xứng và lưới 3×3. Khung dùng tối đa khoảng trống theo tỉ lệ, ô đang chụp và nút chụp luôn trong tầm nhìn.
+- [ ] Kiểm tra vị trí đổi cam, chuyển cách xem, trạng thái Live, tiến độ và lượt chụp. Mỗi thông tin xuất hiện tối đa hai lần. Thử mở mã phòng, sao chép mã và quét QR khi chờ, sau đó cho người thứ hai vào rồi rời phòng.
+
+### Mốc kiểm tra sau mục 10–11
+
+- [ ] Chạy lint, kiểm thử và build. Chụp một bộ, in, phóng to, chia sẻ, tải ảnh photobooth và vào Kho ảnh tải một ảnh đơn.
+
+## 12. Thu mở công cụ theo từng loại chụp
+
+Sau mục 11. Dùng chung bảng công cụ trên mobile, tích hợp vào hai màn hình chụp và gợi ý tạo dáng.
+
+- [ ] Kiểm tra trạng thái thu mặc định, mở/đóng bằng nút, nền và Escape, tự thu khi chụp. Kiểm tra thứ tự tiêu điểm, nhãn thao tác, vùng chạm và khoảng an toàn ở cạnh dưới.
+- [ ] Thử hẹn giờ tắt và bật, mic, âm thanh, tạo dáng, chọn hoặc chụp lại ô và đổi lượt theo quyền Live. Bảng mở/đóng giữ đúng ảnh, camera, ô hiện tại và phiên kết nối.
+- [ ] Chạy `npm run lint`, `npm test`, `npm run build`. Đối chiếu Solo, hai lượt Relay, Live hai máy và giao diện máy tính. Ghi riêng kết quả trên Safari iPhone, Chrome Android và môi trường mô phỏng.
+
 ## Kết quả kiểm thử của phiên bản trước khi đổi luồng tải ảnh
 
 - [x] Lint và build đạt. Cả 9 bài kiểm thử tự động đạt, gồm ZIP cho khung 2, 4 và 9 ô, lưu giá trị 0 giây trong Relay và đồng bộ các mức đếm ngược qua Socket.IO của Live.

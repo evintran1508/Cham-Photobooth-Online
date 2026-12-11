@@ -14,9 +14,9 @@ Hiện tại nút “Tải Ảnh” đã tải riêng ảnh photobooth. Các l�
 | --- | --- |
 | Màn hình nhận ảnh → **Tải Ảnh** | Một ảnh PNG hoàn chỉnh, đúng khung, thứ tự 4 ô, bộ lọc và chữ trên bản xem trước. |
 | Kho ảnh → thẻ hoặc chi tiết bộ ảnh → **Tải Ảnh** | Một ảnh photobooth đã lưu của bộ đó. |
-| Kho ảnh → **Xem ảnh nhỏ** → chọn một tấm → **Tải ảnh này** | Một ảnh đơn đúng tấm đang xem. Muốn lấy thêm tấm nào, người dùng chọn và tải tấm đó. |
+| Kho ảnh → chạm ảnh photobooth → chọn một tấm → **Tải ảnh này** | Một ảnh đơn đúng tấm đang xem. Muốn lấy thêm tấm nào, người dùng chọn và tải tấm đó. |
 
-Áp dụng cho Solo, Live và Relay. Giữ nguyên nhãn **Tải Ảnh**. Tại màn hình nhận ảnh, **Sao chép** và **Chia sẻ ảnh ghép** chỉ dùng ảnh photobooth. Nếu người dùng hủy chia sẻ, dừng tại đó.
+Áp dụng cho Solo, Live và Relay. Giữ nguyên nhãn **Tải Ảnh**. Tại màn hình nhận ảnh, **Sao chép** và **Chia sẻ** chỉ dùng ảnh photobooth. Nếu người dùng hủy chia sẻ, dừng tại đó.
 
 ### Cách triển khai
 
@@ -76,6 +76,36 @@ Trong Relay, giữ nút **Sao chép link mời** trên trang gửi lời mời v
 - Ngay dưới mã QR, hiển thị đầy đủ liên kết có thể chọn, xuống dòng nếu dài, kèm nút biểu tượng có nhãn “Sao chép link mời”. Khi sao chép thành công, hiện dấu tích và “Đã sao chép link mời” trong 2 giây. Mỗi nút có trạng thái phản hồi riêng. Nếu bị chặn, hướng dẫn chọn và sao chép thủ công đúng mã phòng hoặc liên kết.
 - Nội dung QR, liên kết hiển thị và nội dung sao chép trong hộp thoại phải là cùng một URL đầy đủ. Tạo QR ngay trên thiết bị để giữ kín liên kết mời. Nếu tạo QR lỗi, vẫn cho xem và sao chép liên kết.
 - Cho phép đóng bằng nút × hoặc phím Escape và trả tiêu điểm về nút mở. Giữ camera, kết nối Live và cập nhật trạng thái Relay hoạt động khi hộp thoại mở. Đóng hộp thoại khi phòng đã đủ người, phiên Relay hoàn tất hoặc lời mời hết hiệu lực. Không hiển thị mã cũ khi đổi phòng.
+
+## 4. Xem ảnh sau khi in và mở rộng khung chụp trên điện thoại
+
+### 4.1. Chạm vào ảnh để xem
+
+| Vị trí | Thao tác và kết quả |
+| --- | --- |
+| Màn hình nhận ảnh | Khi in xong, chạm vào ảnh photobooth để mở toàn màn hình. Ảnh đang in chỉ chạy hiệu ứng. |
+| Kho ảnh | Bỏ nút **Xem ảnh nhỏ** trên từng thẻ. Chạm ảnh bìa để mở chi tiết bộ ảnh. Chạm ảnh photobooth hoặc một ảnh đơn trong phần chi tiết để phóng to đúng tấm. |
+| Trình xem | Mở ở mức vừa màn hình, giữ đúng tỉ lệ. Dùng hai ngón để phóng to, thu nhỏ, kéo để xem phần ngoài màn hình. Chạm hai lần để đổi giữa vừa màn hình và phóng to. Trên máy tính có nút + và −. |
+| Đóng trình xem | Dùng ×, chạm nền hoặc Escape để quay về đúng màn hình, vị trí cuộn và nút vừa mở. Nếu vừa kéo hoặc thu phóng, bỏ qua lần chạm kết thúc cử chỉ. |
+
+Tách trình xem trong [Kho ảnh](../src/pages/History.tsx) thành thành phần dùng chung cho [màn hình nhận ảnh](../src/features/export-reveal/DispenserRevealModal.tsx). Dùng chính ảnh đã xuất để xem rõ khung, chữ và trang trí, kể cả khi tắt tự lưu. Nút mở ảnh hoạt động bằng bàn phím và có tên dễ hiểu cho trình đọc màn hình. Chỉ mở khi `phase === 'ready'`. Đóng lớp xem giữ nguyên ảnh in và trạng thái lưu. Mở lại bắt đầu ở mức vừa màn hình.
+
+Đổi **Chia sẻ ảnh ghép** thành **Chia sẻ** trong [PhotoDownloads](../src/components/PhotoDownloads.tsx). Nút chia sẻ một ảnh photobooth khi thiết bị hỗ trợ. Chỉ **Tải Ảnh** hoặc **Tải ảnh này** mới bắt đầu tải tệp. Ảnh đơn vẫn được chọn và tải trong Kho ảnh.
+
+### 4.2. Dành tối đa diện tích cho khung chụp
+
+Áp dụng cho Solo, Relay và Live trên điện thoại, cả **Cam lớn** và **Theo khung**. Cách bố trí dưới đây thay phần sắp xếp thanh công cụ ở mục 2.1 trong lần chỉnh sửa tiếp theo.
+
+| Vị trí | Luôn thấy khi chụp | Khi cần thêm công cụ |
+| --- | --- | --- |
+| Đầu phòng | Một hàng gọn với loại chụp ở giữa, trạng thái bên trái và thoát phòng bên phải. Live hiện **1/2 · Chờ bạn** hoặc **2/2 · Đã vào phòng**. | Khi chờ, cho mở mã phòng, sao chép và QR ngay từ hàng này. Tự thu phần mời khi đủ người, vẫn có thể mở lại mã phòng. |
+| Khung | Đặt nút chuyển **Cam lớn / Theo khung** và **Đổi cam** ở hai góc trên của vùng xem. Luôn giữ nút đổi camera trước/sau bên phải. Hiện viền ô đang chụp và một chỉ báo lượt ngắn. | Dải ảnh dài tự cuộn đến ô hiện tại. Khung nhiều ô vẫn có thể chuyển sang Cam lớn để căn mặt rồi quay về đúng ô. |
+| Dưới màn hình | Nút chụp chính ở giữa. Tắt hẹn giờ dùng nút đỏ tròn, bật hẹn giờ giữ tự động và thủ công. Live có nút mic nhanh. Nút **Công cụ** kèm mũi tên mở/thu ở cạnh. | Bảng mở từ dưới lên cho phép chọn thời gian, âm thanh, gợi ý tạo dáng, dãy ảnh thu nhỏ và đổi vị trí ô theo quyền. Chỉ hiện chức năng phù hợp với từng loại chụp. |
+
+1. Đo vùng còn lại giữa hàng tiêu đề và thanh chụp theo chiều cao màn hình thực tế, trừ vùng an toàn. Rà lại các giới hạn 360 px, 44/52 dvh, viền và khoảng đệm trong [MobileCapturePreview](../src/features/camera/MobileCapturePreview.tsx). Ưu tiên chiều rộng khả dụng và giữ tỉ lệ ô trùng với ảnh lưu. Khi xoay máy hoặc thanh địa chỉ co giãn, tính lại kích thước và đưa ô đang chụp vào tầm nhìn.
+2. Mặc định thu bảng công cụ. Chạm lại nút, chạm nền hoặc nhấn Escape để đóng. Khi bắt đầu chụp, tự thu bảng để thấy trọn khung. Mở/thu giữ nguyên camera, lựa chọn, ảnh, đồng hồ và kết nối. Khi đang chụp, giữ nút hủy ở nơi dễ bấm nếu chế độ hỗ trợ.
+3. Mỗi thông tin có một vị trí chính, tối đa hai lần cùng lúc nếu cần cho thao tác. Dùng một chỉ báo tiến độ trong Solo/Relay, một trạng thái kết nối và một chỉ báo lượt trong Live. Hiển thị lượt của ô hiện tại một lần, các ô còn lại dùng số và dấu hiệu phân biệt người chụp. Bỏ các nút trùng trong cài đặt như đổi cam và thoát phòng. Ưu tiên thông báo lỗi có thể xử lý ngay.
+4. Kiểm tra kích thước khung trước và sau trên cùng màn hình, cùng bố cục. Ở trạng thái thu gọn, tận dụng hết chiều khả dụng theo tỉ lệ ảnh, các nút có vùng chạm tối thiểu 44 × 44 px và tránh che mặt, số đếm, nút chụp lại hoặc ô đang chụp. Xem [các bước nghiệm thu](todo.md#10-xem-ảnh-sau-khi-in-và-tinh-gọn-kho-ảnh).
 
 ## Thứ tự nghiệm thu
 
