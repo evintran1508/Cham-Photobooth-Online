@@ -299,10 +299,14 @@ export default function LiveBooth() {
   const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
   const roomCode = (
-    <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#171514] p-1 pl-3 text-white">
-      <div className="min-w-0">
+    <div className={`flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#171514] p-1 pl-3 text-white ${
+      compactCapture ? 'w-full [&>[role=status]]:order-last [&>[role=status]]:basis-full' : 'w-fit'
+    }`}>
+      <div className={compactCapture ? 'min-w-0 flex-1' : 'min-w-0'}>
         {compactCapture && <span className="block text-[10px] font-semibold text-white/75">Mã phòng</span>}
-        <span className="select-all whitespace-nowrap font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base">
+        <span className={`select-all whitespace-nowrap font-mono font-extrabold ${
+          compactCapture ? 'text-2xl leading-none tracking-[0.12em] sm:text-xl' : 'text-sm tracking-[0.14em] sm:text-base'
+        }`}>
           {live.roomId}
         </span>
       </div>
