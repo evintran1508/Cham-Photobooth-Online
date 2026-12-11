@@ -201,7 +201,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
         className="silver-panel fixed inset-0 m-auto max-h-[85dvh] w-[min(92vw,32rem)] space-y-4 overflow-y-auto rounded-2xl p-4 backdrop:bg-black/60"
       >
         <div className="flex items-center justify-between">
-          <strong>{canEdit ? `Chọn pose · Ô ${cell + 1}` : `Xem mẫu pose · Ô ${cell + 1}`}</strong>
+          <strong>{canEdit ? 'Chọn pose' : 'Xem mẫu pose'}</strong>
           <button
             type="button"
             onClick={() => dialog.current?.close()}
@@ -258,28 +258,6 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
             >
               Đổi ngẫu nhiên
             </button>
-            {!Object.keys(shots).length && onChange && (
-              <button
-                type="button"
-                onClick={() => {
-                  const singles = shuffled(choices(false))
-                  const pairs = shuffled(choices(true))
-                  let nextSolo = 0
-                  let nextPair = 0
-                  onChange(
-                    rounds.map((r) => ({
-                      ...r,
-                      images: coupleTab
-                        ? [pairs[nextPair++ % pairs.length]]
-                        : r.cells.map(() => singles[nextSolo++ % singles.length]),
-                    })),
-                  )
-                  dialog.current?.close()
-                }}
-              >
-                Đổi cả bộ
-              </button>
-            )}
             <label className="cursor-pointer">
               {shared ? 'Thêm ảnh mẫu cho hai người' : 'Thêm ảnh riêng'}
               <input
