@@ -68,6 +68,35 @@ Phụ thuộc mục 5. Phạm vi nhỏ, gồm `src/pages/Share.tsx` và kiểm t
 
 - [ ] Chạy ba lệnh kiểm tra. Thử cả hai chế độ trên điện thoại và máy tính với địa chỉ truy cập được từ thiết bị thứ hai. Kiểm tra ở chiều rộng 320 px, liên kết dài và màn hình ngang. Dùng camera iPhone và Android quét mã thực tế, sau đó thử mở liên kết sao chép trong phiên tương đương.
 
+## 7. Chuyển cách xem trong phòng chụp trên điện thoại
+
+Mở rộng mục 4. Phạm vi vừa, gồm thanh chuyển dùng chung, `BoothSession.tsx` và `LiveCallStage.tsx`.
+
+- [ ] Thử ở chiều rộng 320, 390 và 430 px. Thấy rõ hai nhãn **Cam lớn** và **Theo khung**, trạng thái lựa chọn và vùng chạm cao ít nhất 44 px. Phân biệt được nút đổi camera trước/sau.
+- [ ] Chụp một tấm, đổi qua lại hai lần rồi kiểm tra ô đang chọn, ảnh cũ, bộ đếm và camera. Thử khi đang đếm. Không xin lại quyền, chụp thêm ảnh hoặc khởi động lại luồng video.
+
+## 8. Xem camera trong ô của Solo và Relay
+
+Sau mục 7. Phạm vi nhỏ, gồm `BoothSession.tsx` và phần hiển thị video trong khung.
+
+- [ ] Bỏ camera nhỏ phía trên. Chụp khung 4 ô, chọn một ô trống khác rồi chụp lại ô đầu. Camera luôn nằm trong ô đang chụp, giữ chế độ xem và không che ảnh đã lưu. Kiểm tra cả hai lượt Relay với các ô xen kẽ.
+- [ ] Thử tắt hẹn giờ với nút đỏ, chụp thủ công và tự động khi có đếm ngược. Đối chiếu ảnh lưu với góc nhìn trong ô, kể cả camera sau và ô khác tỉ lệ. Kiểm tra dừng chuỗi, chụp lại từ đầu và hoàn tất lượt.
+
+### Mốc kiểm tra sau mục 7–8
+
+- [ ] Chạy lint, test và build. Thử dải dọc 1×4, khung 1 to 3 nhỏ và lưới 3×3. Ô hiện tại luôn nhìn thấy được, không tràn ngang và nút chụp vẫn dễ bấm. Xoay màn hình và kiểm tra lại giao diện máy tính.
+
+## 9. Xem đúng người đến lượt trong phòng Live
+
+Sau mục 7, dùng lại cách đặt video của mục 8. Phạm vi vừa, gồm `LiveCallStage.tsx`, `LiveBooth.tsx` và `useLiveRoom.ts` nếu cần đồng bộ ô sau khi đổi lượt.
+
+- [ ] Dùng hai máy có hình camera khác nhau, một máy chọn **Cam lớn**, máy kia chọn **Theo khung**. Đổi cách xem độc lập, kiểm tra đúng nguồn video, số ô và ảnh của từng người qua nhiều lượt. Thử cả phiên ghép đôi nếu có.
+- [ ] Đổi thứ tự ô trống và ô đã có ảnh, chụp lại rồi chụp tiếp. Hai máy thống nhất ô và ảnh, không ghi đè nhầm. Thử kết nối yếu, khôi phục video và kiểm tra mic, âm thanh, bộ đếm.
+
+### Mốc nghiệm thu hiển thị camera
+
+- [ ] Chạy `npm run lint`, `npm test`, `npm run build`. Kiểm tra trên Safari iPhone và Chrome Android, đối chiếu ảnh đã xuất với bố cục từng ô và ghi rõ phần nào chỉ được thử bằng mô phỏng.
+
 ## Kết quả kiểm thử của phiên bản trước khi đổi luồng tải ảnh
 
 - [x] Lint và build đạt. Cả 9 bài kiểm thử tự động đạt, gồm ZIP cho khung 2, 4 và 9 ô, lưu giá trị 0 giây trong Relay và đồng bộ các mức đếm ngược qua Socket.IO của Live.

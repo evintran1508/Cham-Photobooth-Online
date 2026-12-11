@@ -33,6 +33,27 @@ Thêm **Tắt · 3 giây · 5 giây · 10 giây** tại mục “Đếm ngược
 - Các vòng đếm hiện chạy khi số giây lớn hơn 0. Khi tắt, bỏ số đếm và tiếng bíp, giữ hiệu ứng chụp và âm màn trập theo cài đặt. Áp dụng cho chụp từng tấm, chụp lại và chụp tự động.
 - Chụp tự động vẫn giữ nhịp nghỉ ngắn giữa hai tấm. Live giữ khoảng đồng bộ hiện có khoảng 350 ms trước khi bắt đầu để hai máy cùng chụp. Người muốn chủ động đổi dáng có thể dùng chế độ từng tấm.
 
+### 2.1. Chuyển giữa camera lớn và chụp theo khung trên điện thoại
+
+Trong phòng chụp, đặt một thanh hai lựa chọn **Cam lớn | Theo khung** ngay phía trên vùng xem. Hiện cả biểu tượng và chữ ở cả hai chế độ, đánh dấu lựa chọn đang bật và dành ít nhất 44 px chiều cao để chạm. Giữ **Cam lớn** làm mặc định khi vào phòng. Mỗi máy tự chọn cách xem trong phiên, kể cả khi hai người trong phòng Live chọn khác nhau. Giữ giao diện máy tính như hiện tại.
+
+| Thao tác | Kết quả mong đợi |
+| --- | --- |
+| Chọn **Cam lớn** | Camera chính và dãy ảnh thu nhỏ như hiện tại. Trong Live vẫn thấy người còn lại ở góc. |
+| Chọn **Theo khung** | Bỏ ô camera 48 × 36 px ở đầu khung. Video lấp đầy ô đang chụp, có viền đỏ và cắt theo đúng tỉ lệ ô. Hiện số ô và lượt chụp phía trên khung để không che mặt. |
+| Chụp xong ô 1 | Ảnh vừa chụp nằm lại ở ô 1. Camera chuyển sang ô trống hợp lệ tiếp theo. Các ô còn lại giữ ảnh hoặc số thứ tự. |
+| Chọn ô trống được phép trong Solo/Relay hoặc chụp lại một ô của mình | Camera đến đúng ô đó, vẫn ở **Theo khung**. Các ảnh khác giữ nguyên. Khi đủ ảnh, hiện bước tiếp theo và không để video đè lên ảnh. |
+| Chuyển cách xem giữa phiên | Giữ nguyên ô, ảnh, lượt, bộ đếm và âm thanh. Đổi cách xem không kích hoạt chụp hay đổi camera trước/sau. |
+
+**Cách triển khai**
+
+1. Dùng chung thanh chuyển chế độ cho [Solo/Relay](../src/features/wysiwyg-booth/BoothSession.tsx) và [Live](../src/features/live-webrtc/LiveCallStage.tsx). Thay hai nút xem khung và quay lại đang ở hai vị trí khác nhau. Giữ nút chuyển camera trước/sau riêng. Với dải dài, giữ thanh chuyển và nút chụp trong tầm tay, tự cuộn vùng khung vừa đủ để thấy ô đang chụp. Với lưới dày, có thể chuyển sang **Cam lớn** để căn mặt rồi trở về đúng ô.
+2. Giữ phần tử video dùng để lấy ảnh ổn định. Di chuyển vùng hiển thị theo tọa độ của `layout.cells`, dùng cùng cách căn giữa, cắt và lật như ảnh chụp. Không mở thêm camera khi chuyển ô. Dùng ô đang chụp và dữ liệu ảnh hiện có để xác định vị trí, tránh tạo bộ đếm ô riêng. Số đếm và chớp sáng chỉ là lớp hiển thị, không đi vào ảnh lưu.
+3. Solo và Relay dùng `activeCell` và danh sách ô được chụp. Bỏ thao tác tự trở về camera lớn khi chọn ô. Với Relay, giữ nguyên ảnh đã nhận và bỏ qua ô của người kia. Khi tắt hẹn giờ, giữ một nút chụp tròn đỏ ở giữa. Camera chuyển ô sau mỗi ảnh, chờ lần bấm kế tiếp. Khi bật hẹn giờ, giữ chụp thủ công và tự động.
+4. Live dùng lượt và ô đang đồng bộ của phòng. Hiện camera của người đến lượt trên cả hai máy. Khi đổi lượt hoặc chụp lại, kiểm tra ô đã có ảnh trước khi chọn đích. Khi chờ video của bạn, dùng ảnh dự phòng hoặc báo đang kết nối, tránh hiện nhầm camera. Giữ nguồn video cục bộ và âm thanh hoạt động. Nếu phiên dùng kiểu ghép đôi, căn hai nửa theo thứ tự ảnh xuất.
+
+Nghiệm thu theo [mục 7–9](todo.md#7-chuyển-cách-xem-trong-phòng-chụp-trên-điện-thoại), đặc biệt khi đổi chế độ giữa lúc đếm ngược và chụp liên tiếp.
+
 ## 3. Mời bạn bằng mã QR trong Live và Relay
 
 Trong Live, nút **Sao chép mã phòng** ngay cạnh mã phòng chỉ sao chép đúng mã đang hiển thị (`live.roomId`) để bạn dán vào ô “Tham gia bằng mã phòng”. Khi thành công, nút hiện “Đã sao chép mã phòng”. Để gửi liên kết, nhấn **Hiện mã QR** rồi dùng biểu tượng **Sao chép link mời** trong hộp thoại **Mời bạn chụp cùng**.
