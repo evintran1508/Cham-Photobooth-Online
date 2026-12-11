@@ -57,42 +57,40 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="space-y-2.5 sm:text-right">
-            <div className="text-xs font-bold text-white">
-              Tác giả trang web: <span className="text-[#f4ccd0]">Evin Tran</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <a
-                href="https://www.facebook.com/tran.hung.687701/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
-              >
-                <FacebookIcon />
-                <span>Facebook</span>
-              </a>
-              <a
-                href="https://www.instagram.com/_hng.evn/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
-              >
-                <InstagramIcon />
-                <span>Instagram</span>
-              </a>
-            </div>
+          <div className="flex items-center gap-5 text-xs font-bold text-white sm:pt-1">
+            <Link to="/" className="transition hover:text-[#f4ccd0]">
+              Trang chủ
+            </Link>
+            <Link to="/history" className="transition hover:text-[#f4ccd0]">
+              Kho ảnh
+            </Link>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/12 pt-4 text-[11px] text-[#f4ccd0]/85">
-          <span>© {CURRENT_YEAR} CHẠM Photobooth Online · Evin Tran</span>
-          <div className="flex items-center gap-4 font-semibold">
-            <Link to="/" className="transition hover:text-white">
-              Trang chủ
-            </Link>
-            <Link to="/history" className="transition hover:text-white">
-              Kho ảnh
-            </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/12 pt-4 text-[11px] text-[#f4ccd0]/85">
+          <span>© {CURRENT_YEAR} CHẠM Photobooth Online</span>
+          <div className="flex items-center gap-2.5">
+            <span className="font-semibold text-white">Design by Evin Tran</span>
+            <a
+              href="https://www.facebook.com/tran.hung.687701/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Facebook"
+              title="Facebook"
+              className="grid h-8 w-8 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
+            >
+              <FacebookIcon />
+            </a>
+            <a
+              href="https://www.instagram.com/_hng.evn/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              title="Instagram"
+              className="grid h-8 w-8 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
+            >
+              <InstagramIcon />
+            </a>
           </div>
         </div>
       </div>
