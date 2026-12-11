@@ -336,9 +336,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 {saveState === 'saving'
                   ? 'Đang lưu...'
                   : saveState === 'saved'
-                    ? autoSave
-                      ? 'Đã tự động lưu'
-                      : 'Đã lưu vào máy'
+                    ? 'Đã lưu'
                     : 'Lưu lại'}
               </button>
             </div>
