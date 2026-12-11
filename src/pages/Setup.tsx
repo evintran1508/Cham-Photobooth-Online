@@ -14,9 +14,9 @@ import { cellCount, getLayout, LAYOUTS } from '../lib/layouts'
 import { useBooth } from '../store'
 
 const MODE_LABELS = {
-  solo: { title: 'Chụp một mình', icon: Camera },
-  live: { title: 'Chụp trực tiếp cùng bạn', icon: Video },
-  relay: { title: 'Chụp nối tiếp qua link', icon: Link2 },
+  solo: { title: 'Solo', icon: Camera },
+  live: { title: 'Live', icon: Video },
+  relay: { title: 'Relay', icon: Link2 },
 } as const
 
 export default function Setup() {
@@ -60,27 +60,30 @@ export default function Setup() {
 
   return (
     <section className="space-y-6 pb-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => nav('/')}
-            className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[#f4ccd0] transition hover:text-white"
+            className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Đổi loại chụp
+            <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Đổi loại chụp
           </button>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
+
+          <span className="silver-panel inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold">
+            <ModeIcon className="h-3.5 w-3.5 text-[#9e1a22]" />
+            {activeModeMeta.title}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
             Thiết lập khung chụp
           </h1>
           <p className="text-sm text-[#f4ccd0]">
             Màu lọc và họa tiết trang trí sẽ được chọn sau khi chụp xong.
           </p>
         </div>
-
-        <span className="silver-panel inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold">
-          <ModeIcon className="h-3.5 w-3.5 text-[#9e1a22]" />
-          {activeModeMeta.title}
-        </span>
       </div>
 
       {/* Logical 2-Column Studio Setup */}
@@ -155,10 +158,7 @@ export default function Setup() {
                     </div>
 
                     <div className="w-full text-center">
-                      <div className="truncate text-xs font-bold text-[#171514]">{l.label}</div>
-                      <div className="mt-0.5 text-[11px] tabular-nums text-[#4a433d]">
-                        {l.tag}
-                      </div>
+                      <div className="text-xs font-bold tabular-nums text-[#171514]">{l.tag}</div>
                     </div>
                   </button>
                 )
@@ -226,8 +226,8 @@ export default function Setup() {
 
           <div className="space-y-2 rounded-xl bg-white/65 p-3.5 text-xs ring-1 ring-black/8">
             <div className="flex justify-between">
-              <span className="text-[#4a433d]">Bố cục</span>
-              <span className="font-bold text-[#171514]">{layout.label}</span>
+              <span className="text-[#4a433d]">Kiểu chụp</span>
+              <span className="font-bold text-[#171514]">{activeModeMeta.title}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#4a433d]">Số ảnh</span>

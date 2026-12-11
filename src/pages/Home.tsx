@@ -11,19 +11,19 @@ const MODES: Array<{
 }> = [
   {
     id: 'solo',
-    title: 'Chụp một mình',
+    title: 'Solo',
     subtitle: 'Tự tạo dáng với máy ảnh cá nhân',
     image: '/modes/mode-solo.jpg',
   },
   {
     id: 'live',
-    title: 'Chụp trực tiếp cùng bạn',
+    title: 'Live',
     subtitle: 'Chụp chung trực tiếp ngay lúc này',
     image: '/modes/mode-live.jpg',
   },
   {
     id: 'relay',
-    title: 'Chụp nối tiếp qua link',
+    title: 'Relay',
     subtitle: 'Chụp trước, gửi link bạn chụp tiếp',
     image: '/modes/mode-relay.jpg',
   },

@@ -168,20 +168,25 @@ export default function LiveBooth() {
   if (!live.roomId) {
     return (
       <section className="mx-auto max-w-3xl space-y-6 pb-10">
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={() => nav('/setup')}
-            className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[#f4ccd0] transition hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Đổi khung ảnh
-          </button>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
-            Gọi video & chụp chung trực tuyến
-          </h1>
-          <p className="text-sm text-[#f4ccd0]">
-            Thấy nhau và nói chuyện trực tiếp như gọi video, chụp từng ô in ngay vào khung chung.
-          </p>
+        <div className="space-y-5">
+          <div>
+            <button
+              type="button"
+              onClick={() => nav('/setup')}
+              className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Đổi khung ảnh
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+              Gọi video & chụp chung trực tuyến
+            </h1>
+            <p className="text-sm text-[#f4ccd0]">
+              Thấy nhau và nói chuyện trực tiếp như gọi video, chụp từng ô in ngay vào khung chung.
+            </p>
+          </div>
         </div>
 
         {camErr && (

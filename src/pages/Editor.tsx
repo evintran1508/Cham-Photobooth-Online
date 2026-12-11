@@ -164,23 +164,25 @@ export default function Editor() {
 
   return (
     <section className="space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
-            Trang trí ảnh của bạn
-          </h1>
-          <p className="text-sm text-[#f4ccd0]">
-            Chọn khung màu hoặc khung đặc biệt, màu lọc và chú thích trước khi nhận ảnh.
-          </p>
-        </div>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+              Trang trí ảnh của bạn
+            </h1>
+            <p className="text-sm text-[#f4ccd0]">
+              Chọn khung màu hoặc khung đặc biệt, màu lọc và chú thích trước khi nhận ảnh.
+            </p>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => nav('/')}
-          className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Chụp bộ mới
-        </button>
+          <button
+            type="button"
+            onClick={() => nav('/')}
+            className="silver-panel inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Chụp bộ mới
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">

@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   Camera,
   LayoutGrid,
   Mic,
@@ -6,7 +7,6 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   SwitchCamera,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -635,7 +635,11 @@ export function LiveCallStage({
         aria-label="Điều khiển chụp"
         className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3.5 lg:col-start-1 lg:row-start-2"
       >
-        <div className="col-start-1 row-start-1 flex items-center gap-2 md:self-end">
+        <div
+          className={`col-start-1 row-start-1 flex items-center gap-2 ${
+            allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
+          }`}
+        >
           <button
             type="button"
             disabled={!hasAudio}
@@ -659,26 +663,32 @@ export function LiveCallStage({
           </button>
         </div>
 
-        <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 md:col-start-1 md:self-start">
+        <div
+          className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 ${
+            allDone
+              ? 'justify-end md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
+              : 'md:col-start-1 md:self-start'
+          }`}
+        >
           {!allDone ? (
             <>
               <button
                 type="button"
                 disabled={shooting}
-                onClick={() => onCaptureCell(nextCell)}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                onClick={onCaptureRemaining}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
               >
-                <Camera className="size-4 shrink-0" />
-                {shooting ? 'Đang chụp...' : `Chụp ô #${nextCell + 1}`}
+                <Play className="size-3.5 shrink-0" />
+                <span>{shooting ? 'Đang chụp...' : 'Chụp tự động'}</span>
               </button>
               <button
                 type="button"
                 disabled={shooting}
-                onClick={onCaptureRemaining}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
+                onClick={() => onCaptureCell(nextCell)}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
               >
-                <Play className="size-3.5 shrink-0" />
-                <span>Chụp tự động {total - takenCount} ô</span>
+                <Camera className="size-4 shrink-0" />
+                <span>Chụp thủ công</span>
               </button>
             </>
           ) : (
@@ -689,15 +699,17 @@ export function LiveCallStage({
               title="Chỉnh sửa và xuất ảnh"
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
             >
-              <Sparkles className="size-4 shrink-0" />
               <span>Chỉnh sửa & xuất ảnh</span>
+              <ArrowRight className="size-4 shrink-0" />
             </button>
           )}
         </div>
 
-        <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
-          {poseGuide}
-        </div>
+        {!allDone && (
+          <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
+            {poseGuide}
+          </div>
+        )}
       </div>
 
       {!isMobile && (

@@ -62,7 +62,7 @@ export default function Booth() {
         indices={indices}
         relayFirstCells={isRelay ? indices : undefined}
         busy={busy}
-        modeLabel={isRelay ? 'Chụp nối tiếp qua link' : 'Chụp một mình'}
+        modeLabel={isRelay ? 'Relay' : 'Solo'}
         otherOwnerLabel="Phần bạn kia"
         onExit={() => nav('/setup')}
         exitLabel="Thoát về chọn khung"

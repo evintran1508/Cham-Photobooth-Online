@@ -1,4 +1,4 @@
-import { Check, Copy, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import CellPicker from '../components/CellPicker'
@@ -78,7 +78,7 @@ export default function Share() {
 
   return (
     <section className="mx-auto max-w-3xl space-y-6 pb-10">
-      <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
+      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
         {done ? 'Bạn của bạn đã chụp xong' : 'Gửi link cho bạn của bạn'}
       </h1>
 
@@ -124,7 +124,7 @@ export default function Share() {
                 onClick={() => openEditor(s, nav)}
                 className="inline-flex items-center gap-2 rounded-full bg-[#9e1a22] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
               >
-                <Sparkles className="h-4 w-4" /> Tiếp tục chỉnh sửa
+                <ArrowRight className="h-4 w-4" /> Tiếp tục chỉnh sửa
               </button>
             </>
           )}

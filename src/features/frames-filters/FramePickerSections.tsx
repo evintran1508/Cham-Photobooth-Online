@@ -147,7 +147,7 @@ export function FramePickerSections({
             <div>
               <h2 className="text-sm font-bold text-[#171514]">Đặc biệt</h2>
               <p className="text-[11px] text-[#4a433d]">
-                {specialFrames.length} mẫu cho khổ {layout.label} · Kéo ngang để xem thêm
+                {specialFrames.length} mẫu đặc biệt · Kéo ngang để xem thêm
               </p>
             </div>
             <div className="hidden items-center gap-1 sm:flex">

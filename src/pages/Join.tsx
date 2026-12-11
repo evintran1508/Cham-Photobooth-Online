@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import CellPicker from '../components/CellPicker'
@@ -54,7 +54,7 @@ export default function Join() {
   if (s.status === 'completed') {
     return (
       <section className="mx-auto max-w-3xl space-y-6 pb-10">
-        <h1 className="text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
+        <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
           Dải ảnh chung đã hoàn thành
         </h1>
         <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-start">
@@ -71,7 +71,7 @@ export default function Join() {
               onClick={() => openEditor(s, nav)}
               className="inline-flex items-center gap-2 rounded-full bg-[#9e1a22] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
             >
-              <Sparkles className="h-4 w-4" /> Tiếp tục chỉnh sửa
+              <ArrowRight className="h-4 w-4" /> Tiếp tục chỉnh sửa
             </button>
           </div>
         </div>
@@ -117,7 +117,7 @@ export default function Join() {
         sharedPoses={s.posePlan}
         preFilledShots={s.cells}
         busy={busy}
-        modeLabel="Chụp nối tiếp qua link"
+        modeLabel="Relay"
         otherOwnerLabel="Ảnh bạn gửi"
         onExit={() => nav('/')}
         exitLabel="Thoát về trang chủ"

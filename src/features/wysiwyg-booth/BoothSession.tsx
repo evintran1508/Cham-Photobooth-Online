@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowRight,
   Camera,
   LayoutGrid,
   LogOut,
@@ -7,7 +8,6 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
-  Sparkles,
   SwitchCamera,
   Volume2,
   VolumeX,
@@ -203,7 +203,7 @@ export function BoothSession({
               allDone ? 'bg-emerald-100 text-emerald-950' : 'bg-white/85 text-[#4a433d]'
             }`}
           >
-            {layout.label} · {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `${takenCount}/${indices.length} ô`}
+            {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `${takenCount}/${indices.length} ô`}
           </span>
         </div>
 
@@ -574,7 +574,11 @@ export function BoothSession({
           aria-label="Điều khiển chụp"
           className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3.5 lg:col-start-1 lg:row-start-2"
         >
-          <div className="col-start-1 row-start-1 flex items-center gap-2 md:self-end">
+          <div
+            className={`col-start-1 row-start-1 flex items-center gap-2 ${
+              !shooting && allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
@@ -586,7 +590,13 @@ export function BoothSession({
             </button>
           </div>
 
-          <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 md:col-start-1 md:self-start">
+          <div
+            className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 ${
+              !shooting && allDone
+                ? 'justify-end md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
+                : 'md:col-start-1 md:self-start'
+            }`}
+          >
             {!shooting && !allDone && (
               <>
                 <button
@@ -594,24 +604,24 @@ export function BoothSession({
                   disabled={Boolean(cameraError)}
                   onClick={() => {
                     unlockAudio()
-                    void runSequence([targetCell])
+                    void runSequence(indices.filter((idx) => !shots[idx]))
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
                 >
-                  <Camera className="size-4 shrink-0" />
-                  <span>Chụp ô #{targetCell + 1}</span>
+                  <Play className="size-3.5 shrink-0" />
+                  <span>Chụp tự động</span>
                 </button>
                 <button
                   type="button"
                   disabled={Boolean(cameraError)}
                   onClick={() => {
                     unlockAudio()
-                    void runSequence(indices.filter((idx) => !shots[idx]))
+                    void runSequence([targetCell])
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
                 >
-                  <Play className="size-3.5 shrink-0" />
-                  <span>Chụp tự động {indices.length - takenCount} ô</span>
+                  <Camera className="size-4 shrink-0" />
+                  <span>Chụp thủ công</span>
                 </button>
               </>
             )}
@@ -631,36 +641,38 @@ export function BoothSession({
               <>
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={handleFinishClick}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
-                >
-                  <Sparkles className="size-4 shrink-0" />
-                  <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
-                </button>
-                <button
-                  type="button"
                   onClick={handleResetAll}
                   className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
                 >
                   <RefreshCw className="size-3.5 shrink-0" />
                   <span>Chụp lại tất cả</span>
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleFinishClick}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                >
+                  <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
+                  <ArrowRight className="size-4 shrink-0" />
+                </button>
               </>
             )}
           </div>
 
-          <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
-            <PoseGuide
-              rounds={rounds}
-              cell={activeCell}
-              shots={shots}
-              shooting={shooting}
-              shared={Boolean(relayFirstCells)}
-              embedded
-              onChange={setRounds}
-            />
-          </div>
+          {!allDone && (
+            <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
+              <PoseGuide
+                rounds={rounds}
+                cell={activeCell}
+                shots={shots}
+                shooting={shooting}
+                shared={Boolean(relayFirstCells)}
+                embedded
+                onChange={setRounds}
+              />
+            </div>
+          )}
         </div>
 
         {/* Desktop Right Sticky Strip */}
