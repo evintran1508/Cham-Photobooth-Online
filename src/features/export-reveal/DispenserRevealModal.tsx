@@ -39,11 +39,10 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const soundEnabled = useBooth((s) => s.soundEnabled)
   const [stripCanvas, setStripCanvas] = useState<HTMLCanvasElement | null>(null)
   const [cellCanvases, setCellCanvases] = useState<HTMLCanvasElement[]>([])
-  const [cellThumbs, setCellThumbs] = useState<string[]>([])
   const [previewUrl, setPreviewUrl] = useState('')
   const [phase, setPhase] = useState<'preparing' | 'dispensing' | 'ready'>('preparing')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
-  const [downloadingAllCells, setDownloadingAllCells] = useState(false)
+  const [downloadingPng, setDownloadingPng] = useState(false)
   const [copied, setCopied] = useState(false)
   const [replayKey, setReplayKey] = useState(0)
   const [err, setErr] = useState('')
@@ -81,7 +80,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
         if (!alive) return
         setStripCanvas(canvas)
         setCellCanvases(cells)
-        setCellThumbs(cells.map((c) => c.toDataURL('image/jpeg', 0.8)))
         setPreviewUrl(exportStripDataUrl(canvas, 'png'))
         setPhase('dispensing')
 
@@ -98,36 +96,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       if (timer) window.clearTimeout(timer)
     }
   }, [replayKey])
-
-  const downloadStripPng = async () => {
-    if (!stripCanvas) return
-    const blob = await canvasToBlob(stripCanvas, 'image/png')
-    triggerBlobDownload(blob, makeFilename())
-  }
-
-  const downloadSingleCellPng = async (index: number) => {
-    const cell = cellCanvases[index]
-    if (!cell) return
-    const blob = await canvasToBlob(cell, 'image/png')
-    triggerBlobDownload(blob, makeFilename(`-anh-${index + 1}`))
-  }
-
-  const downloadAllCellPngs = async () => {
-    if (cellCanvases.length === 0 || downloadingAllCells) return
-    setDownloadingAllCells(true)
-    const base = `cham-${Date.now()}`
-    try {
-      for (let i = 0; i < cellCanvases.length; i++) {
-        const blob = await canvasToBlob(cellCanvases[i], 'image/png')
-        triggerBlobDownload(blob, `${base}-anh-${i + 1}.png`)
-        if (i < cellCanvases.length - 1) {
-          await new Promise((r) => window.setTimeout(r, 220))
-        }
-      }
-    } finally {
-      setDownloadingAllCells(false)
-    }
-  }
 
   const persistToHistory = useCallback(
     async (canvas: HTMLCanvasElement, cells: HTMLCanvasElement[], silentError: boolean) => {
@@ -171,6 +139,24 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const handleSaveToDevice = async () => {
     if (!stripCanvas || saveState !== 'idle') return
     await persistToHistory(stripCanvas, cellCanvases, false)
+  }
+
+  const downloadStripAndCellsPng = async () => {
+    if (!stripCanvas || downloadingPng) return
+    setDownloadingPng(true)
+    const stamp = Date.now()
+    try {
+      const stripBlob = await canvasToBlob(stripCanvas, 'image/png')
+      triggerBlobDownload(stripBlob, `cham-${stamp}.png`)
+
+      for (let i = 0; i < cellCanvases.length; i++) {
+        await new Promise((r) => window.setTimeout(r, 200))
+        const cellBlob = await canvasToBlob(cellCanvases[i], 'image/png')
+        triggerBlobDownload(cellBlob, `cham-${stamp}-anh-${i + 1}.png`)
+      }
+    } finally {
+      setDownloadingPng(false)
+    }
   }
 
   const copyToClipboard = async () => {
@@ -324,10 +310,12 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
-                onClick={() => void downloadStripPng()}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb]"
+                disabled={downloadingPng}
+                onClick={() => void downloadStripAndCellsPng()}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb] disabled:opacity-65"
               >
-                <Download className="h-4 w-4 text-[#ff4655]" /> Tải ảnh PNG
+                <Download className="h-4 w-4 text-[#ff4655]" />
+                {downloadingPng ? 'Đang tải ảnh...' : 'Tải ảnh PNG'}
               </button>
 
               <button
@@ -354,46 +342,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                     : 'Lưu lại'}
               </button>
             </div>
-
-            {cellThumbs.length > 0 && (
-              <div className="w-full rounded-2xl bg-black/25 p-3 ring-1 ring-white/15 backdrop-blur-sm">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-white">
-                    Tải từng ảnh nhỏ ({cellThumbs.length} tấm)
-                  </span>
-                  <button
-                    type="button"
-                    disabled={downloadingAllCells}
-                    onClick={() => void downloadAllCellPngs()}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white/25 disabled:opacity-50"
-                  >
-                    <Download className="h-3 w-3" />
-                    {downloadingAllCells ? 'Đang tải...' : 'Tải tất cả ảnh nhỏ'}
-                  </button>
-                </div>
-
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {cellThumbs.map((thumb, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => void downloadSingleCellPng(idx)}
-                      aria-label={`Tải ảnh nhỏ ${idx + 1} dạng PNG`}
-                      title={`Tải ảnh #${idx + 1}`}
-                      className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-black/40 ring-1 ring-white/25 transition hover:ring-white"
-                    >
-                      <img src={thumb} alt={`Ảnh ${idx + 1}`} className="h-full w-full object-cover" />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/35">
-                        <Download className="h-4 w-4 text-white opacity-0 transition group-hover:opacity-100" />
-                      </span>
-                      <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold text-white tabular-nums">
-                        #{idx + 1}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="flex flex-wrap items-center justify-center gap-2">
               {saveState === 'saved' && (
