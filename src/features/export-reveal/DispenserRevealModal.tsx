@@ -6,7 +6,7 @@ import {
   Check,
   Copy,
   Download,
-  History,
+  Images,
   RotateCcw,
   Share2,
   X,
@@ -393,7 +393,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                   }}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/18 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/28"
                 >
-                  <History className="h-3.5 w-3.5" /> Xem lịch sử
+                  <Images className="h-3.5 w-3.5" /> Xem kho ảnh
                 </button>
               )}
 

@@ -22,7 +22,7 @@ export function AutoSaveToggle({ compact = false, variant = 'panel' }: AutoSaveT
             variant === 'dark' ? 'text-white' : 'text-[#171514]'
           }`}
         >
-          Lưu lịch sử trên máy
+          Lưu vào kho ảnh
         </span>
         <div
           className={`inline-grid grid-cols-2 rounded-full p-1 ${
@@ -57,7 +57,7 @@ export function AutoSaveToggle({ compact = false, variant = 'panel' }: AutoSaveT
   return (
     <div className="space-y-2 border-t border-black/10 pt-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#171514]">Lưu ảnh vào lịch sử</span>
+        <span className="text-xs font-bold text-[#171514]">Lưu vào kho ảnh</span>
         <span className="text-[11px] text-[#4a433d]">
           {autoSave ? 'Tự động lưu khi xuất ảnh' : 'Bấm Lưu lại mới lưu'}
         </span>

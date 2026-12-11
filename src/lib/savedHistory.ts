@@ -44,7 +44,7 @@ function openHistoryDb(): Promise<IDBDatabase> {
       }
     }
     req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error ?? new Error('Không mở được bộ nhớ lịch sử.'))
+    req.onerror = () => reject(req.error ?? new Error('Không mở được bộ nhớ kho ảnh.'))
   })
 }
 
@@ -87,7 +87,7 @@ export async function listSavedStrips(): Promise<SavedStripRecord[]> {
       resolve(items)
     }
     req.onerror = () => {
-      const err = req.error ?? new Error('Không đọc được lịch sử ảnh.')
+      const err = req.error ?? new Error('Không đọc được kho ảnh.')
       db.close()
       reject(err)
     }
@@ -144,7 +144,7 @@ export async function clearSavedStrips(): Promise<void> {
       resolve()
     }
     tx.onerror = () => {
-      const err = tx.error ?? new Error('Không xóa được lịch sử ảnh.')
+      const err = tx.error ?? new Error('Không xóa được kho ảnh.')
       db.close()
       reject(err)
     }

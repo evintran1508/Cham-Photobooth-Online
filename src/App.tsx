@@ -1,4 +1,4 @@
-import { History as HistoryIcon, Video } from 'lucide-react'
+import { Images } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { countSavedStrips, HISTORY_CHANGED_EVENT } from './lib/savedHistory'
@@ -13,7 +13,6 @@ import Share from './pages/Share'
 
 function TopBar() {
   const { pathname } = useLocation()
-  const onLive = pathname.startsWith('/live')
   const onHistory = pathname.startsWith('/history')
   const [savedCount, setSavedCount] = useState(0)
 
@@ -59,8 +58,8 @@ function TopBar() {
                 : 'bg-white/12 text-white ring-1 ring-white/25 hover:bg-white/22'
             }`}
           >
-            <HistoryIcon className="h-3.5 w-3.5" />
-            <span>Lịch sử</span>
+            <Images className="h-3.5 w-3.5" />
+            <span>Kho ảnh</span>
             {savedCount > 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums ${
@@ -71,16 +70,6 @@ function TopBar() {
               </span>
             )}
           </Link>
-
-          {!onLive && (
-            <Link
-              to="/live"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#eeeae5] to-[#d6cfc7] px-4 py-1.5 text-xs font-bold text-[#171514] shadow-sm ring-1 ring-white/40 transition duration-150 hover:brightness-105"
-            >
-              <Video className="h-3.5 w-3.5 text-[#9e1a22]" />
-              Chụp cùng bạn
-            </Link>
-          )}
         </div>
       </div>
     </header>

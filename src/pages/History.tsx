@@ -3,7 +3,7 @@ import {
   Check,
   Copy,
   Download,
-  History as HistoryIcon,
+  Images,
   Trash2,
   X,
 } from 'lucide-react'
@@ -173,7 +173,7 @@ export default function History() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
             <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
-              Ảnh đã lưu trên máy
+              Kho ảnh
             </h1>
             <p className="text-sm text-[#f4ccd0]">
               Chỉ lưu cục bộ trong bộ nhớ trình duyệt trên thiết bị này.
@@ -193,12 +193,12 @@ export default function History() {
       ) : items.length === 0 ? (
         <div className="silver-panel flex flex-col items-center gap-4 rounded-2xl p-8 text-center">
           <div className="grid h-12 w-12 place-items-center rounded-full bg-[#171514]/8 text-[#9e1a22]">
-            <HistoryIcon className="h-6 w-6" />
+            <Images className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-base font-bold text-[#171514]">Chưa có ảnh nào được lưu</h2>
+            <h2 className="text-base font-bold text-[#171514]">Kho ảnh đang trống</h2>
             <p className="max-w-md text-xs leading-relaxed text-[#4a433d]">
-              Sau khi chụp và chỉnh sửa xong, bấm nút Lưu lại để giữ ảnh trong lịch sử trên máy này.
+              Sau khi chụp và chỉnh sửa xong, ảnh sẽ được lưu vào kho ảnh trên máy này.
             </p>
           </div>
           <button
@@ -385,7 +385,7 @@ export default function History() {
                     onClick={() => void handleDeleteOne(selected.record.id)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi lịch sử
+                    <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi kho ảnh
                   </button>
                 </div>
               </div>
