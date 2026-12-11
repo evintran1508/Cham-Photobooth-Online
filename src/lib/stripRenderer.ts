@@ -19,6 +19,11 @@ export interface RenderStripInput {
   pixelRatio?: number
 }
 
+export interface RenderStripPackageResult {
+  stripCanvas: HTMLCanvasElement
+  cellCanvases: HTMLCanvasElement[]
+}
+
 export function loadImageSafe(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new window.Image()
@@ -31,7 +36,7 @@ export function loadImageSafe(src: string): Promise<HTMLImageElement> {
   })
 }
 
-export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCanvasElement> {
+export async function renderStripPackage(input: RenderStripInput): Promise<RenderStripPackageResult> {
   const {
     layout,
     frame,
@@ -68,15 +73,13 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     ensureFilterLoaded(filter).catch(() => {}),
   ])
 
+  const cellCanvases: HTMLCanvasElement[] = []
+
   for (let i = 0; i < total; i++) {
     const cell = cells[i]
     const photoIdx = order ? order[i] : i
     const img = loaded[photoIdx]
     if (!img || !cell) continue
-
-    const cellCanvas = document.createElement('canvas')
-    cellCanvas.width = Math.round(cell.w * pixelRatio)
-    cellCanvas.height = Math.round(cell.h * pixelRatio)
 
     const targetAspect = cell.w / cell.h
     let sw = img.naturalWidth
@@ -88,6 +91,9 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     const sx = (img.naturalWidth - sw) / 2
     const sy = (img.naturalHeight - sh) / 2
 
+    const cellCanvas = document.createElement('canvas')
+    cellCanvas.width = Math.round(cell.w * pixelRatio)
+    cellCanvas.height = Math.round(cell.h * pixelRatio)
     renderFilteredImage(img, cellCanvas, filter, sw, sh, sx, sy)
 
     ctx.save()
@@ -96,6 +102,20 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     ctx.clip()
     ctx.drawImage(cellCanvas, cell.x, cell.y, cell.w, cell.h)
     ctx.restore()
+
+    // Export individual cell at crisp resolution up to source camera width
+    const exportScale = Math.min(sw / cell.w, Math.max(pixelRatio, 1080 / Math.max(cell.w, cell.h)))
+    const exportW = Math.max(cellCanvas.width, Math.round(cell.w * exportScale))
+    const exportH = Math.max(cellCanvas.height, Math.round(cell.h * exportScale))
+    if (exportW > cellCanvas.width) {
+      const hiResCell = document.createElement('canvas')
+      hiResCell.width = exportW
+      hiResCell.height = exportH
+      renderFilteredImage(img, hiResCell, filter, sw, sh, sx, sy)
+      cellCanvases.push(hiResCell)
+    } else {
+      cellCanvases.push(cellCanvas)
+    }
   }
 
   // 3. Frame Foreground Overlay or Solid Stamps + Footer
@@ -117,7 +137,12 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     ctx.restore()
   }
 
-  return canvas
+  return { stripCanvas: canvas, cellCanvases }
+}
+
+export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCanvasElement> {
+  const { stripCanvas } = await renderStripPackage(input)
+  return stripCanvas
 }
 
 export function exportStripDataUrl(canvas: HTMLCanvasElement, format: 'png' | 'jpeg' = 'png'): string {
@@ -134,4 +159,15 @@ export function canvasToBlob(canvas: HTMLCanvasElement, mime = 'image/png', qual
       quality,
     )
   })
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000)
 }

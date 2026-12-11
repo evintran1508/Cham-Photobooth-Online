@@ -1,10 +1,24 @@
 import { motion } from 'framer-motion'
-import { ArrowDown, ArrowLeft, Check, Copy, Download, RotateCcw, Share2, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  Bookmark,
+  Check,
+  Copy,
+  Download,
+  History,
+  RotateCcw,
+  Share2,
+  X,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { saveStripRecord } from '../../lib/savedHistory'
 import {
   canvasToBlob,
   exportStripDataUrl,
-  renderStripCanvas,
+  renderStripPackage,
+  triggerBlobDownload,
   type RenderStripInput,
 } from '../../lib/stripRenderer'
 
@@ -13,14 +27,19 @@ interface DispenserRevealModalProps {
   onClose: () => void
 }
 
-function makeFilename(ext: 'png' | 'jpg') {
-  return `cham-${Date.now()}.${ext}`
+function makeFilename(suffix = '') {
+  return `cham-${Date.now()}${suffix}.png`
 }
 
 export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
+  const nav = useNavigate()
   const [stripCanvas, setStripCanvas] = useState<HTMLCanvasElement | null>(null)
+  const [cellCanvases, setCellCanvases] = useState<HTMLCanvasElement[]>([])
+  const [cellThumbs, setCellThumbs] = useState<string[]>([])
   const [previewUrl, setPreviewUrl] = useState('')
   const [phase, setPhase] = useState<'preparing' | 'dispensing' | 'ready'>('preparing')
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [downloadingAllCells, setDownloadingAllCells] = useState(false)
   const [copied, setCopied] = useState(false)
   const [replayKey, setReplayKey] = useState(0)
   const [err, setErr] = useState('')
@@ -42,10 +61,12 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     let alive = true
     let timer = 0
 
-    renderStripCanvas({ ...renderInputRef.current, pixelRatio: 2 })
-      .then((canvas) => {
+    renderStripPackage({ ...renderInputRef.current, pixelRatio: 2 })
+      .then(({ stripCanvas: canvas, cellCanvases: cells }) => {
         if (!alive) return
         setStripCanvas(canvas)
+        setCellCanvases(cells)
+        setCellThumbs(cells.map((c) => c.toDataURL('image/jpeg', 0.8)))
         setPreviewUrl(exportStripDataUrl(canvas, 'png'))
         setPhase('dispensing')
 
@@ -63,18 +84,65 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     }
   }, [replayKey])
 
-  const downloadFormat = (format: 'png' | 'jpeg') => {
+  const downloadStripPng = async () => {
     if (!stripCanvas) return
-    const url = exportStripDataUrl(stripCanvas, format)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = makeFilename(format === 'jpeg' ? 'jpg' : 'png')
-    a.click()
+    const blob = await canvasToBlob(stripCanvas, 'image/png')
+    triggerBlobDownload(blob, makeFilename())
+  }
+
+  const downloadSingleCellPng = async (index: number) => {
+    const cell = cellCanvases[index]
+    if (!cell) return
+    const blob = await canvasToBlob(cell, 'image/png')
+    triggerBlobDownload(blob, makeFilename(`-anh-${index + 1}`))
+  }
+
+  const downloadAllCellPngs = async () => {
+    if (cellCanvases.length === 0 || downloadingAllCells) return
+    setDownloadingAllCells(true)
+    const base = `cham-${Date.now()}`
+    try {
+      for (let i = 0; i < cellCanvases.length; i++) {
+        const blob = await canvasToBlob(cellCanvases[i], 'image/png')
+        triggerBlobDownload(blob, `${base}-anh-${i + 1}.png`)
+        if (i < cellCanvases.length - 1) {
+          await new Promise((r) => window.setTimeout(r, 220))
+        }
+      }
+    } finally {
+      setDownloadingAllCells(false)
+    }
+  }
+
+  const handleSaveToDevice = async () => {
+    if (!stripCanvas || saveState !== 'idle') return
+    setSaveState('saving')
+    setErr('')
+    try {
+      const [stripBlob, cellBlobs] = await Promise.all([
+        canvasToBlob(stripCanvas, 'image/png'),
+        Promise.all(cellCanvases.map((c) => canvasToBlob(c, 'image/png'))),
+      ])
+      const meta = renderInputRef.current
+      await saveStripRecord({
+        layoutId: meta.layout.id,
+        frameId: meta.frame.id,
+        filterId: meta.filter.id,
+        caption: meta.caption,
+        dateText: meta.dateText,
+        stripBlob,
+        cellBlobs,
+      })
+      setSaveState('saved')
+    } catch {
+      setSaveState('idle')
+      setErr('Không lưu được vào bộ nhớ máy. Hãy kiểm tra dung lượng hoặc thử tải ảnh PNG.')
+    }
   }
 
   const copyToClipboard = async () => {
     if (!stripCanvas || !navigator.clipboard?.write) {
-      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải PNG.')
+      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải ảnh PNG.')
       return
     }
     try {
@@ -83,7 +151,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải PNG.')
+      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải ảnh PNG.')
     }
   }
 
@@ -91,7 +159,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     if (!stripCanvas || !navigator.share) return
     try {
       const blob = await canvasToBlob(stripCanvas, 'image/png')
-      const file = new File([blob], makeFilename('png'), { type: 'image/png' })
+      const file = new File([blob], makeFilename(), { type: 'image/png' })
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: 'Ảnh từ CHẠM', files: [file] })
       }
@@ -108,7 +176,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto px-4 py-6"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-start overflow-y-auto px-4 py-6 sm:justify-center"
       style={{
         background: 'radial-gradient(circle at 50% 35%, #a11a22 0%, #680b11 70%, #4a070b 100%)',
       }}
@@ -137,7 +205,8 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       </div>
 
       {/* Brushed Metal Plaque */}
-      <div className="relative mt-8 mb-4 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)]"
+      <div
+        className="relative mt-10 mb-4 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)]"
         style={{
           background: 'linear-gradient(180deg, #ded9d3 0%, #c0b8af 55%, #a89f96 100%)',
         }}
@@ -150,7 +219,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
       {/* Stainless-Steel Recessed Dispenser Chute */}
       <div
-        className="relative w-full max-w-[260px] rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)] sm:max-w-[290px]"
+        className="relative w-full max-w-[260px] shrink-0 rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)] sm:max-w-[290px]"
         style={{
           background:
             'linear-gradient(135deg, #d7d3cd 0%, #6f6a64 24%, #cac5be 48%, #413d39 76%, #a6a098 100%)',
@@ -158,7 +227,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       >
         {/* Inner Deep Metallic Cavity */}
         <div
-          className="relative flex h-[390px] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[430px]"
+          className="relative flex h-[360px] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[400px]"
           style={{
             background:
               'linear-gradient(180deg, #12100f 0%, #2a2623 14%, #4f4944 52%, #6d665f 86%, #23201e 100%)',
@@ -187,27 +256,27 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
               initial={{ y: '-104%', rotate: 0 }}
               animate={
                 phase === 'dispensing' || phase === 'ready'
-                  ? { y: 24, rotate: phase === 'ready' ? -1.4 : 0 }
+                  ? { y: 20, rotate: phase === 'ready' ? -1.4 : 0 }
                   : { y: '-104%', rotate: 0 }
               }
               transition={{
                 y: { duration: 3.55, ease: [0.24, 0.08, 0.32, 1] },
                 rotate: { duration: 0.45, ease: 'easeOut' },
               }}
-              className="relative z-20 flex max-h-[370px] justify-center px-6 sm:max-h-[405px]"
+              className="relative z-20 flex max-h-[340px] justify-center px-6 sm:max-h-[380px]"
             >
               <img
                 src={previewUrl}
                 alt="Dải ảnh hoàn chỉnh"
-                className="max-h-[360px] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[395px]"
+                className="max-h-[330px] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[365px]"
               />
             </motion.div>
           )}
         </div>
       </div>
 
-      {/* Status while dispensing OR Download actions once revealed */}
-      <div className="mt-6 flex min-h-[104px] w-full max-w-lg flex-col items-center justify-center">
+      {/* Status while dispensing OR Download & Save actions once revealed */}
+      <div className="mt-5 flex min-h-[104px] w-full max-w-lg flex-col items-center justify-center pb-6">
         {phase !== 'ready' ? (
           <p className="text-sm font-semibold tracking-wide text-white/90">
             {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
@@ -222,7 +291,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
-                onClick={() => downloadFormat('png')}
+                onClick={() => void downloadStripPng()}
                 className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb]"
               >
                 <Download className="h-4 w-4 text-[#ff4655]" /> Tải ảnh PNG
@@ -230,14 +299,81 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
               <button
                 type="button"
-                onClick={() => downloadFormat('jpeg')}
-                className="inline-flex items-center gap-2 rounded-full bg-[#161616] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-black"
+                disabled={saveState !== 'idle'}
+                onClick={() => void handleSaveToDevice()}
+                className={`inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg transition ${
+                  saveState === 'saved'
+                    ? 'bg-emerald-700'
+                    : 'bg-[#161616] hover:bg-black disabled:opacity-65'
+                }`}
               >
-                <Download className="h-4 w-4" /> Tải JPG
+                {saveState === 'saved' ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Bookmark className="h-4 w-4" />
+                )}
+                {saveState === 'saving'
+                  ? 'Đang lưu...'
+                  : saveState === 'saved'
+                    ? 'Đã lưu vào máy'
+                    : 'Lưu lại'}
               </button>
             </div>
 
+            {cellThumbs.length > 0 && (
+              <div className="w-full rounded-2xl bg-black/25 p-3 ring-1 ring-white/15 backdrop-blur-sm">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">
+                    Tải từng ảnh nhỏ ({cellThumbs.length} tấm)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={downloadingAllCells}
+                    onClick={() => void downloadAllCellPngs()}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-white/25 disabled:opacity-50"
+                  >
+                    <Download className="h-3 w-3" />
+                    {downloadingAllCells ? 'Đang tải...' : 'Tải tất cả ảnh nhỏ'}
+                  </button>
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {cellThumbs.map((thumb, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => void downloadSingleCellPng(idx)}
+                      aria-label={`Tải ảnh nhỏ ${idx + 1} dạng PNG`}
+                      title={`Tải ảnh #${idx + 1}`}
+                      className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-black/40 ring-1 ring-white/25 transition hover:ring-white"
+                    >
+                      <img src={thumb} alt={`Ảnh ${idx + 1}`} className="h-full w-full object-cover" />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/35">
+                        <Download className="h-4 w-4 text-white opacity-0 transition group-hover:opacity-100" />
+                      </span>
+                      <span className="absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold text-white tabular-nums">
+                        #{idx + 1}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {saveState === 'saved' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose()
+                    nav('/history')
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/18 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/28"
+                >
+                  <History className="h-3.5 w-3.5" /> Xem lịch sử
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={copyToClipboard}
