@@ -11,6 +11,8 @@ interface MobileCapturePreviewProps {
   activeCell: number | null
   hasShot: boolean
   status: string
+  visuallyHideStatus?: boolean
+  showActiveOutline?: boolean
   countVal: number
   flash: boolean
   reorderable?: boolean
@@ -28,6 +30,8 @@ export function MobileCapturePreview({
   activeCell,
   hasShot,
   status,
+  visuallyHideStatus,
+  showActiveOutline = true,
   countVal,
   flash,
   reorderable,
@@ -78,14 +82,14 @@ export function MobileCapturePreview({
               <LayoutGrid className="size-3.5" /> Theo khung
             </button>
           </div>
-          <span className="text-center text-[11px] leading-tight font-bold" role="status">{status}</span>
+          <span className={visuallyHideStatus ? 'sr-only' : 'text-center text-[11px] leading-tight font-bold'} role="status">{status}</span>
           <button
             type="button"
             disabled={shooting}
             onClick={onSwitchCamera}
             aria-label="Đổi camera"
             title="Đổi camera"
-            className="grid size-11 place-items-center rounded-xl text-white hover:bg-white/15 disabled:opacity-50"
+            className="col-start-3 grid size-11 place-items-center rounded-xl text-white hover:bg-white/15 disabled:opacity-50"
           >
             <SwitchCamera className="size-5" />
           </button>
@@ -106,7 +110,7 @@ export function MobileCapturePreview({
               data-viewfinder={showStrip ? 'strip' : 'large'}
               data-active-cell={activeCell ?? undefined}
               className={`pointer-events-none absolute z-20 rounded-sm ${showStrip
-                ? cell ? 'ring-2 ring-[#ff4655]' : 'invisible inset-0'
+                ? cell ? (showActiveOutline ? 'ring-2 ring-[#ff4655]' : '') : 'invisible inset-0'
                 : 'inset-0'}`}
               style={showStrip && cell ? cellPositionPercent(layout, cell) : undefined}
             >

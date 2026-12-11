@@ -14,6 +14,7 @@ import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
+import { CaptureTurnIndicator } from '../camera/CaptureTurnIndicator'
 import { useMobileTurnDrag } from './useMobileTurnDrag'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
@@ -285,6 +286,8 @@ export function LiveCallStage({
             activeCell={previewCell}
             hasShot={previewCell !== null && Boolean(shots[previewCell])}
             status={allDone ? `Đã chụp ${takenCount}/${total}` : `Ô ${nextCell + 1} · ${turnLabel}`}
+            visuallyHideStatus
+            showActiveOutline={false}
             countVal={countVal}
             flash={flash}
             reorderable={reorderable}
@@ -360,46 +363,23 @@ export function LiveCallStage({
                   role={reorderable ? 'group' : undefined}
                   aria-label={reorderable ? `Ô ${i + 1} · ${owner}` : undefined}
                   aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                  className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${dropTarget ? 'z-30 ring-2 ring-[#ffd575]' : ''} ${dragSource ? 'opacity-50' : ''}`}
+                  className={`absolute overflow-hidden rounded select-none ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
-                  {shot ? (
-                    <>
-                      <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />
-                      <span
-                        className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                          mine ? 'text-white' : 'text-[#ffd84d]'
-                        }`}
-                      >
-                        #{i + 1}
-                      </span>
-                      {mine && (
-                        <button
-                          type="button"
-                          data-turn-retake
-                          disabled={shooting}
-                          onClick={() => onRetakeOwnCell(i)}
-                          aria-label={`Chụp lại ô ${i + 1}`}
-                          title="Chụp lại"
-                          className="absolute right-1 bottom-1 grid size-11 place-items-center rounded-full bg-black/80 text-white"
-                        >
-                          <RotateCcw className="h-3 w-3" />
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <div
-                      className={`flex h-full w-full flex-col items-center justify-center ${
-                        mine ? 'text-white' : 'text-[#ffd84d]'
-                      }`}
+                  {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
+                  <CaptureTurnIndicator number={i + 1} mine={mine} light active={previewCell === i} target={dropTarget} />
+                  {shot && mine && (
+                    <button
+                      type="button"
+                      data-turn-retake
+                      disabled={shooting}
+                      onClick={() => onRetakeOwnCell(i)}
+                      aria-label={`Chụp lại ô ${i + 1}`}
+                      title="Chụp lại"
+                      className="absolute right-1 bottom-1 z-30 grid size-11 place-items-center rounded-full text-white"
                     >
-                      <span className="text-sm font-bold">#{i + 1}</span>
-                    </div>
-                  )}
-                  {(!shooting || previewCell !== i) && (
-                    <span className={`pointer-events-none absolute bottom-0 left-0 z-30 rounded-tr bg-black/80 px-1 py-0.5 text-[9px] leading-tight font-bold ${mine ? 'text-white' : 'text-[#ffd84d]'}`}>
-                      {owner}
-                    </span>
+                      <RotateCcw className="size-4 drop-shadow-[0_1px_2px_#000]" />
+                    </button>
                   )}
                 </div>
               )
@@ -497,7 +477,6 @@ export function LiveCallStage({
                 cells={turnCells.map(({ photo, mine, owner }, index) => ({
                   photo,
                   mine,
-                  ownerLabel: owner,
                   enabled: !shooting && mine && (Boolean(photo) || !instantCapture),
                   label: mine
                     ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1} · ${owner}`
@@ -506,18 +485,14 @@ export function LiveCallStage({
                 activeCell={previewCell}
                 reorderable={reorderable}
                 turnDrag={drag}
+                showTurnColors
                 onSelect={(index) => {
                   if (shots[index]) onRetakeOwnCell(index)
                   else if (!instantCapture) onCaptureCell(index)
                 }}
               />
             )}
-            {canArrangeTurns && (
-              <p className="text-[11px] leading-tight font-semibold text-[#f4ccd0]">Giữ ô rồi kéo thả để đổi lượt.</p>
-            )}
-            <p className="text-[11px] leading-tight font-medium">
-              {split ? 'Cả hai chụp cùng nhau' : <>Chữ trắng là bạn, <span className="text-[#ffd84d]">chữ vàng là bạn kia.</span></>}
-            </p>
+            {canArrangeTurns && <p className="sr-only">Giữ ô rồi kéo thả để đổi lượt.</p>}
           </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
         </div>
@@ -525,10 +500,9 @@ export function LiveCallStage({
 
       {reorderable && drag && (
         <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50">
-          <div className="grid size-12 -translate-x-1/2 -translate-y-[115%] place-items-center overflow-hidden rounded-lg border-2 border-[#ffd575] bg-[#281517] text-xs font-bold text-white shadow-lg">
-            {shots[drag.from]
-              ? <img src={shots[drag.from]} alt="" className="size-full object-cover" />
-              : `Ô ${drag.from + 1}`}
+          <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg">
+            {shots[drag.from] && <img src={shots[drag.from]} alt="" className="size-full object-cover" />}
+            <CaptureTurnIndicator number={drag.from + 1} mine={turnCells[drag.from].mine} active />
           </div>
         </div>
       )}

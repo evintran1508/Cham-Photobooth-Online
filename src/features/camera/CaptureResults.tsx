@@ -1,18 +1,19 @@
 import { useEffect, useRef } from 'react'
+import { CaptureTurnIndicator } from './CaptureTurnIndicator'
 
 export interface CaptureResult {
   photo?: string
   mine: boolean
   enabled: boolean
   label: string
-  ownerLabel?: string
 }
 
-export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSelect }: {
+export function CaptureResults({ cells, activeCell, reorderable, turnDrag, showTurnColors, onSelect }: {
   cells: CaptureResult[]
   activeCell: number | null
   reorderable?: boolean
   turnDrag?: { from: number; to: number | null } | null
+  showTurnColors?: boolean
   onSelect: (index: number) => void
 }) {
   const railRef = useRef<HTMLDivElement>(null)
@@ -30,7 +31,7 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSel
 
   return (
     <div ref={railRef} role="group" aria-label="Ảnh trong khung" data-turn-scroll={reorderable ? '' : undefined} className="capture-result-rail flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1">
-      {cells.map(({ photo, mine, enabled, label, ownerLabel }, index) => {
+      {cells.map(({ photo, mine, enabled, label }, index) => {
         const active = index === activeCell
         const source = index === turnDrag?.from
         const target = index === turnDrag?.to && !source
@@ -46,17 +47,16 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSel
             disabled={!enabled && !reorderable}
             aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
             onClick={() => { if (enabled) onSelect(index) }}
-            className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border-2 text-xs font-bold tabular-nums min-[375px]:size-12 ${
-              target ? 'border-[#ffd575]' : active ? 'border-[#ff8990]' : 'border-white/20'
-            } ${source ? 'opacity-50' : ''} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`}
+            className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md text-xs font-bold tabular-nums min-[375px]:size-12 ${
+              showTurnColors
+                ? 'bg-transparent'
+                : `border-2 ${active ? 'border-[#ff8990]' : 'border-white/20'} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`
+            } ${source ? 'opacity-50' : ''}`}
           >
             {photo && <img src={photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
-            <span className={ownerLabel
-              ? 'absolute right-0 bottom-0 left-0 flex flex-col items-center bg-black/80 px-0.5 py-0.5 leading-tight'
-              : photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>
-              {index + 1}
-              {ownerLabel && <span className="whitespace-nowrap text-[9px]">{ownerLabel}</span>}
-            </span>
+            {showTurnColors
+              ? <CaptureTurnIndicator number={index + 1} mine={mine} active={active} target={target} />
+              : <span className={photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>{index + 1}</span>}
           </button>
         )
       })}
