@@ -200,9 +200,9 @@ main > section:has(> .mobile-capture-room) {
   }
 
   .capture-live-header .capture-live-invite {
+    margin-inline: 0 -0.5rem;
     border: 0;
-    border-inline-start: 1px solid #29121722;
-    padding-inline-start: 0.75rem;
+    border-radius: 0 0 0.75rem 0;
   }
 
   .mobile-capture-room .mobile-capture-stage {

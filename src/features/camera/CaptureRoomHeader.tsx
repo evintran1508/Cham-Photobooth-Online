@@ -44,7 +44,11 @@ export function CaptureRoomHeader({
         </div>
       </div>
       {detail && (
-        <div className={`capture-live-invite border-t border-black/10 px-1 py-1 ${compact ? '' : 'mt-1 lg:hidden'}`}>{detail}</div>
+        <div className={`capture-live-invite py-1 ${compact
+          ? '-mx-2 rounded-b-xl border-t border-white/10 bg-[#171514] px-3'
+          : 'mt-1 border-t border-black/10 px-1 lg:hidden'}`}>
+          {detail}
+        </div>
       )}
     </header>
   )
