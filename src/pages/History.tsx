@@ -12,14 +12,13 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../components/PhotoDownloads'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
-import { cellCount, getLayout } from '../lib/layouts'
+import { triggerBlobDownload } from '../lib/photoDownload'
 import {
   clearSavedStrips,
   deleteSavedStrip,
   listSavedStrips,
   type SavedStripRecord,
 } from '../lib/savedHistory'
-import { triggerBlobDownload } from '../lib/stripRenderer'
 
 interface SavedStripView {
   record: SavedStripRecord
@@ -38,8 +37,6 @@ function SavedPhotoDownloads({ record }: { record: SavedStripRecord }) {
   return <PhotoDownloads
     base={`cham-${record.createdAt}`}
     stripBlob={record.stripBlob}
-    cellBlobs={record.cellBlobs}
-    expectedCells={cellCount(getLayout(record.layoutId))}
   />
 }
 
@@ -251,7 +248,8 @@ export default function History() {
                       {item.record.caption || 'CHẠM · MEMORIES'}
                     </div>
                     <div className="text-[11px] font-medium text-[#4a433d]">
-                      {formatSavedTime(item.record.createdAt)} · {item.record.cellBlobs.length} ảnh nhỏ
+                      {formatSavedTime(item.record.createdAt)}
+                      {item.record.cellBlobs.length > 0 && ` · ${item.record.cellBlobs.length} ảnh nhỏ`}
                     </div>
                   </div>
                   <button
@@ -267,16 +265,16 @@ export default function History() {
 
                 <div className="flex items-start justify-between gap-2">
                   <SavedPhotoDownloads record={item.record} />
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(item.record.id)}
-                    aria-label="Xem ảnh nhỏ"
-                    title="Xem ảnh nhỏ"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Xem ảnh nhỏ</span>
-                  </button>
+                  {item.record.cellBlobs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(item.record.id)}
+                      className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:px-3.5"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5 shrink-0" />
+                      Xem ảnh nhỏ
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -421,10 +419,10 @@ export default function History() {
                 onClick={() => triggerBlobDownload(zoomedPhoto.blob, zoomedPhoto.filename)}
                 aria-label="Tải ảnh này"
                 title="Tải ảnh này"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:px-4 sm:py-2"
+                className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:px-4"
               >
                 <Download className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span className="hidden sm:inline">Tải ảnh này</span>
+                <span>Tải ảnh này</span>
               </button>
               <button
                 type="button"

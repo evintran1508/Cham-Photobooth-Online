@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { unzipSync } from 'fflate'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
-import { createPhotoArchive } from '../src/lib/photoArchive.ts'
+import { triggerBlobDownload } from '../src/lib/photoDownload.ts'
 
 test('countdown keeps supported values and defaults to 3 for invalid or missing settings', () => {
   for (const seconds of [0, 3, 5, 10]) {
@@ -14,17 +13,44 @@ test('countdown keeps supported values and defaults to 3 for invalid or missing 
   }
 })
 
-test('one ZIP preserves the strip and all cell files in order for 2, 4, and 9 cells', async () => {
-  for (const cells of [2, 4, 9]) {
-    const files = Array.from({ length: cells + 1 }, (_, i) =>
-      new File([Uint8Array.of(137, 80, 78, 71, i)], i ? `cham-anh-${i}.png` : 'cham.png', { type: 'image/png' }),
-    )
-    const archive = await createPhotoArchive(files)
-    const unpacked = unzipSync(new Uint8Array(await archive.arrayBuffer()))
-    assert.equal(archive.type, 'application/zip')
-    assert.deepEqual(Object.keys(unpacked), files.map((file) => file.name))
-    for (const file of files) {
-      assert.deepEqual(unpacked[file.name], new Uint8Array(await file.arrayBuffer()))
-    }
+test('each download clicks one link with only the requested image blob and filename', (t) => {
+  const downloads = []
+  const createURL = t.mock.method(URL, 'createObjectURL', () => `blob:photo-${downloads.length}`)
+  const revokeURL = t.mock.method(URL, 'revokeObjectURL', () => {})
+  const cleanup = []
+  let attachedLink
+  globalThis.document = {
+    createElement(tag) {
+      assert.equal(tag, 'a')
+      return {
+        click() {
+          assert.equal(attachedLink, this)
+          downloads.push({ name: this.download, url: this.href })
+        },
+        remove() { attachedLink = undefined },
+      }
+    },
+    body: { appendChild(link) { attachedLink = link } },
   }
+  globalThis.window = { setTimeout(callback) { cleanup.push(callback) } }
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+  })
+
+  const strip = new Blob(['photobooth'], { type: 'image/png' })
+  const secondCell = new Blob(['second cell'], { type: 'image/png' })
+  triggerBlobDownload(strip, 'cham.png')
+  assert.equal(downloads.length, 1)
+  triggerBlobDownload(secondCell, 'cham-anh-2.png')
+
+  assert.deepEqual(downloads, [
+    { name: 'cham.png', url: 'blob:photo-0' },
+    { name: 'cham-anh-2.png', url: 'blob:photo-1' },
+  ])
+  assert.deepEqual(createURL.mock.calls.map(({ arguments: args }) => args), [[strip], [secondCell]])
+  assert.equal(attachedLink, undefined)
+  assert.equal(revokeURL.mock.callCount(), 0)
+  cleanup.forEach((callback) => callback())
+  assert.deepEqual(revokeURL.mock.calls.map(({ arguments: args }) => args), [['blob:photo-0'], ['blob:photo-1']])
 })

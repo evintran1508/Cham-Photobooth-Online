@@ -12,7 +12,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../../components/PhotoDownloads'
-import { cellCount } from '../../lib/layouts'
 import { saveStripRecord } from '../../lib/savedHistory'
 import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
@@ -107,11 +106,11 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   }, [replayKey])
 
   const persistToHistory = useCallback(
-    async (stripBlob: Blob, cellBlobs: Blob[], silentError: boolean) => {
+    async (stripBlob: Blob, cellBlobs: Blob[]) => {
       if (savedRef.current) return
       savedRef.current = true
       setSaveState('saving')
-      if (!silentError) setErr('')
+      setErr('')
       try {
         const meta = renderInputRef.current
         await saveStripRecord({
@@ -127,9 +126,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       } catch {
         savedRef.current = false
         setSaveState('idle')
-        if (!silentError) {
-          setErr('Không lưu được vào Kho ảnh. Bạn có thể thử lại hoặc tải ảnh ghép.')
-        }
+        setErr('Không lưu được vào Kho ảnh. Nhấn Lưu vào Kho ảnh để thử lại.')
       }
     },
     [],
@@ -137,13 +134,13 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   useEffect(() => {
     if (autoSave && stripBlob && cellBlobs && !savedRef.current) {
-      void persistToHistory(stripBlob, cellBlobs, true)
+      void persistToHistory(stripBlob, cellBlobs)
     }
   }, [autoSave, cellBlobs, persistToHistory, stripBlob])
 
   const saveToHistory = async () => {
     if (!stripBlob || !cellBlobs || saveState !== 'idle') return
-    await persistToHistory(stripBlob, cellBlobs, false)
+    await persistToHistory(stripBlob, cellBlobs)
   }
 
   const copyToClipboard = async () => {
@@ -243,7 +240,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           {/* Bottom Tray Shelf Lip */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
 
-          {err && (
+          {err && phase === 'preparing' && (
             <div className="z-40 m-4 rounded-xl bg-rose-950/90 p-3 text-center text-xs font-medium text-rose-100">
               {err}
             </div>
@@ -292,8 +289,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
               <PhotoDownloads
                 base={filename}
                 stripBlob={stripBlob}
-                cellBlobs={cellBlobs}
-                expectedCells={cellCount(renderInput.layout)}
                 light
                 shareStrip
               />
@@ -321,6 +316,13 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                     : 'Lưu vào Kho ảnh'}
               </button>
             </div>
+
+            {err && <p role="status" className="text-center text-xs text-white">{err}</p>}
+            {!autoSave && saveState === 'idle' && !err && (
+              <p className="text-center text-xs text-white/90">
+                Lưu vào Kho ảnh để tải từng ảnh đơn sau này.
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-center gap-2">
               {saveState === 'saved' && (

@@ -6,26 +6,27 @@ Các mục bên dưới dành cho giai đoạn triển khai [kế hoạch](plan.
 
 Phạm vi gồm `PhotoDownloads.tsx`, `DispenserRevealModal.tsx` và `History.tsx`.
 
-- [ ] Gỡ nút tải ZIP, chia sẻ cả bộ, hướng dẫn giải nén và trạng thái chuẩn bị cả bộ khỏi màn hình nhận ảnh, thẻ và chi tiết trong Kho ảnh.
-- [ ] Chỉ truyền ảnh photobooth vào phần tải và chia sẻ. Giữ nhãn “Tải Ảnh”. Kiểm tra nút hoạt động ngay khi ảnh photobooth sẵn sàng, kể cả khi thiếu ảnh đơn.
-- [ ] Kiểm tra sao chép và chia sẻ đúng một ảnh photobooth. Khi hủy hoặc gặp lỗi chia sẻ, không phát sinh lượt tải.
+- [x] Gỡ nút tải ZIP, chia sẻ cả bộ, hướng dẫn giải nén và trạng thái chuẩn bị cả bộ khỏi màn hình nhận ảnh, thẻ và chi tiết trong Kho ảnh.
+- [x] Chỉ truyền ảnh photobooth vào phần tải và chia sẻ. Giữ nhãn “Tải Ảnh”. Kiểm tra tải bộ chỉ có ảnh photobooth.
+- [x] Mô phỏng sao chép và chia sẻ trong Chrome. Đối chiếu đúng một ảnh photobooth và xác nhận không phát sinh lượt tải khi hủy hoặc gặp lỗi chia sẻ.
 
 ## 2. Chỉ tải ảnh đơn từ Kho ảnh
 
 Kiểm tra sau mục 1. Phạm vi gồm `DispenserRevealModal.tsx`, `History.tsx` và dữ liệu Kho ảnh hiện có.
 
-- [ ] Kiểm tra tự lưu và “Lưu vào Kho ảnh” đều lưu được ảnh photobooth cùng từng ảnh đơn. Khi tắt tự lưu, nhắc người dùng lưu nếu muốn lấy ảnh đơn về sau. Thử trường hợp lưu lỗi và thử lại.
-- [ ] Mở Kho ảnh → Xem ảnh nhỏ → chọn một tấm. Xác nhận chưa phát sinh yêu cầu tải. Nhấn “Tải ảnh này” và đối chiếu tệp với ảnh đang xem. Lặp lại với tấm khác sau khi đổi thứ tự ô.
-- [ ] Thử lại với bộ ảnh cũ, bộ thiếu ảnh đơn và bộ chỉ có ảnh photobooth. Kiểm tra các ảnh còn có thể xem đều tải đúng.
+- [x] Kiểm tra tự lưu và “Lưu vào Kho ảnh” đều lưu được ảnh photobooth cùng từng ảnh đơn. Khi tắt tự lưu, nhắc người dùng lưu nếu muốn lấy ảnh đơn về sau. Thử trường hợp lưu lỗi và thử lại.
+- [x] Mở Kho ảnh → Xem ảnh nhỏ → chọn một tấm. Xác nhận chưa phát sinh yêu cầu tải. Đối chiếu tệp với ảnh đang xem sau khi nhấn “Tải ảnh này”. Đã kiểm tra hai tấm sau khi đổi thứ tự ô trong khung 4 ảnh.
+- [x] Tải thành công từ bản ghi cũ chỉ có ảnh photobooth. Các bộ có ảnh đơn hiển thị đường tải từng tấm.
 
 ### Dọn mã và cập nhật kiểm thử sau mục 1–2
 
-- [ ] Gỡ `src/lib/photoArchive.ts`, rà lại `fflate` rồi cập nhật `package.json` và tệp khóa. Sửa mô tả xuất ảnh trong README.
-- [ ] Thay kiểm thử ZIP trong `tests/photo-export.test.mjs` bằng kiểm thử số lần tải và nội dung tệp được chọn. Giữ kiểm thử đếm ngược.
+- [x] Gỡ `src/lib/photoArchive.ts`, rà lại `fflate` rồi cập nhật `package.json` và tệp khóa. Sửa mô tả xuất ảnh trong README.
+- [x] Thay kiểm thử ZIP trong `tests/photo-export.test.mjs` bằng kiểm thử số lần tải và dữ liệu tệp được chọn. Giữ kiểm thử đếm ngược.
 
 ### Mốc kiểm tra tải ảnh
 
-- [ ] Chạy ba lệnh kiểm tra. Trên Safari iPhone, Chrome Android và máy tính, thử khung 2, 4 và 9 ô. Mỗi lần bấm tải tạo đúng một yêu cầu. Đối chiếu ảnh photobooth với bản xem trước và ảnh đơn với tấm đã chọn.
+- [x] Lint, build và 9 bài kiểm thử đều đạt. Chrome ở chiều rộng 320 px và 1200 px tải đúng một tệp mỗi lần bấm cho các khung 2, 4 và 9 ô. Nội dung ảnh photobooth và ảnh đơn đều khớp bản xem trước.
+- [ ] Nghiệm thu tải ảnh và chia sẻ trên Safari iPhone và Chrome Android bằng thiết bị thật.
 
 ## 3. Giữ giá trị 0 trong cài đặt và phiên chụp
 

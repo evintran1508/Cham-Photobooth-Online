@@ -21,7 +21,7 @@ Live Demo: https://cham-photobooth-online.vercel.app
 - **Export & Local Gallery**
   - Interactive Konva strip editor with drag-and-drop photo swapping between cells.
   - Animated dispenser reveal modal with shutter, room, and printing sound effects.
-  - Single strip PNG download, one ZIP with all images, clipboard copy, and multi-image sharing on compatible devices.
+  - Download, copy, or share the finished photobooth strip. Download individual photos from the album.
   - IndexedDB-backed local gallery (`/history`) with zoomed photo inspection and configurable auto-save or manual save modes.
 - **Responsive Design**
   - Adaptive layouts tailored for mobile, tablet, and desktop viewports.
