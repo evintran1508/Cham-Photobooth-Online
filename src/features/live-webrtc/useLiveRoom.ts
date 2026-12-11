@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Socket } from 'socket.io-client'
 import { cellCount, getLayout } from '../../lib/layouts'
 import { createSocket } from '../../lib/socket'
-import { playBeep, playShutter } from '../../lib/sound'
+import { playBeep, playRoomJoin, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useBooth } from '../../store'
 import { captureVideoFrame, composeSplitImages } from '../camera/useCamera'
 
@@ -629,6 +629,7 @@ export function useLiveRoom({
     socket.on('live:peer-joined', () => {
       setPeerConnected(true)
       setPeerMicEnabled(true)
+      playRoomJoin(soundRef.current)
       pushNotice('Bạn của bạn vừa vào phòng! Có thể trò chuyện và bắt đầu chụp.', 'success')
       const code = roomIdRef.current
       if (!code) return
@@ -791,6 +792,7 @@ export function useLiveRoom({
     socket.on('live:peer-left', () => {
       setPeerConnected(false)
       cleanupPeer()
+      playRoomLeave(soundRef.current)
       pushNotice('Bạn của bạn vừa rời phòng.', 'warn')
     })
 
@@ -812,6 +814,7 @@ export function useLiveRoom({
 
   const createRoom = useCallback(
     (style: LiveStyle = 'alternating', initialEditorRole: EditorRole = 'host') => {
+      unlockAudio()
       setRoomError('')
       setLiveStyle(style)
       setEditorRole(initialEditorRole)
@@ -852,6 +855,7 @@ export function useLiveRoom({
 
   const joinRoom = useCallback(
     (code: string) => {
+      unlockAudio()
       setRoomError('')
       socketRef.current?.emit(
         'live:join',
@@ -882,6 +886,7 @@ export function useLiveRoom({
             if (hostPresent) {
               pushNotice('Đã vào phòng và kết nối với chủ phòng!', 'success')
             }
+            playRoomJoin(soundRef.current)
             if (res.settings) {
               setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
               setLayout(res.settings.layoutId)
@@ -907,6 +912,7 @@ export function useLiveRoom({
   )
 
   const leaveRoom = useCallback(() => {
+    playRoomLeave(soundRef.current)
     socketRef.current?.emit('live:leave')
     cleanupPeer()
     roomIdRef.current = ''

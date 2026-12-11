@@ -17,6 +17,7 @@ import {
   getSpecialFramesForLayout,
 } from '../lib/frames'
 import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
+import { unlockAudio } from '../lib/sound'
 import { loadImageSafe } from '../lib/stripRenderer'
 import { useBooth } from '../store'
 
@@ -321,7 +322,10 @@ export default function Editor() {
           <div className="border-t border-black/10 pt-5">
             <button
               type="button"
-              onClick={() => setRevealOpen(true)}
+              onClick={() => {
+                unlockAudio()
+                setRevealOpen(true)
+              }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
             >
               <Check className="h-4 w-4" /> Hoàn tất và nhận ảnh

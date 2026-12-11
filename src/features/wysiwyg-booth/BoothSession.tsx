@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
-import { playBeep, playShutter, unlockAudio } from '../../lib/sound'
+import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
@@ -223,7 +223,11 @@ export function BoothSession({
           {onExit && (
             <button
               type="button"
-              onClick={onExit}
+              onClick={() => {
+                unlockAudio()
+                playRoomLeave(soundRef.current)
+                onExit()
+              }}
               aria-label={exitLabel}
               title={exitLabel}
               className="grid size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
@@ -309,6 +313,8 @@ export function BoothSession({
                 <button
                   type="button"
                   onClick={() => {
+                    unlockAudio()
+                    playRoomLeave(soundRef.current)
                     setSettingsOpen(false)
                     onExit()
                   }}

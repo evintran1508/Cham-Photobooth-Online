@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { saveStripRecord } from '../../lib/savedHistory'
+import { playPrintStrip } from '../../lib/sound'
 import {
   canvasToBlob,
   exportStripDataUrl,
@@ -35,6 +36,7 @@ function makeFilename(suffix = '') {
 export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
   const nav = useNavigate()
   const autoSave = useBooth((s) => s.autoSave)
+  const soundEnabled = useBooth((s) => s.soundEnabled)
   const [stripCanvas, setStripCanvas] = useState<HTMLCanvasElement | null>(null)
   const [cellCanvases, setCellCanvases] = useState<HTMLCanvasElement[]>([])
   const [cellThumbs, setCellThumbs] = useState<string[]>([])
@@ -47,6 +49,16 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const [err, setErr] = useState('')
   const renderInputRef = useRef(renderInput)
   const savedRef = useRef(false)
+  const soundRef = useRef(soundEnabled)
+
+  useEffect(() => {
+    soundRef.current = soundEnabled
+  }, [soundEnabled])
+
+  useEffect(() => {
+    if (phase !== 'dispensing') return
+    return playPrintStrip(soundRef.current)
+  }, [phase, replayKey])
 
   useEffect(() => {
     renderInputRef.current = renderInput

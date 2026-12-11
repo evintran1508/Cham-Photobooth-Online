@@ -252,7 +252,10 @@ export default function LiveBooth() {
             <button
               type="button"
               disabled={!live.socketConnected}
-              onClick={() => live.createRoom('alternating', lobbyEditorRole)}
+              onClick={() => {
+                unlockAudio()
+                live.createRoom('alternating', lobbyEditorRole)
+              }}
               className="w-full rounded-full bg-[#9e1a22] py-3 text-sm font-bold text-white transition hover:bg-[#171514] disabled:cursor-not-allowed disabled:bg-[#b8b0a7] disabled:text-[#2e2925]"
             >
               {live.socketConnected ? 'Tạo phòng chụp ngay' : 'Đang kết nối phòng...'}
@@ -280,7 +283,10 @@ export default function LiveBooth() {
             <button
               type="button"
               disabled={!live.socketConnected || joinCode.trim().length < 4}
-              onClick={() => live.joinRoom(joinCode.trim())}
+              onClick={() => {
+                unlockAudio()
+                live.joinRoom(joinCode.trim())
+              }}
               className="w-full rounded-full bg-[#171514] py-3 text-sm font-bold text-white transition hover:bg-[#9e1a22] disabled:cursor-not-allowed disabled:bg-[#b8b0a7] disabled:text-[#2e2925]"
             >
               Vào phòng

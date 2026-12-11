@@ -15,6 +15,7 @@ import {
   getSpecialFramesForLayout,
 } from '../../lib/frames'
 import { cellCount, FOOTER, type Layout, PAD } from '../../lib/layouts'
+import { unlockAudio } from '../../lib/sound'
 import { loadImageSafe } from '../../lib/stripRenderer'
 import { useBooth } from '../../store'
 import type { EditorDraft, EditorRole, FinalExportPayload, LiveRole } from './useLiveRoom'
@@ -459,7 +460,8 @@ export function LiveEditorStage({
             <div className="border-t border-black/10 pt-5">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  unlockAudio()
                   onCompleteEdit({
                     frameId: theme.id,
                     filterId: activeFilterId,
@@ -468,7 +470,7 @@ export function LiveEditorStage({
                     decorSeed: localDecorSeed,
                     dateText,
                   })
-                }
+                }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
               >
                 <Check className="h-4 w-4" /> Hoàn tất và xuất ảnh cho cả hai
