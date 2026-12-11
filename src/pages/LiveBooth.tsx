@@ -299,9 +299,9 @@ export default function LiveBooth() {
   const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
   const roomCode = (
-    <div className={`flex min-w-0 items-center gap-1.5 ${compactCapture ? '' : 'rounded-xl bg-[#171514] py-1 pl-3 text-white'}`}>
-      <div className="min-w-0 flex-1">
-        {compactCapture && <span className="block text-[10px] font-semibold text-[#5a3538]">Mã phòng</span>}
+    <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#171514] p-1 pl-3 text-white">
+      <div className="min-w-0">
+        {compactCapture && <span className="block text-[10px] font-semibold text-white/75">Mã phòng</span>}
         <span className="select-all whitespace-nowrap font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base">
           {live.roomId}
         </span>
@@ -310,7 +310,7 @@ export default function LiveBooth() {
         key={live.roomId}
         value={live.roomId}
         subject="mã phòng"
-        className={`grid size-11 shrink-0 place-items-center rounded-lg transition ${compactCapture ? 'bg-white text-[#831720] hover:bg-[#f7dad9]' : 'bg-[#9e1a22] hover:bg-white hover:text-[#171514]'}`}
+        className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#9e1a22] text-white transition hover:bg-white hover:text-[#171514]"
       />
       <InviteQrButton
         key={inviteUrl}
@@ -318,7 +318,7 @@ export default function LiveBooth() {
         mode="live"
         preview={compactCapture}
         className={compactCapture
-          ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-white text-[#831720] hover:bg-[#f7dad9]'
+          ? 'grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/15'
           : 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold hover:bg-white/15'}
       />
     </div>
