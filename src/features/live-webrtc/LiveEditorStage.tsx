@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Lock, Mic, MicOff } from 'lucide-react'
 import type Konva from 'konva'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
+import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { DispenserRevealModal } from '../export-reveal/DispenserRevealModal'
 import { FilterPickerSection } from '../frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../frames-filters/FramePickerSections'
@@ -456,7 +457,8 @@ export function LiveEditorStage({
               </div>
             )}
 
-            <div className="border-t border-black/10 pt-5">
+            <div className="space-y-3 border-t border-black/10 pt-5">
+              <AutoSaveToggle compact />
               <button
                 type="button"
                 onClick={() =>

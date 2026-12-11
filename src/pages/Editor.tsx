@@ -3,6 +3,7 @@ import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { AutoSaveToggle } from '../components/AutoSaveToggle'
 import { DispenserRevealModal } from '../features/export-reveal/DispenserRevealModal'
 import { FilterPickerSection } from '../features/frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../features/frames-filters/FramePickerSections'
@@ -314,7 +315,8 @@ export default function Editor() {
           )}
 
           {/* Complete & Reveal in Dispenser */}
-          <div className="border-t border-black/10 pt-5">
+          <div className="space-y-3 border-t border-black/10 pt-5">
+            <AutoSaveToggle compact />
             <button
               type="button"
               onClick={() => setRevealOpen(true)}

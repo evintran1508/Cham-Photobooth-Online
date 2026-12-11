@@ -19,6 +19,7 @@ interface StoredSettings {
   aCells?: number[]
   caption?: string
   soundEnabled?: boolean
+  autoSave?: boolean
   memePose?: { enabled?: boolean }
 }
 
@@ -53,6 +54,7 @@ function saveStoredSettings(state: BoothState) {
       aCells: state.aCells,
       caption: state.caption,
       soundEnabled: state.soundEnabled,
+      autoSave: state.autoSave,
       memePose: { enabled: state.poseGuideEnabled },
     }
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload))
@@ -101,6 +103,7 @@ interface BoothState {
   photos: string[]
   caption: string
   soundEnabled: boolean
+  autoSave: boolean
   poseGuideEnabled: boolean
 
   setLayout: (id: string) => void
@@ -113,6 +116,7 @@ interface BoothState {
   setPhotos: (p: string[]) => void
   setCaption: (c: string) => void
   setSoundEnabled: (v: boolean) => void
+  setAutoSave: (v: boolean) => void
   setPoseGuideEnabled: (enabled: boolean) => void
 }
 
@@ -141,6 +145,7 @@ export const useBooth = create<BoothState>((set) => {
     photos: loadStoredPhotos(),
     caption: initial.caption ?? 'CHẠM · MEMORIES',
     soundEnabled: initial.soundEnabled ?? true,
+    autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? false,
 
     setLayout: (layoutId) =>
@@ -164,6 +169,7 @@ export const useBooth = create<BoothState>((set) => {
     },
     setCaption: (caption) => update(() => ({ caption })),
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
+    setAutoSave: (autoSave) => update(() => ({ autoSave })),
     setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),
   }
 })

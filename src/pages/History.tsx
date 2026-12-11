@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { AutoSaveToggle } from '../components/AutoSaveToggle'
 import {
   clearSavedStrips,
   deleteSavedStrip,
@@ -169,13 +170,17 @@ export default function History() {
           )}
         </div>
 
-        <div className="space-y-2">
-          <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
-            Ảnh đã lưu trên máy
-          </h1>
-          <p className="text-sm text-[#f4ccd0]">
-            Chỉ lưu cục bộ trong bộ nhớ trình duyệt trên thiết bị này.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+              Ảnh đã lưu trên máy
+            </h1>
+            <p className="text-sm text-[#f4ccd0]">
+              Chỉ lưu cục bộ trong bộ nhớ trình duyệt trên thiết bị này.
+            </p>
+          </div>
+
+          <AutoSaveToggle compact variant="dark" />
         </div>
       </div>
 

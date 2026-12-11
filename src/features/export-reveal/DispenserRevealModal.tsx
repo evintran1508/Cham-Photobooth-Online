@@ -11,7 +11,7 @@ import {
   Share2,
   X,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { saveStripRecord } from '../../lib/savedHistory'
 import {
@@ -21,6 +21,7 @@ import {
   triggerBlobDownload,
   type RenderStripInput,
 } from '../../lib/stripRenderer'
+import { useBooth } from '../../store'
 
 interface DispenserRevealModalProps {
   renderInput: RenderStripInput
@@ -33,6 +34,7 @@ function makeFilename(suffix = '') {
 
 export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
   const nav = useNavigate()
+  const autoSave = useBooth((s) => s.autoSave)
   const [stripCanvas, setStripCanvas] = useState<HTMLCanvasElement | null>(null)
   const [cellCanvases, setCellCanvases] = useState<HTMLCanvasElement[]>([])
   const [cellThumbs, setCellThumbs] = useState<string[]>([])
@@ -44,6 +46,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const [replayKey, setReplayKey] = useState(0)
   const [err, setErr] = useState('')
   const renderInputRef = useRef(renderInput)
+  const savedRef = useRef(false)
 
   useEffect(() => {
     renderInputRef.current = renderInput
@@ -114,30 +117,48 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     }
   }
 
+  const persistToHistory = useCallback(
+    async (canvas: HTMLCanvasElement, cells: HTMLCanvasElement[], silentError: boolean) => {
+      if (savedRef.current) return
+      savedRef.current = true
+      setSaveState('saving')
+      if (!silentError) setErr('')
+      try {
+        const [stripBlob, cellBlobs] = await Promise.all([
+          canvasToBlob(canvas, 'image/png'),
+          Promise.all(cells.map((c) => canvasToBlob(c, 'image/png'))),
+        ])
+        const meta = renderInputRef.current
+        await saveStripRecord({
+          layoutId: meta.layout.id,
+          frameId: meta.frame.id,
+          filterId: meta.filter.id,
+          caption: meta.caption,
+          dateText: meta.dateText,
+          stripBlob,
+          cellBlobs,
+        })
+        setSaveState('saved')
+      } catch {
+        savedRef.current = false
+        setSaveState('idle')
+        if (!silentError) {
+          setErr('Không lưu được vào bộ nhớ máy. Hãy kiểm tra dung lượng hoặc thử tải ảnh PNG.')
+        }
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (autoSave && stripCanvas && !savedRef.current) {
+      void persistToHistory(stripCanvas, cellCanvases, true)
+    }
+  }, [autoSave, cellCanvases, persistToHistory, stripCanvas])
+
   const handleSaveToDevice = async () => {
     if (!stripCanvas || saveState !== 'idle') return
-    setSaveState('saving')
-    setErr('')
-    try {
-      const [stripBlob, cellBlobs] = await Promise.all([
-        canvasToBlob(stripCanvas, 'image/png'),
-        Promise.all(cellCanvases.map((c) => canvasToBlob(c, 'image/png'))),
-      ])
-      const meta = renderInputRef.current
-      await saveStripRecord({
-        layoutId: meta.layout.id,
-        frameId: meta.frame.id,
-        filterId: meta.filter.id,
-        caption: meta.caption,
-        dateText: meta.dateText,
-        stripBlob,
-        cellBlobs,
-      })
-      setSaveState('saved')
-    } catch {
-      setSaveState('idle')
-      setErr('Không lưu được vào bộ nhớ máy. Hãy kiểm tra dung lượng hoặc thử tải ảnh PNG.')
-    }
+    await persistToHistory(stripCanvas, cellCanvases, false)
   }
 
   const copyToClipboard = async () => {
@@ -315,7 +336,9 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 {saveState === 'saving'
                   ? 'Đang lưu...'
                   : saveState === 'saved'
-                    ? 'Đã lưu vào máy'
+                    ? autoSave
+                      ? 'Đã tự động lưu'
+                      : 'Đã lưu vào máy'
                     : 'Lưu lại'}
               </button>
             </div>

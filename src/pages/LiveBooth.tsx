@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { AutoSaveToggle } from '../components/AutoSaveToggle'
 import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
@@ -449,6 +450,8 @@ export default function LiveBooth() {
                 ))}
               </div>
             </div>
+
+            <AutoSaveToggle />
 
             {/* Microphone Volume */}
             <div className="space-y-2 border-t border-black/10 pt-4">

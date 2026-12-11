@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
@@ -278,6 +279,8 @@ export function BoothSession({
                 ))}
               </div>
             </div>
+
+            <AutoSaveToggle />
 
             {/* Shutter Sound + Utilities */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
