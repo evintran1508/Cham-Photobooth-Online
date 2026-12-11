@@ -3,8 +3,9 @@ import type Konva from 'konva'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { DispenserRevealModal } from '../export-reveal/DispenserRevealModal'
+import { FilterPickerSection } from '../frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../frames-filters/FramePickerSections'
-import { FILTERS, getFilter, renderFilteredImage, type PhotoFilter } from '../../lib/filters'
+import { ensureFilterLoaded, getFilter, renderFilteredImage, type PhotoFilter } from '../../lib/filters'
 import {
   drawFrameBackground,
   drawFrameForeground,
@@ -70,16 +71,20 @@ function useFilteredCanvases(photos: string[], filter: PhotoFilter) {
   const [imgs, setImgs] = useState<HTMLCanvasElement[]>([])
   useEffect(() => {
     let alive = true
-    Promise.all(
-      photos.map(async (src) => {
-        const im = await loadImageSafe(src)
-        const c = document.createElement('canvas')
-        c.width = im.naturalWidth || 600
-        c.height = im.naturalHeight || 450
-        renderFilteredImage(im, c, filter)
-        return c
-      }),
-    )
+    ensureFilterLoaded(filter)
+      .catch(() => {})
+      .then(() =>
+        Promise.all(
+          photos.map(async (src) => {
+            const im = await loadImageSafe(src)
+            const c = document.createElement('canvas')
+            c.width = im.naturalWidth || 600
+            c.height = im.naturalHeight || 450
+            renderFilteredImage(im, c, filter)
+            return c
+          }),
+        ),
+      )
       .then((res) => {
         if (alive) setImgs(res)
       })
@@ -425,28 +430,13 @@ export function LiveEditorStage({
               }}
             />
 
-            <div className="space-y-2.5 border-t border-black/10 pt-5">
-              <h2 className="text-sm font-bold text-[#171514]">Bộ lọc màu</h2>
-              <div className="flex flex-wrap gap-1.5">
-                {FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      setFilter(f.id)
-                      pushDraft({ filterId: f.id })
-                    }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      f.id === activeFilterId
-                        ? 'bg-[#171514] text-white'
-                        : 'bg-white/75 text-[#171514] ring-1 ring-black/10 hover:bg-white'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FilterPickerSection
+              activeFilterId={activeFilterId}
+              onSelectFilter={(id) => {
+                setFilter(id)
+                pushDraft({ filterId: id })
+              }}
+            />
 
             {theme.kind === 'solid' && (
               <div className="space-y-1.5 border-t border-black/10 pt-5">

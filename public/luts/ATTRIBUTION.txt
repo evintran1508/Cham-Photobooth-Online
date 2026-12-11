@@ -1,0 +1,13 @@
+LUTs in this folder are sourced from slaycamera/luts:
+https://github.com/slaycamera/luts
+
+Attribution:
+LUTs: slay (https://www.slaycamera.com) — Licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Files:
+- slay-01-amber.cube
+- slay-02-fade.cube
+- slay-03-neon.cube
+- slay-04-film.cube
+- slay-05-portrait.cube

@@ -1,4 +1,4 @@
-import { renderFilteredImage, type PhotoFilter } from './filters'
+import { ensureFilterLoaded, renderFilteredImage, type PhotoFilter } from './filters'
 import {
   drawFrameBackground,
   drawFrameForeground,
@@ -65,6 +65,7 @@ export async function renderStripCanvas(input: RenderStripInput): Promise<HTMLCa
     frame.kind === 'special' && frame.overlayUrl
       ? loadImageSafe(frame.overlayUrl)
       : Promise.resolve(null),
+    ensureFilterLoaded(filter).catch(() => {}),
   ])
 
   for (let i = 0; i < total; i++) {
