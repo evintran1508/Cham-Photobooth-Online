@@ -2,29 +2,28 @@
 
 ## Mục tiêu
 
-Mỗi thao tác tải chỉ tạo một yêu cầu tải xuống. Người dùng có thể lấy riêng ảnh ghép hoặc lấy đủ bộ ảnh. Khi tắt đếm ngược, máy chụp ngay khi sẵn sàng và ghi nhớ lựa chọn cho lần sau. Với Live và Relay, người dùng có thể gửi liên kết hoặc đưa mã QR cho bạn quét tại chỗ.
+Nút **Tải Ảnh** tải đúng một ảnh photobooth hoàn chỉnh. Người dùng muốn lấy ảnh đơn sẽ vào **Kho ảnh**, mở tấm cần lấy rồi nhấn **Tải ảnh này**. Khi tắt đếm ngược, máy chụp ngay khi sẵn sàng và ghi nhớ lựa chọn cho lần sau. Với Live và Relay, người dùng có thể gửi liên kết hoặc đưa mã QR cho bạn quét tại chỗ.
 
-## 1. Ưu tiên sửa tải ảnh trên điện thoại
+## 1. Ưu tiên ảnh photobooth khi tải
 
-Trong [màn hình xuất ảnh](../src/features/export-reveal/DispenserRevealModal.tsx) và [Kho ảnh](../src/pages/History.tsx), ứng dụng tải ảnh ghép trước, rồi lần lượt tải từng ảnh lẻ với khoảng chờ 200 ms. Khung 4 ô tạo 5 yêu cầu từ một lần bấm. Điều này giải thích số lần hỏi xác nhận. Cần tái hiện trên điện thoại để xác định vì sao chỉ một ảnh được lưu. Việc gọi [download](https://developer.mozilla.org/en-US/docs/Web/API/HTMLAnchorElement/download) không xác nhận tệp đã được lưu thành công.
+Hiện tại nút “Tải Ảnh” đã tải riêng ảnh photobooth. Các lựa chọn “Tải cả bộ” và “Chia sẻ cả bộ” vẫn xuất hiện bên cạnh. Gỡ hai lựa chọn này cùng số lượng tệp, hướng dẫn giải nén và thông báo chuẩn bị cả bộ ở tất cả các màn hình.
 
-### Trải nghiệm đề xuất
+### Người dùng nhận được gì khi bấm tải
 
-| Thao tác | Kết quả với khung 4 ô |
+| Vị trí và thao tác | Kết quả với khung 4 ô |
 | --- | --- |
-| **Tải ảnh ghép (PNG)**, nút chính | Một tệp PNG đúng như bản xem trước. |
-| **Tải cả bộ (ZIP)** | Một tệp ZIP chứa ảnh ghép và 4 ảnh lẻ theo thứ tự đã chỉnh. Hiển thị số ảnh trước khi tải và ghi rõ cần giải nén. |
-| **Chia sẻ cả bộ**, khi máy hỗ trợ | Mở bảng chia sẻ hệ thống một lần với đủ 5 PNG. Người dùng có thể chọn lưu ảnh nếu thiết bị có tùy chọn này. |
-| **Tải ảnh này** trong Kho ảnh | Giữ cách tải một ảnh đang xem. |
+| Màn hình nhận ảnh → **Tải Ảnh** | Một ảnh PNG hoàn chỉnh, đúng khung, thứ tự 4 ô, bộ lọc và chữ trên bản xem trước. |
+| Kho ảnh → thẻ hoặc chi tiết bộ ảnh → **Tải Ảnh** | Một ảnh photobooth đã lưu của bộ đó. |
+| Kho ảnh → **Xem ảnh nhỏ** → chọn một tấm → **Tải ảnh này** | Một ảnh đơn đúng tấm đang xem. Muốn lấy thêm tấm nào, người dùng chọn và tải tấm đó. |
 
-Áp dụng cùng quy tắc cho ảnh vừa xuất, thẻ trong Kho ảnh và màn hình chi tiết. Đặt các lựa chọn phụ trong một menu nếu thiếu chỗ. Giữ chức năng chia sẻ ảnh ghép. Đổi nhãn “Lưu lại” thành “Lưu vào Kho ảnh” để phân biệt với thư viện ảnh điện thoại.
+Áp dụng cho Solo, Live và Relay. Giữ nguyên nhãn **Tải Ảnh**. Tại màn hình nhận ảnh, **Sao chép** và **Chia sẻ ảnh ghép** chỉ dùng ảnh photobooth. Nếu người dùng hủy chia sẻ, dừng tại đó.
 
-### Cách triển khai và giới hạn
+### Cách triển khai
 
-- Dùng chung một danh sách gồm ảnh ghép và ảnh từng ô. Tận dụng dữ liệu PNG đã tạo để lưu vào Kho ảnh. Với ảnh cũ, đọc trực tiếp từ IndexedDB. Nếu thiếu ảnh, báo rõ và vẫn cho tải ảnh ghép.
-- Đóng gói ZIP ngay trên thiết bị khi có yêu cầu, giữ nguyên PNG và tránh nén lại. Không gửi ảnh lên dịch vụ mới. Chặn bấm lặp khi đang chuẩn bị và giải phóng dữ liệu tạm khi đóng. Kiểm tra bộ nhớ với khung 9 ô.
-- Chuẩn bị tệp trước khi bật nút chia sẻ. Kiểm tra [canShare](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/canShare) với cả danh sách rồi gọi [share](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share) từ lần bấm. Nếu không hỗ trợ hoặc gặp lỗi, cho người dùng chọn ZIP. Nếu họ hủy, dừng tại đó.
-- Ứng dụng kiểm soát số yêu cầu gửi đi. Trình duyệt và hệ điều hành quyết định hộp thoại, quyền và nơi lưu. Không báo “Đã lưu vào thư viện” khi chưa có bằng chứng.
+1. Đơn giản hóa [PhotoDownloads](../src/components/PhotoDownloads.tsx) và hai nơi sử dụng là [màn hình nhận ảnh](../src/features/export-reveal/DispenserRevealModal.tsx) và [Kho ảnh](../src/pages/History.tsx). Nút chính chỉ cần dữ liệu ảnh photobooth (`stripBlob`) và tên tệp. Mỗi lần bấm gọi hàm tải đúng một lần, kể cả khi ảnh đơn đang được xử lý hoặc bị thiếu.
+2. Giữ dữ liệu từng ô (`cellBlobs`) trong Kho ảnh trên thiết bị. Mở Kho ảnh, xem chi tiết hay chọn ảnh chỉ hiển thị bản xem trước. Chỉ nút tải trong trình xem mới tải tấm đang mở. Dùng lại dữ liệu đã lưu, kể cả bộ cũ chỉ có ảnh photobooth.
+3. Giữ lựa chọn tự lưu và lưu thủ công. Khi tắt tự lưu, hiển thị lời nhắc ngắn cạnh **Lưu vào Kho ảnh** để người dùng biết cần lưu trước khi rời màn hình nếu muốn tải ảnh đơn sau này. Nếu lưu thất bại, báo lỗi và cho thử lại, vẫn cho tải ảnh photobooth.
+4. Gỡ tiện ích tạo ZIP và phụ thuộc `fflate` sau khi rà soát nơi sử dụng. Cập nhật README và thay kiểm thử ZIP bằng kiểm thử tải đúng tệp. Giữ phần kiểm thử đếm ngược trong cùng tệp.
 
 ## 2. Tắt đếm ngược
 
@@ -54,8 +53,8 @@ Trong Relay, giữ nút **Sao chép link mời** trên trang gửi lời mời v
 
 ## Thứ tự nghiệm thu
 
-1. Tái hiện lỗi, triển khai tải một PNG và ZIP ở cả hai màn hình. Giải nén và đối chiếu đủ ảnh trước khi thêm chia sẻ nhiều ảnh.
-2. Kiểm tra chia sẻ trên máy hỗ trợ, máy không hỗ trợ và trường hợp hủy. Không phát sinh tải tự động.
+1. Với khung 2, 4 và 9 ô, kiểm tra mỗi lần nhấn “Tải Ảnh” chỉ nhận một ảnh photobooth đúng bản xem trước ở màn hình nhận ảnh, thẻ và chi tiết trong Kho ảnh.
+2. Kiểm tra tự lưu, lưu thủ công và bộ ảnh cũ. Chọn hai ảnh đơn khác nhau trong Kho ảnh và đối chiếu từng tệp với tấm đã chọn. Kiểm tra chia sẻ một ảnh photobooth và hủy chia sẻ.
 3. Kiểm tra “Tắt” qua tải lại trang, liên kết Relay và hai máy Live. Chạy lại các mức cũ.
 4. Trong Live, dán mã vừa sao chép vào ô tham gia để kiểm tra. Với cả Live và Relay, dùng điện thoại thứ hai quét QR, so sánh đích đến với liên kết sao chép trong hộp thoại và hoàn thành một lượt chụp ở mỗi chế độ.
 5. Đối chiếu trên Safari iPhone, Chrome Android và trình duyệt máy tính theo [danh sách công việc](todo.md). Ghi riêng kết quả thực tế trên từng máy.

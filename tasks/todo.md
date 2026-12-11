@@ -2,25 +2,30 @@
 
 Các mục bên dưới dành cho giai đoạn triển khai [kế hoạch](plan.md). Sau mỗi nhóm, chạy `npm run lint`, `npm test` và `npm run build`.
 
-## 1. Tải một tệp cho mỗi lần bấm
+## 1. Nút “Tải Ảnh” chỉ tải ảnh photobooth
 
-Không có phụ thuộc. Phạm vi vừa, gồm `DispenserRevealModal.tsx`, `History.tsx`, tiện ích xuất ảnh dùng chung và kiểm thử. Nếu thêm thư viện ZIP, kiểm tra dung lượng và cập nhật tệp khóa gói.
+Phạm vi gồm `PhotoDownloads.tsx`, `DispenserRevealModal.tsx` và `History.tsx`.
 
-- [ ] Trước khi sửa, ghi lại trình duyệt, số hộp thoại và số tệp thực nhận khi bấm tải khung 4 ô từ màn hình xuất và Kho ảnh.
-- [ ] Bỏ cả hai vòng tải cách nhau 200 ms. Kiểm thử mỗi thao tác tải chỉ gọi hàm tải xuống một lần, kể cả khi bấm lặp lúc đang xử lý.
-- [ ] Mở PNG và giải nén ZIP cho khung 2, 4 và 9 ô. Kiểm tra lần lượt 3, 5 và 10 PNG trong ZIP, tên riêng biệt, đúng thứ tự sau đổi ô và đúng bộ lọc. Thử cả khi tắt tự lưu và khi mở ảnh cũ.
+- [ ] Gỡ nút tải ZIP, chia sẻ cả bộ, hướng dẫn giải nén và trạng thái chuẩn bị cả bộ khỏi màn hình nhận ảnh, thẻ và chi tiết trong Kho ảnh.
+- [ ] Chỉ truyền ảnh photobooth vào phần tải và chia sẻ. Giữ nhãn “Tải Ảnh”. Kiểm tra nút hoạt động ngay khi ảnh photobooth sẵn sàng, kể cả khi thiếu ảnh đơn.
+- [ ] Kiểm tra sao chép và chia sẻ đúng một ảnh photobooth. Khi hủy hoặc gặp lỗi chia sẻ, không phát sinh lượt tải.
 
-## 2. Chia sẻ cả bộ khi thiết bị hỗ trợ
+## 2. Chỉ tải ảnh đơn từ Kho ảnh
 
-Phụ thuộc mục 1. Phạm vi vừa, gồm hai màn hình xuất ảnh, tiện ích dùng chung và kiểm thử.
+Kiểm tra sau mục 1. Phạm vi gồm `DispenserRevealModal.tsx`, `History.tsx` và dữ liệu Kho ảnh hiện có.
 
-- [ ] Kiểm thử với trình duyệt hỗ trợ cả bộ, chỉ hỗ trợ một ảnh và thiếu API chia sẻ. Chỉ mở bảng chia sẻ một lần khi có thể gửi đủ bộ.
-- [ ] Thử hủy, lỗi chuẩn bị ảnh và lỗi chia sẻ. Kiểm tra không tự tải tiếp, có thể thử lại và vẫn tải được ảnh ghép khi dữ liệu ảnh lẻ thiếu.
-- [ ] Kiểm tra nhãn “Lưu vào Kho ảnh”, tự lưu, sao chép, chia sẻ ảnh ghép và tải riêng ảnh đang xem.
+- [ ] Kiểm tra tự lưu và “Lưu vào Kho ảnh” đều lưu được ảnh photobooth cùng từng ảnh đơn. Khi tắt tự lưu, nhắc người dùng lưu nếu muốn lấy ảnh đơn về sau. Thử trường hợp lưu lỗi và thử lại.
+- [ ] Mở Kho ảnh → Xem ảnh nhỏ → chọn một tấm. Xác nhận chưa phát sinh yêu cầu tải. Nhấn “Tải ảnh này” và đối chiếu tệp với ảnh đang xem. Lặp lại với tấm khác sau khi đổi thứ tự ô.
+- [ ] Thử lại với bộ ảnh cũ, bộ thiếu ảnh đơn và bộ chỉ có ảnh photobooth. Kiểm tra các ảnh còn có thể xem đều tải đúng.
+
+### Dọn mã và cập nhật kiểm thử sau mục 1–2
+
+- [ ] Gỡ `src/lib/photoArchive.ts`, rà lại `fflate` rồi cập nhật `package.json` và tệp khóa. Sửa mô tả xuất ảnh trong README.
+- [ ] Thay kiểm thử ZIP trong `tests/photo-export.test.mjs` bằng kiểm thử số lần tải và nội dung tệp được chọn. Giữ kiểm thử đếm ngược.
 
 ### Mốc kiểm tra tải ảnh
 
-- [ ] Chạy ba lệnh kiểm tra. Trên Safari iPhone, Chrome Android và máy tính, ghi nhận số yêu cầu tải, số lần xác nhận và nội dung tệp thực nhận tại cả hai màn hình. Thử mở và đóng nhiều lần với khung 9 ô.
+- [ ] Chạy ba lệnh kiểm tra. Trên Safari iPhone, Chrome Android và máy tính, thử khung 2, 4 và 9 ô. Mỗi lần bấm tải tạo đúng một yêu cầu. Đối chiếu ảnh photobooth với bản xem trước và ảnh đơn với tấm đã chọn.
 
 ## 3. Giữ giá trị 0 trong cài đặt và phiên chụp
 
@@ -62,7 +67,7 @@ Phụ thuộc mục 5. Phạm vi nhỏ, gồm `src/pages/Share.tsx` và kiểm t
 
 - [ ] Chạy ba lệnh kiểm tra. Thử cả hai chế độ trên điện thoại và máy tính với địa chỉ truy cập được từ thiết bị thứ hai. Kiểm tra ở chiều rộng 320 px, liên kết dài và màn hình ngang. Dùng camera iPhone và Android quét mã thực tế, sau đó thử mở liên kết sao chép trong phiên tương đương.
 
-## Kết quả kiểm thử khi triển khai
+## Kết quả kiểm thử của phiên bản trước khi đổi luồng tải ảnh
 
 - [x] Lint và build đạt. Cả 9 bài kiểm thử tự động đạt, gồm ZIP cho khung 2, 4 và 9 ô, lưu giá trị 0 giây trong Relay và đồng bộ các mức đếm ngược qua Socket.IO của Live.
 - [x] Chrome ở chiều rộng 320 px ghi nhớ “Tắt” sau khi tải lại và chụp tự động khung 2 ô với camera giả. Mỗi lần bấm nhận đúng một tệp. Đã mở PNG và ZIP tải từ màn hình nhận ảnh, thẻ Kho ảnh và màn hình chi tiết.
