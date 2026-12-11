@@ -75,7 +75,9 @@ export default function Home() {
 
               <div className="flex flex-1 items-start justify-between gap-3 px-2.5 pt-3.5 pb-2">
                 <div>
-                  <h2 className="text-base font-bold text-[#171514]">{m.title}</h2>
+                  <h2 className="font-editorial text-2xl leading-none font-bold tracking-[0.03em] text-[#171514] sm:text-[28px]">
+                    {m.title}
+                  </h2>
                   <p className="mt-0.5 text-xs leading-relaxed text-[#4a433d]">{m.subtitle}</p>
                 </div>
                 <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition duration-150 group-hover:bg-[#9e1a22]">

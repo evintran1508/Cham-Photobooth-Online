@@ -338,7 +338,7 @@ export default function LiveBooth() {
           </span>
         </div>
 
-        <span className="order-first w-full text-center text-sm font-extrabold tracking-wide text-[#171514] sm:order-none sm:w-auto sm:justify-self-center sm:text-base">
+        <span className="font-editorial order-first w-full text-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:order-none sm:w-auto sm:justify-self-center sm:text-3xl">
           Live
         </span>
 

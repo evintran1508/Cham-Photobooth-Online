@@ -13,6 +13,7 @@
   --on-crimson-muted: #f4ccd0;
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --display: 'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif;
+  --editorial: 'Cormorant Garamond', Georgia, serif;
   color: var(--on-crimson);
   background-color: var(--booth-crimson);
 }
@@ -112,4 +113,8 @@ input:focus-visible {
 
 .font-display {
   font-family: var(--display);
+}
+
+.font-editorial {
+  font-family: var(--editorial);
 }

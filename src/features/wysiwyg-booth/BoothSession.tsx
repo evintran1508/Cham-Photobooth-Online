@@ -209,7 +209,7 @@ export function BoothSession({
           )}
         </div>
 
-        <span className="justify-self-center text-sm font-extrabold tracking-wide text-[#171514] sm:text-base">
+        <span className="font-editorial justify-self-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:text-3xl">
           {modeLabel}
         </span>
 

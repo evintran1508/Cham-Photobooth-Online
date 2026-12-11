@@ -70,9 +70,11 @@ export default function Setup() {
             <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Đổi loại chụp
           </button>
 
-          <span className="silver-panel inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold">
+          <span className="silver-panel inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold">
             <ModeIcon className="h-3.5 w-3.5 text-[#9e1a22]" />
-            {activeModeMeta.title}
+            <span className="font-editorial text-lg leading-none font-bold tracking-[0.03em] text-[#171514]">
+              {activeModeMeta.title}
+            </span>
           </span>
         </div>
 
