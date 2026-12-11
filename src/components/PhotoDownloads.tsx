@@ -81,7 +81,7 @@ export function PhotoDownloads({ base, stripBlob, cellBlobs, expectedCells, ligh
           if (!busyRef.current) triggerBlobDownload(strip, strip.name)
         }}>
           <Download className="size-4 shrink-0" />
-          Tải ảnh ghép
+          Tải Ảnh
         </button>
         {complete && (
           <button type="button" disabled={busy !== null} className={`${actionClass} ${secondary}`} onClick={downloadArchive}>

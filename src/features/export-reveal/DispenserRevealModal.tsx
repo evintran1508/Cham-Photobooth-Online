@@ -148,7 +148,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   const copyToClipboard = async () => {
     if (!stripBlob || !navigator.clipboard?.write) {
-      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải ảnh ghép.')
+      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải Ảnh.')
       return
     }
     try {
@@ -156,7 +156,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải ảnh ghép.')
+      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải Ảnh.')
     }
   }
 
