@@ -37,14 +37,30 @@ function TopBar() {
         <Link
           to="/"
           aria-label="CHẠM Photobooth Online – Trang chủ"
-          className="inline-flex shrink-0 items-center gap-2 rounded-lg px-1"
+          className="inline-flex shrink-0 flex-col items-center gap-1 rounded-lg px-1"
         >
+          <span className="inline-flex items-center gap-1.5">
+            <img
+              src="/cham-logo-white.png"
+              alt=""
+              width={489}
+              height={564}
+              className="h-7 w-auto sm:h-8"
+            />
+            <img
+              src="/cham-wordmark.png"
+              alt="CHẠM"
+              width={180}
+              height={53}
+              className="h-5 w-auto sm:h-6"
+            />
+          </span>
           <img
-            src="/cham-logo-white.png"
-            alt="CHẠM"
-            width={489}
-            height={564}
-            className="h-10 w-auto sm:h-11"
+            src="/cham-photobooth-online.png"
+            alt="PHOTOBOOTH ONLINE"
+            width={373}
+            height={22}
+            className="h-auto w-28 sm:w-32"
           />
         </Link>
 
