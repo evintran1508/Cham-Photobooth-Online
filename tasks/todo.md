@@ -46,9 +46,9 @@ Phụ thuộc mục 3. Phạm vi vừa, gồm `Setup.tsx`, `BoothSession.tsx`, `
 
 Độc lập với mục 1–4. Phạm vi vừa, gồm `src/pages/LiveBooth.tsx`, hộp thoại dùng chung `src/components/InviteDialog.tsx`, kiểm thử và hai tệp quản lý gói nếu cần thêm thư viện tạo QR.
 
-- [ ] Thêm “Hiện mã QR” cạnh nút sao chép nhanh khi phòng đang chờ bạn. Mở hộp thoại và đối chiếu nội dung QR, đường dẫn hiển thị và nội dung sao chép từ cả hai nút với URL đầy đủ của `/live/{roomId}`.
-- [ ] Kiểm tra dấu tích sau khi sao chép thành công, thao tác chọn liên kết khi bị từ chối quyền và khả năng sao chép khi tạo QR lỗi. Thử đóng bằng × và Escape, kiểm tra tiêu điểm, camera và kết nối.
-- [ ] Dùng máy thứ hai quét để vào phòng. Kiểm tra hộp thoại đóng khi đủ người, hai máy chụp được cùng nhau và mã đổi đúng khi tạo phòng mới. Thử lại cách nhập mã phòng.
+- [ ] Đổi nhãn, tiêu đề và `aria-label` của nút cạnh mã phòng thành “Sao chép mã phòng”. Kiểm tra nội dung dán khớp chính xác `live.roomId`, không kèm tên miền, đường dẫn hay khoảng trắng. Dán vào ô “Tham gia bằng mã phòng” trên máy khác và xác nhận vào đúng phòng.
+- [ ] Thêm “Hiện mã QR” cạnh nút sao chép mã phòng khi đang chờ bạn. Trong hộp thoại, kiểm tra “Sao chép link mời” sao chép URL đầy đủ của `/live/{roomId}`, trùng với liên kết hiển thị và nội dung QR. Thử lần lượt hai nút để kiểm tra phản hồi độc lập, kể cả khi bị từ chối quyền hoặc tạo QR lỗi.
+- [ ] Thử đóng bằng × và Escape, kiểm tra tiêu điểm, camera và kết nối. Dùng máy thứ hai quét để vào phòng. Kiểm tra hộp thoại đóng khi đủ người, hai máy chụp được cùng nhau và cả mã lẫn liên kết đổi đúng khi tạo phòng mới.
 
 ## 6. Dùng cùng hộp thoại cho Relay
 

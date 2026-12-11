@@ -36,18 +36,20 @@ Thêm **Tắt · 3 giây · 5 giây · 10 giây** tại mục “Đếm ngược
 
 ## 3. Mời bạn bằng mã QR trong Live và Relay
 
-Giữ nút sao chép nhanh hiện có và đặt nút **Hiện mã QR** ngay bên cạnh. Khi nhấn, một hộp thoại **Mời bạn chụp cùng** hiển thị đồng thời mã QR và liên kết mời. Người ở gần có thể quét bằng camera điện thoại, người ở xa có thể nhận cùng liên kết qua tin nhắn.
+Trong Live, nút **Sao chép mã phòng** ngay cạnh mã phòng chỉ sao chép đúng mã đang hiển thị (`live.roomId`) để bạn dán vào ô “Tham gia bằng mã phòng”. Khi thành công, nút hiện “Đã sao chép mã phòng”. Để gửi liên kết, nhấn **Hiện mã QR** rồi dùng biểu tượng **Sao chép link mời** trong hộp thoại **Mời bạn chụp cùng**.
+
+Trong Relay, giữ nút **Sao chép link mời** trên trang gửi lời mời vì trang này không có mã phòng nhập tay. Cả Live và Relay đều hiển thị mã QR và liên kết cùng lúc trong hộp thoại.
 
 | Chế độ | Vị trí nút | Kết quả khi quét |
 | --- | --- | --- |
-| [Live](../src/pages/LiveBooth.tsx) | Cạnh nút sao chép trên thanh mã phòng khi đang chờ bạn | Mở `/live/{roomId}` để tham gia đúng phòng. Vẫn có thể nhập mã phòng thủ công. |
+| [Live](../src/pages/LiveBooth.tsx) | Cạnh “Sao chép mã phòng” khi đang chờ bạn | Mở `/live/{roomId}` để tham gia đúng phòng. Vẫn có thể nhập mã phòng thủ công. |
 | [Relay](../src/pages/Share.tsx) | Cạnh “Sao chép link mời” sau khi người đầu tiên chụp xong | Mở `/join/{id}` với ảnh đã chụp và các ô còn trống. Trang `/share/{id}` dành cho người gửi theo dõi tiến độ. |
 
 ### Hộp thoại dùng chung
 
 - Đặt mã QR đen trên nền trắng ở giữa, chừa viền trắng và giữ mã vuông khi thu nhỏ. Dòng hướng dẫn ghi “Quét để vào phòng Live” hoặc “Quét để chụp tiếp cùng bạn”.
-- Ngay dưới mã, hiển thị đầy đủ liên kết có thể chọn, xuống dòng nếu dài, kèm nút biểu tượng sao chép có nhãn “Sao chép link mời”. Khi sao chép thành công, hiện dấu tích và “Đã sao chép” trong 2 giây. Nếu bị chặn, hướng dẫn nhấn giữ để sao chép thủ công.
-- Dùng cùng một URL tuyệt đối cho nội dung QR, đường dẫn hiển thị và cả hai nút sao chép. Tạo mã ngay trên thiết bị để giữ kín liên kết mời. Nếu tạo mã lỗi, vẫn cho xem và sao chép liên kết.
+- Ngay dưới mã QR, hiển thị đầy đủ liên kết có thể chọn, xuống dòng nếu dài, kèm nút biểu tượng có nhãn “Sao chép link mời”. Khi sao chép thành công, hiện dấu tích và “Đã sao chép link mời” trong 2 giây. Mỗi nút có trạng thái phản hồi riêng. Nếu bị chặn, hướng dẫn chọn và sao chép thủ công đúng mã phòng hoặc liên kết.
+- Nội dung QR, liên kết hiển thị và nội dung sao chép trong hộp thoại phải là cùng một URL đầy đủ. Tạo QR ngay trên thiết bị để giữ kín liên kết mời. Nếu tạo QR lỗi, vẫn cho xem và sao chép liên kết.
 - Cho phép đóng bằng nút × hoặc phím Escape và trả tiêu điểm về nút mở. Giữ camera, kết nối Live và cập nhật trạng thái Relay hoạt động khi hộp thoại mở. Đóng hộp thoại khi phòng đã đủ người, phiên Relay hoàn tất hoặc lời mời hết hiệu lực. Không hiển thị mã cũ khi đổi phòng.
 
 ## Thứ tự nghiệm thu
@@ -55,5 +57,5 @@ Giữ nút sao chép nhanh hiện có và đặt nút **Hiện mã QR** ngay bê
 1. Tái hiện lỗi, triển khai tải một PNG và ZIP ở cả hai màn hình. Giải nén và đối chiếu đủ ảnh trước khi thêm chia sẻ nhiều ảnh.
 2. Kiểm tra chia sẻ trên máy hỗ trợ, máy không hỗ trợ và trường hợp hủy. Không phát sinh tải tự động.
 3. Kiểm tra “Tắt” qua tải lại trang, liên kết Relay và hai máy Live. Chạy lại các mức cũ.
-4. Dùng điện thoại thứ hai quét QR của Live và Relay. So sánh đích đến với liên kết sao chép và hoàn thành một lượt chụp ở mỗi chế độ.
+4. Trong Live, dán mã vừa sao chép vào ô tham gia để kiểm tra. Với cả Live và Relay, dùng điện thoại thứ hai quét QR, so sánh đích đến với liên kết sao chép trong hộp thoại và hoàn thành một lượt chụp ở mỗi chế độ.
 5. Đối chiếu trên Safari iPhone, Chrome Android và trình duyệt máy tính theo [danh sách công việc](todo.md). Ghi riêng kết quả thực tế trên từng máy.
