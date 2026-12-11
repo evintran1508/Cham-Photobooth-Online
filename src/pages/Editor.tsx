@@ -18,7 +18,9 @@ import {
 } from '../lib/frames'
 import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
+import { DEFAULT_STRIP_CAPTION, drawStripBrand, stripCaptionText } from '../lib/stripCaption'
 import { loadImageSafe } from '../lib/stripRenderer'
+import { useStripBrand } from '../lib/useStripBrand'
 import { computePreviewScale, useViewportSize } from '../lib/useViewportSize'
 import { useBooth } from '../store'
 
@@ -73,6 +75,7 @@ function useFrameCanvases(
   layout: ReturnType<typeof getLayout>,
   dateText: string,
   decorSeed: number,
+  brand?: HTMLImageElement[],
 ) {
   return useMemo(() => {
     const geom = getFrameGeometry(layout, theme)
@@ -91,10 +94,13 @@ function useFrameCanvases(
         dateText,
         seed: decorSeed,
       })
+      if (theme.kind !== 'special' && brand) {
+        drawStripBrand(fgCtx, brand, theme.fg, geom.width / 2, geom.height - FOOTER + 32)
+      }
     }
 
     return { bgCanvas: bg, fgCanvas: fg }
-  }, [theme, layout, dateText, decorSeed])
+  }, [theme, layout, dateText, decorSeed, brand])
 }
 
 function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number) {
@@ -132,7 +138,10 @@ export default function Editor() {
   const viewport = useViewportSize()
   const scale = computePreviewScale(width, height, viewport, 350)
 
-  const { bgCanvas, fgCanvas } = useFrameCanvases(theme, layout, dateText, decorSeed)
+  const brandImages = useStripBrand()
+  const captionText = stripCaptionText(caption)
+  const brand = captionText === DEFAULT_STRIP_CAPTION ? brandImages : undefined
+  const { bgCanvas, fgCanvas } = useFrameCanvases(theme, layout, dateText, decorSeed, brand)
 
   useEffect(() => {
     document.fonts?.load('800 32px "Be Vietnam Pro"').then(() => stageRef.current?.batchDraw())
@@ -256,18 +265,20 @@ export default function Editor() {
                           height={height}
                           listening={false}
                         />
-                        <Text
-                          x={PAD}
-                          y={height - FOOTER + 14}
-                          width={width - PAD * 2}
-                          align="center"
-                          text={caption || 'CHẠM · MEMORIES'}
-                          fontFamily="'Be Vietnam Pro', sans-serif"
-                          fontStyle="800"
-                          fontSize={32}
-                          fill={theme.fg}
-                          listening={false}
-                        />
+                        {!brand && (
+                          <Text
+                            x={PAD}
+                            y={height - FOOTER + 14}
+                            width={width - PAD * 2}
+                            align="center"
+                            text={captionText}
+                            fontFamily="'Be Vietnam Pro', sans-serif"
+                            fontStyle="800"
+                            fontSize={32}
+                            fill={theme.fg}
+                            listening={false}
+                          />
+                        )}
                         <Text
                           x={PAD}
                           y={height - FOOTER + 58}

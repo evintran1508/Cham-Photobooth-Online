@@ -6,6 +6,7 @@ import {
   type FrameTheme,
 } from './frames'
 import { FOOTER, PAD, type Layout } from './layouts'
+import { DEFAULT_STRIP_CAPTION, drawStripBrand, loadStripBrand, stripCaptionText } from './stripCaption'
 
 export interface RenderStripInput {
   layout: Layout
@@ -65,12 +66,16 @@ export async function renderStripPackage(input: RenderStripInput): Promise<Rende
   drawFrameBackground(ctx, frame, width, height)
 
   // 2. Load & draw filtered photo cells
-  const [loaded, overlayImg] = await Promise.all([
+  const captionText = stripCaptionText(caption)
+  const [loaded, overlayImg, , brand] = await Promise.all([
     Promise.all(photos.map((src) => loadImageSafe(src))),
     frame.kind === 'special' && frame.overlayUrl
       ? loadImageSafe(frame.overlayUrl)
       : Promise.resolve(null),
     ensureFilterLoaded(filter).catch(() => {}),
+    frame.kind !== 'special' && captionText === DEFAULT_STRIP_CAPTION
+      ? loadStripBrand().catch(() => undefined)
+      : undefined,
   ])
 
   const cellCanvases: HTMLCanvasElement[] = []
@@ -129,7 +134,11 @@ export async function renderStripPackage(input: RenderStripInput): Promise<Rende
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     ctx.font = '800 32px "Be Vietnam Pro", sans-serif'
-    ctx.fillText(caption || 'CHẠM · MEMORIES', width / 2, height - FOOTER + 16, width - PAD * 2)
+    if (brand) {
+      drawStripBrand(ctx, brand, frame.fg, width / 2, height - FOOTER + 32)
+    } else {
+      ctx.fillText(captionText, width / 2, height - FOOTER + 16, width - PAD * 2)
+    }
 
     ctx.globalAlpha = 0.72
     ctx.font = '600 18px "Be Vietnam Pro", sans-serif'

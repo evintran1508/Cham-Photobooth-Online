@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
+import { StripCaption } from '../../components/StripCaption'
 import { cellCount, FOOTER, type Layout } from '../../lib/layouts'
 import type { LiveRole } from './useLiveRoom'
 
@@ -565,7 +566,7 @@ export function LiveCallStage({
                       className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
                       style={{ height: `${footerPct}%` }}
                     >
-                      {caption || 'CHẠM · MEMORIES'}
+                      <StripCaption caption={caption} />
                     </div>
                   </div>
                 </div>
@@ -850,7 +851,7 @@ export function LiveCallStage({
                   className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
                   style={{ height: `${footerPct}%` }}
                 >
-                  {caption || 'CHẠM · MEMORIES'}
+                  <StripCaption caption={caption} />
                 </div>
               </div>
             </div>

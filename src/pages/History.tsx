@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../components/PhotoDownloads'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import { triggerBlobDownload } from '../lib/photoDownload'
+import { stripCaptionText } from '../lib/stripCaption'
 import {
   clearSavedStrips,
   deleteSavedStrip,
@@ -236,7 +237,7 @@ export default function History() {
               >
                 <img
                   src={item.stripUrl}
-                  alt={item.record.caption || 'Ảnh đã lưu'}
+                  alt={stripCaptionText(item.record.caption)}
                   className="h-full w-auto max-w-full rounded-[2px] object-contain shadow-[0_8px_20px_rgba(0,0,0,0.2)]"
                 />
               </button>
@@ -245,7 +246,7 @@ export default function History() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-[#171514]">
-                      {item.record.caption || 'CHẠM · MEMORIES'}
+                      {stripCaptionText(item.record.caption)}
                     </div>
                     <div className="text-[11px] font-medium text-[#4a433d]">
                       {formatSavedTime(item.record.createdAt)}
@@ -293,7 +294,7 @@ export default function History() {
             <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-3">
               <div className="min-w-0">
                 <h2 className="truncate text-base font-bold text-[#171514]">
-                  {selected.record.caption || 'CHẠM · MEMORIES'}
+                  {stripCaptionText(selected.record.caption)}
                 </h2>
                 <p className="text-xs text-[#4a433d]">{formatSavedTime(selected.record.createdAt)}</p>
               </div>
@@ -315,7 +316,7 @@ export default function History() {
                 onClick={() =>
                   setZoomedPhoto({
                     url: selected.stripUrl,
-                    title: selected.record.caption || 'Dải ảnh photobooth',
+                    title: stripCaptionText(selected.record.caption),
                     blob: selected.record.stripBlob,
                     filename: `cham-${selected.record.createdAt}.png`,
                   })
@@ -325,7 +326,7 @@ export default function History() {
               >
                 <img
                   src={selected.stripUrl}
-                  alt={selected.record.caption || 'Dải ảnh đã lưu'}
+                  alt={stripCaptionText(selected.record.caption)}
                   className="max-h-[42dvh] w-auto rounded-[2px] object-contain shadow-[0_12px_28px_rgba(0,0,0,0.22)] ring-1 ring-black/10 transition group-hover:brightness-95 md:max-h-[390px]"
                 />
                 <span className="pointer-events-none absolute right-2.5 bottom-2.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white opacity-0 transition group-hover:opacity-100">

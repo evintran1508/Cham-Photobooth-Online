@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { ShutterButton } from '../../components/ShutterButton'
+import { StripCaption } from '../../components/StripCaption'
 import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
@@ -532,7 +533,7 @@ export function BoothSession({
                         className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
                         style={{ height: `${footerPct}%` }}
                       >
-                        {caption || 'CHẠM · MEMORIES'}
+                        <StripCaption caption={caption} />
                       </div>
                     </div>
                   </div>
@@ -783,7 +784,7 @@ export function BoothSession({
                     className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
                     style={{ height: `${footerPct}%` }}
                   >
-                    {caption || 'CHẠM · MEMORIES'}
+                    <StripCaption caption={caption} />
                   </div>
                 </div>
               </div>

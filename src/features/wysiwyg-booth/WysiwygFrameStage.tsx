@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { StripCaption } from '../../components/StripCaption'
 import { getFilter } from '../../lib/filters'
 import { frameContainerStyle, getFrameTheme } from '../../lib/frames'
 import { FOOTER, type Layout } from '../../lib/layouts'
@@ -248,7 +249,7 @@ export function WysiwygFrameStage({
           style={{ height: `${footerPct}%`, color: theme.fg }}
         >
           <div className="truncate text-xs font-extrabold tracking-wide uppercase sm:text-sm">
-            {caption || 'CHẠM · MEMORIES'}
+            <StripCaption caption={caption} />
           </div>
         </div>
       </div>

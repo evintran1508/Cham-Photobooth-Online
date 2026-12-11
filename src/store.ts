@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { normalizeCountdown } from './lib/countdown.mjs'
 import { cellCount, getLayout } from './lib/layouts'
+import { DEFAULT_STRIP_CAPTION, stripCaptionText } from './lib/stripCaption'
 
 export type Mode = 'solo' | 'live' | 'relay'
 export type LiveStyle = 'split' | 'alternating'
@@ -33,8 +34,8 @@ function loadStoredSettings(): StoredSettings {
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
     const settings = parsed as StoredSettings
-    if (settings.caption === 'SNAPORA · MEMORIES') {
-      settings.caption = 'CHẠM · MEMORIES'
+    if (typeof settings.caption === 'string' && settings.caption.trim()) {
+      settings.caption = stripCaptionText(settings.caption)
     }
     return settings
   } catch {
@@ -144,7 +145,7 @@ export const useBooth = create<BoothState>((set) => {
         ? initial.aCells
         : alternate(initialLayout),
     photos: loadStoredPhotos(),
-    caption: initial.caption ?? 'CHẠM · MEMORIES',
+    caption: initial.caption ?? DEFAULT_STRIP_CAPTION,
     soundEnabled: initial.soundEnabled ?? true,
     autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? false,

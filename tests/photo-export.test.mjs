@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { triggerBlobDownload } from '../src/lib/photoDownload.ts'
+import { stripCaptionText } from '../src/lib/stripCaption.ts'
+
+test('legacy and empty captions use Chạm Photobooth and custom text is kept', () => {
+  for (const caption of [undefined, '', '   ', 'CHẠM · MEMORIES', 'SNAPORA · MEMORIES', 'CHẠM PHOTOBOOTH']) {
+    assert.equal(stripCaptionText(caption), 'Chạm Photobooth')
+  }
+  assert.equal(stripCaptionText('Chạm ngày nắng'), 'Chạm ngày nắng')
+})
 
 test('countdown keeps supported values and defaults to 3 for invalid or missing settings', () => {
   for (const seconds of [0, 3, 5, 10]) {
