@@ -184,9 +184,12 @@ export default function Editor() {
             <button
               type="button"
               onClick={() => nav('/')}
-              className="silver-panel inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+              aria-label="Chụp bộ mới"
+              title="Chụp bộ mới"
+              className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Chụp bộ mới
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9e1a22]" />
+              <span className="hidden sm:inline">Chụp bộ mới</span>
             </button>
           </div>
         </div>

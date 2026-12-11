@@ -153,9 +153,12 @@ export default function History() {
           <button
             type="button"
             onClick={() => nav('/')}
-            className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+            aria-label="Trang chủ"
+            title="Trang chủ"
+            className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Trang chủ
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9e1a22]" />
+            <span className="hidden sm:inline">Trang chủ</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -165,9 +168,12 @@ export default function History() {
                   <button
                     type="button"
                     onClick={() => setConfirmClearAll(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/24"
+                    aria-label="Xóa tất cả"
+                    title="Xóa tất cả"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/14 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/24 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Xóa tất cả
+                    <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Xóa tất cả</span>
                   </button>
                 ) : (
                   <>
@@ -268,17 +274,20 @@ export default function History() {
                     type="button"
                     disabled={downloadingId === item.record.id}
                     onClick={() => void downloadStripAndCells(item)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 shrink-0" />
                     {downloadingId === item.record.id ? 'Đang tải...' : 'Tải PNG'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedId(item.record.id)}
-                    className="inline-flex items-center justify-center rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white"
+                    aria-label="Xem ảnh nhỏ"
+                    title="Xem ảnh nhỏ"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
                   >
-                    Xem ảnh nhỏ
+                    <ZoomIn className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Xem ảnh nhỏ</span>
                   </button>
                 </div>
               </div>
@@ -305,9 +314,12 @@ export default function History() {
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-[#171514] hover:text-white"
+                aria-label="Đóng"
+                title="Đóng"
+                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-[#171514] hover:text-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
               >
-                <X className="h-3.5 w-3.5" /> Đóng
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đóng</span>
               </button>
             </div>
 
@@ -341,23 +353,27 @@ export default function History() {
                     type="button"
                     disabled={downloadingId === selected.record.id}
                     onClick={() => void downloadStripAndCells(selected)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 shrink-0" />
                     {downloadingId === selected.record.id ? 'Đang tải...' : 'Tải ảnh PNG'}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => void copyStrip(selected)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white"
+                    aria-label={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                    title={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:h-auto sm:w-auto sm:px-4 sm:py-2.5"
                   >
                     {copiedId === selected.record.id ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-700" />
+                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
                     ) : (
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5 shrink-0" />
                     )}
-                    {copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                    <span className="hidden sm:inline">
+                      {copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                    </span>
                   </button>
                 </div>
 
@@ -420,21 +436,26 @@ export default function History() {
         >
           <div className="flex w-full max-w-3xl items-center justify-between gap-3">
             <span className="truncate text-sm font-bold text-white">{zoomedPhoto.title}</span>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => triggerBlobDownload(zoomedPhoto.blob, zoomedPhoto.filename)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
+                aria-label="Tải ảnh này"
+                title="Tải ảnh này"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:px-4 sm:py-2"
               >
-                <Download className="h-3.5 w-3.5" /> Tải ảnh này
+                <Download className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Tải ảnh này</span>
               </button>
               <button
                 type="button"
                 onClick={() => setZoomedPhoto(null)}
                 aria-label="Đóng xem phóng to"
-                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white hover:text-[#171514]"
+                title="Đóng"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/15 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
               >
-                <X className="h-3.5 w-3.5" /> Đóng
+                <X className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Đóng</span>
               </button>
             </div>
           </div>

@@ -261,9 +261,11 @@ export function BoothSession({
                 type="button"
                 onClick={() => setSettingsOpen(false)}
                 aria-label="Đóng cài đặt"
-                className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                title="Đóng"
+                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
               >
-                <X className="h-3.5 w-3.5" /> Đóng
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đóng</span>
               </button>
             </div>
 
@@ -366,9 +368,13 @@ export function BoothSession({
                     <button
                       type="button"
                       onClick={() => setShowFullStrip(true)}
-                      className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
+                      aria-label="Xem khung ảnh"
+                      title="Xem khung ảnh"
+                      className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
                     >
-                      <LayoutGrid className="h-3 w-3" /> Xem khung ({totalTakenCount}/{total})
+                      <LayoutGrid className="h-3 w-3 shrink-0" />
+                      <span className="hidden sm:inline">Xem khung</span>
+                      <span className="tabular-nums">{totalTakenCount}/{total}</span>
                     </button>
 
                     {countVal > 0 && (
@@ -445,9 +451,12 @@ export function BoothSession({
                   <button
                     type="button"
                     onClick={() => setShowFullStrip(false)}
-                    className="silver-panel inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#171514]"
+                    aria-label="Quay lại màn hình chụp"
+                    title="Quay lại màn hình chụp"
+                    className="silver-panel inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
                   >
-                    <Camera className="h-3.5 w-3.5 text-[#9e1a22]" /> Quay lại màn hình chụp
+                    <Camera className="h-4 w-4 shrink-0 text-[#9e1a22] sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline">Quay lại màn hình chụp</span>
                   </button>
 
                   <div className="h-9 w-12 overflow-hidden rounded-lg bg-black ring-1 ring-white/40">
@@ -620,7 +629,7 @@ export function BoothSession({
                     unlockAudio()
                     void runSequence(indices.filter((idx) => !shots[idx]))
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
                 >
                   <Play className="size-3.5 shrink-0" />
                   <span>Chụp tự động</span>
@@ -632,7 +641,7 @@ export function BoothSession({
                     unlockAudio()
                     void runSequence([targetCell])
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
                 >
                   <Camera className="size-4 shrink-0" />
                   <span>Chụp thủ công</span>

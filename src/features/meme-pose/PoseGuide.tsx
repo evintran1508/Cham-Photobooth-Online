@@ -133,7 +133,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
                 type="button"
                 aria-label={canEdit ? 'Đổi pose' : 'Xem pose'}
                 title={canEdit ? 'Đổi pose' : 'Xem pose'}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#241718] ring-1 ring-black/10 transition hover:bg-[#f4ccd0] md:px-3 md:py-2 md:text-xs"
+                className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-[11px] font-bold text-[#241718] ring-1 ring-black/10 transition hover:bg-[#f4ccd0] sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5 md:px-3 md:py-2 md:text-xs"
                 onClick={() => {
                   setCoupleTab(isSharedCouple || isCouplePose)
                   setError('')
@@ -141,18 +141,18 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
                 }}
               >
                 <Images className="size-3.5 shrink-0" />
-                <span>{canEdit ? 'Đổi pose' : 'Xem pose'}</span>
+                <span className="hidden sm:inline">{canEdit ? 'Đổi pose' : 'Xem pose'}</span>
               </button>
             )}
             <button
               type="button"
               aria-label="Ẩn gợi ý"
               title="Ẩn gợi ý"
-              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#261819] px-2.5 py-1.5 text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-[#4e090d] md:px-3 md:py-2 md:text-xs"
+              className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#261819] text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-[#4e090d] sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5 md:px-3 md:py-2 md:text-xs"
               onClick={() => setEnabled(false)}
             >
               <EyeOff className="size-3.5 shrink-0" />
-              <span>Ẩn gợi ý</span>
+              <span className="hidden sm:inline">Ẩn gợi ý</span>
             </button>
           </div>
         </aside>
@@ -163,13 +163,13 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
           title={embedded ? 'Bật gợi ý pose' : undefined}
           className={
             embedded
-              ? 'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#4e090d] ring-1 ring-black/12 transition hover:bg-[#f4ccd0]'
+              ? 'inline-flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#4e090d] ring-1 ring-black/12 transition hover:bg-[#f4ccd0] sm:w-auto sm:px-3.5 sm:py-2'
               : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
           }
           onClick={() => setEnabled(true)}
         >
-          <Eye className="size-3.5 shrink-0" />
-          <span>Bật gợi ý pose</span>
+          <Eye className="size-4 shrink-0 sm:size-3.5" />
+          <span className={embedded ? 'hidden sm:inline' : ''}>Bật gợi ý pose</span>
         </button>
       )}
       <dialog
@@ -186,13 +186,15 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
         <button
           type="button"
           aria-label="Đóng"
-          className="ml-auto mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514]"
+          title="Đóng"
+          className="ml-auto mt-2 inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           onClick={() => {
             setPreviewId(null)
             enlarged.current?.close()
           }}
         >
-          <X className="size-3.5" /> Đóng
+          <X className="size-3.5 shrink-0" />
+          <span className="hidden sm:inline">Đóng</span>
         </button>
       </dialog>
       <dialog
@@ -204,10 +206,13 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
           <strong>{canEdit ? 'Chọn pose' : 'Xem mẫu pose'}</strong>
           <button
             type="button"
+            aria-label="Đóng"
+            title="Đóng"
             onClick={() => dialog.current?.close()}
-            className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+            className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
-            <X className="size-3.5" /> Đóng
+            <X className="size-3.5 shrink-0" />
+            <span className="hidden sm:inline">Đóng</span>
           </button>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -174,9 +174,12 @@ export default function LiveBooth() {
             <button
               type="button"
               onClick={() => nav('/setup')}
-              className="silver-panel inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+              aria-label="Đổi khung ảnh"
+              title="Đổi khung ảnh"
+              className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Đổi khung ảnh
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9e1a22]" />
+              <span className="hidden sm:inline">Đổi khung ảnh</span>
             </button>
           </div>
 
@@ -315,14 +318,14 @@ export default function LiveBooth() {
               onClick={copyLink}
               aria-label={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
               title={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-1 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:min-h-9 sm:px-3.5 sm:py-1.5"
+              className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:min-h-9 sm:px-3.5 sm:py-1.5"
             >
               {copied ? (
                 <Check className="size-3.5 shrink-0" />
               ) : (
                 <Copy className="size-3.5 shrink-0" />
               )}
-              <span>{copied ? 'Đã copy' : 'Copy link'}</span>
+              <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy link'}</span>
             </button>
           </div>
 
@@ -349,10 +352,10 @@ export default function LiveBooth() {
               onClick={unlockSpeakerAudio}
               aria-label="Bật loa"
               title="Bật loa"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#9e1a22] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#171514]"
+              className="inline-flex size-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white shadow-xs transition hover:bg-[#171514] sm:w-auto sm:px-3.5 sm:py-2"
             >
               <Volume2 className="size-4 shrink-0" />
-              <span>Bật loa</span>
+              <span className="hidden sm:inline">Bật loa</span>
             </button>
           )}
 
@@ -396,9 +399,11 @@ export default function LiveBooth() {
                 type="button"
                 onClick={() => setSettingsOpen(false)}
                 aria-label="Đóng cài đặt"
-                className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                title="Đóng"
+                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
               >
-                <X className="h-3.5 w-3.5" /> Đóng
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đóng</span>
               </button>
             </div>
 

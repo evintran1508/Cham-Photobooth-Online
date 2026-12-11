@@ -307,9 +307,12 @@ export function LiveEditorStage({
             <button
               type="button"
               onClick={onReturnToBooth}
-              className="inline-flex items-center gap-1 rounded-full bg-[#171514] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#9e1a22]"
+              aria-label="Chụp tiếp / Chụp lại"
+              title="Chụp tiếp / Chụp lại"
+              className="inline-flex size-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#171514] text-xs font-semibold text-white transition hover:bg-[#9e1a22] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Chụp tiếp / Chụp lại
+              <ArrowLeft className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden sm:inline">Chụp tiếp / Chụp lại</span>
             </button>
           )}
         </div>

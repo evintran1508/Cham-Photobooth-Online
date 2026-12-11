@@ -209,18 +209,23 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
+          aria-label="Chỉnh sửa lại"
+          title="Chỉnh sửa lại"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Chỉnh sửa lại
+          <ArrowLeft className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+          <span className="hidden sm:inline">Chỉnh sửa lại</span>
         </button>
 
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
           aria-label="Đóng"
+          title="Đóng"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
         >
-          <X className="h-4 w-4" /> Đóng
+          <X className="h-4 w-4 shrink-0" />
+          <span className="hidden sm:inline">Đóng</span>
         </button>
       </div>
 
@@ -313,9 +318,9 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 type="button"
                 disabled={downloadingPng}
                 onClick={() => void downloadStripAndCellsPng()}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb] disabled:opacity-65"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb] disabled:opacity-65"
               >
-                <Download className="h-4 w-4 text-[#ff4655]" />
+                <Download className="h-4 w-4 shrink-0 text-[#ff4655]" />
                 {downloadingPng ? 'Đang tải ảnh...' : 'Tải ảnh PNG'}
               </button>
 
@@ -323,16 +328,16 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 type="button"
                 disabled={saveState !== 'idle'}
                 onClick={() => void handleSaveToDevice()}
-                className={`inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg transition ${
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg transition ${
                   saveState === 'saved'
                     ? 'bg-emerald-700'
                     : 'bg-[#161616] hover:bg-black disabled:opacity-65'
                 }`}
               >
                 {saveState === 'saved' ? (
-                  <Check className="h-4 w-4" />
+                  <Check className="h-4 w-4 shrink-0" />
                 ) : (
-                  <Bookmark className="h-4 w-4" />
+                  <Bookmark className="h-4 w-4 shrink-0" />
                 )}
                 {saveState === 'saving'
                   ? 'Đang lưu...'
@@ -350,41 +355,52 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                     onClose()
                     nav('/history')
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/18 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/28"
+                  aria-label="Xem kho ảnh"
+                  title="Xem kho ảnh"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/18 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/28 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
                 >
-                  <Images className="h-3.5 w-3.5" /> Xem kho ảnh
+                  <Images className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Xem kho ảnh</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={copyToClipboard}
-                className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
+                aria-label={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
+                title={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="h-4 w-4 shrink-0 text-emerald-400 sm:h-3.5 sm:w-3.5" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
                 )}
-                {copied ? 'Đã sao chép' : 'Sao chép ảnh'}
+                <span className="hidden sm:inline">{copied ? 'Đã sao chép' : 'Sao chép ảnh'}</span>
               </button>
 
               {typeof navigator !== 'undefined' && 'share' in navigator && (
                 <button
                   type="button"
                   onClick={shareStrip}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
+                  aria-label="Chia sẻ"
+                  title="Chia sẻ"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
                 >
-                  <Share2 className="h-3.5 w-3.5" /> Chia sẻ
+                  <Share2 className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  <span className="hidden sm:inline">Chia sẻ</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={handleReplay}
-                className="inline-flex items-center gap-1.5 rounded-full bg-black/35 px-4 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55"
+                aria-label="Xem lại"
+                title="Xem lại"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Xem lại
+                <RotateCcw className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden sm:inline">Xem lại</span>
               </button>
             </div>
           </motion.div>

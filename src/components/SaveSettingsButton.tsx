@@ -47,9 +47,11 @@ export function SaveSettingsButton({ className = '' }: SaveSettingsButtonProps) 
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Đóng cài đặt"
-                className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white"
+                title="Đóng"
+                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
               >
-                <X className="h-3.5 w-3.5" /> Đóng
+                <X className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">Đóng</span>
               </button>
             </div>
 
