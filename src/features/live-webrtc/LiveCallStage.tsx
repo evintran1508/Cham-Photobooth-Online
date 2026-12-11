@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
-import { CaptureToolsButton, CaptureToolsSheet } from '../camera/CaptureToolsSheet'
+import { CaptureResults } from '../camera/CaptureResults'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
 
@@ -49,7 +49,6 @@ interface LiveCallStageProps {
   onStartEditing: () => void
   isMobile: boolean
   poseGuide?: ReactNode
-  tools?: ReactNode
   caption: string
 }
 
@@ -209,10 +208,8 @@ export function LiveCallStage({
   onStartEditing,
   isMobile,
   poseGuide,
-  tools,
   caption,
 }: LiveCallStageProps) {
-  const [toolsOpen, setToolsOpen] = useState(false)
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
@@ -250,8 +247,6 @@ export function LiveCallStage({
   const splitRemoteSide = role === 'host' ? 'right-0' : 'left-0'
   const turnLabel = split ? 'Cùng chụp' : isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'
 
-  if (shooting && toolsOpen) setToolsOpen(false)
-
   const selectSwapCell = (index: number) => {
     if (mobileSwapSource === null) {
       setMobileSwapSource(index)
@@ -264,23 +259,13 @@ export function LiveCallStage({
     }
   }
 
-  const captureCell = (index: number) => {
-    setToolsOpen(false)
-    onCaptureCell(index)
-  }
-
-  const captureRemaining = () => {
-    setToolsOpen(false)
-    onCaptureRemaining()
-  }
-
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
-    <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+    <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_auto] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
       {isMobile ? (
-        <div className="min-h-0 w-full">
+        <div className="mobile-capture-visual w-full">
           <MobileCapturePreview
             layout={layout}
             showStrip={showFullStripMobile}
@@ -289,7 +274,7 @@ export function LiveCallStage({
             shooting={shooting}
             activeCell={previewCell}
             hasShot={previewCell !== null && Boolean(shots[previewCell])}
-            status={allDone ? `Đã chụp ${takenCount}/${total}` : `Ô #${nextCell + 1} · ${turnLabel}`}
+            status={allDone ? `Đã chụp ${takenCount}/${total}` : `Ô ${nextCell + 1} · ${turnLabel}`}
             countVal={countVal}
             flash={flash}
             feed={
@@ -489,15 +474,61 @@ export function LiveCallStage({
 
       )}
 
+      {isMobile && (
+        <div className="capture-reference">
+          {(!showFullStripMobile || canArrangeTurns) && (
+            <div>
+              {!showFullStripMobile && (
+                <CaptureResults
+                  cells={allIndices.map((index) => {
+                    const photo = shots[index]
+                    const mine = editableIndices.includes(index)
+                    return {
+                      photo,
+                      mine,
+                      enabled: !shooting && (mobileSwapMode && canArrangeTurns || mine && (Boolean(photo) || !instantCapture)),
+                      label: mobileSwapMode ? `Đổi vị trí ô ${index + 1}` : mine
+                        ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1}`
+                        : `Ô ${index + 1} của người kia`,
+                    }
+                  })}
+                  activeCell={previewCell}
+                  selectedCell={mobileSwapMode ? mobileSwapSource : undefined}
+                  onSelect={(index) => {
+                    if (mobileSwapMode && canArrangeTurns) selectSwapCell(index)
+                    else if (shots[index]) onRetakeOwnCell(index)
+                    else if (!instantCapture) onCaptureCell(index)
+                  }}
+                />
+              )}
+              {canArrangeTurns && !shooting && (
+                <button
+                  type="button"
+                  aria-pressed={mobileSwapMode}
+                  onClick={() => {
+                    setMobileSwapMode((value) => !value)
+                    setMobileSwapSource(null)
+                  }}
+                  className="capture-swap inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-bold text-white hover:bg-white/15 aria-pressed:bg-[#ffd575] aria-pressed:text-[#281517]"
+                >
+                  {mobileSwapMode
+                    ? mobileSwapSource === null ? 'Chọn ô thứ nhất' : `Đổi ô ${mobileSwapSource + 1} với…`
+                    : 'Đổi vị trí ô'}
+                </button>
+              )}
+            </div>
+          )}
+          {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
+        </div>
+      )}
+
       <div
         role="region"
         aria-label="Điều khiển chụp"
-        className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
+        className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[6rem_minmax(0,1fr)_6rem] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
       >
         <div
-          className={`mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2 ${
-            allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
-          }`}
+          className="mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2"
         >
           <button
             type="button"
@@ -525,22 +556,16 @@ export function LiveCallStage({
         </div>
 
         <div
-          className={`mobile-capture-primary col-start-2 row-start-1 flex items-center gap-1 md:col-span-2 md:col-start-1 md:row-start-2 md:flex-wrap md:gap-2 ${
-            showShutter
-              ? 'justify-center py-1'
-              : allDone
-                ? 'justify-end md:col-span-1 md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
-                : 'md:col-span-1 md:col-start-1 md:self-start'
-          }`}
+          className="mobile-capture-primary col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-1 md:gap-2"
         >
           {showShutter ? (
-            <ShutterButton disabled={shooting} onClick={() => captureCell(nextCell)} />
+            <ShutterButton disabled={shooting} onClick={() => onCaptureCell(nextCell)} />
           ) : !allDone ? (
             <>
               <button
                 type="button"
                 disabled={shooting}
-                onClick={captureRemaining}
+                onClick={onCaptureRemaining}
                 aria-label="Chụp tự động"
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
@@ -550,7 +575,7 @@ export function LiveCallStage({
               <button
                 type="button"
                 disabled={shooting}
-                onClick={() => captureCell(nextCell)}
+                onClick={() => onCaptureCell(nextCell)}
                 aria-label="Chụp thủ công"
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
@@ -572,118 +597,16 @@ export function LiveCallStage({
           )}
         </div>
 
-        {isMobile ? (
-          <CaptureToolsButton open={toolsOpen} disabled={shooting} onOpen={() => setToolsOpen(true)} />
-        ) : !allDone && (
-          <div className={`col-start-2 row-start-1 min-w-0 justify-self-end ${showShutter ? '' : 'md:row-span-2'}`}>
-            {poseGuide}
-          </div>
-        )}
       </div>
 
-      {isMobile && (
-        <CaptureToolsSheet open={toolsOpen && !shooting} onClose={() => setToolsOpen(false)}>
-          <div className="space-y-2">
-            <h3 className="text-xs font-bold">Ảnh trong khung</h3>
-            <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
-              <div className="mx-auto flex w-max items-center gap-2 px-1">
-                {allIndices.map((i) => {
-                  const mine = editableIndices.includes(i)
-                  const isNext = !allDone && nextCell === i
-                  const thumb = shots[i]
-                  const isSwapPicked = mobileSwapSource === i
-
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={shooting || (!mobileSwapMode && (!mine || (instantCapture && !thumb)))}
-                      aria-label={mobileSwapMode ? `Đổi vị trí ô ${i + 1}` : thumb ? `Chụp lại ô ${i + 1}` : `Chụp ô ${i + 1}`}
-                      onClick={() => {
-                        if (shooting) return
-                        if (mobileSwapMode && canArrangeTurns) {
-                          selectSwapCell(i)
-                          return
-                        }
-                        if (mine) {
-                          if (thumb) {
-                            setToolsOpen(false)
-                            onRetakeOwnCell(i)
-                          } else if (!instantCapture) captureCell(i)
-                        }
-                      }}
-                      className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                        isSwapPicked
-                          ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
-                          : isNext
-                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-[#423735] ring-1 ring-black/20'
-                                : 'bg-[#3a3030] ring-1 ring-[#ffd84d]/40'
-                      }`}
-                    >
-                      {thumb ? (
-                        <>
-                          <img src={thumb} alt="" className="h-full w-full object-cover" />
-                          <span
-                            className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
-                            }`}
-                          >
-                            #{i + 1}
-                          </span>
-                        </>
-                      ) : (
-                        <div
-                          className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                            mine ? 'text-white' : 'text-[#ffd84d]'
-                          }`}
-                        >
-                          <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                        </div>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-            {canArrangeTurns && !shooting && (
-              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileSwapMode((v) => !v)
-                    setMobileSwapSource(null)
-                  }}
-                  className={`min-h-11 rounded-full px-3 text-xs font-bold transition ${
-                    mobileSwapMode
-                      ? 'bg-[#ffd84d] text-[#171514]'
-                      : 'bg-white/85 text-[#171514]'
-                  }`}
-                >
-                  {mobileSwapMode
-                    ? mobileSwapSource === null
-                      ? 'Chọn ô thứ nhất'
-                      : `Đổi ô #${mobileSwapSource + 1} với...`
-                    : 'Đổi vị trí ô'}
-                </button>
-              </div>
-            )}
-          </div>
+      {!isMobile && (
+        <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
           {!allDone && poseGuide && (
-            <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-2">
-              <h3 className="text-xs font-bold">Gợi ý tạo dáng</h3>
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs font-bold">Gợi ý tạo dáng</span>
               {poseGuide}
             </div>
           )}
-          {tools}
-        </CaptureToolsSheet>
-      )}
-
-      {!isMobile && (
-        <div className="flex flex-col items-center gap-4 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
           <div
             className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
             style={{ maxWidth: maxStripWidth }}

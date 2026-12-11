@@ -2,21 +2,40 @@ import { QrCode, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { CopyTextButton } from './CopyTextButton'
 
-export function InviteQrButton({ url, mode, className }: {
+export function InviteQrButton({ url, mode, className, preview = false }: {
   url: string
   mode: 'live' | 'relay'
   className: string
+  preview?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const [qr, setQr] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+
+  const qrNeeded = preview || open
+  useEffect(() => {
+    if (!qrNeeded) return
+    let active = true
+    import('qrcode')
+      .then(({ toDataURL }) => toDataURL(url, { width: 360, margin: 4 }))
+      .then((image) => { if (active) setQr(image) })
+      .catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [url, qrNeeded])
+
   return (
     <>
       <button ref={triggerRef} type="button" className={className} aria-haspopup="dialog" aria-label="Hiện mã QR" onClick={() => setOpen(true)}>
-        <QrCode className="size-4 shrink-0" />
-        <span>Hiện mã QR</span>
+        {preview ? (
+          qr ? <img src={qr} alt="Mã QR phòng Live" width={40} height={40} className="size-10 rounded-sm bg-white [image-rendering:pixelated]" />
+            : <QrCode className="size-5 shrink-0" />
+        ) : (
+          <><QrCode className="size-4 shrink-0" /> <span>Hiện mã QR</span></>
+        )}
       </button>
       {open && (
-        <InviteDialog url={url} mode={mode} onClose={() => {
+        <InviteDialog url={url} mode={mode} qr={qr} error={error} onClose={() => {
           setOpen(false)
           triggerRef.current?.focus()
         }} />
@@ -25,30 +44,21 @@ export function InviteQrButton({ url, mode, className }: {
   )
 }
 
-function InviteDialog({ url, mode, onClose }: {
+function InviteDialog({ url, mode, qr, error, onClose }: {
   url: string
   mode: 'live' | 'relay'
+  qr: string | null
+  error: boolean
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const [qr, setQr] = useState<string | null>(null)
-  const [error, setError] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-
-  useEffect(() => {
-    let active = true
-    import('qrcode')
-      .then(({ toDataURL }) => toDataURL(url, { width: 360, margin: 4 }))
-      .then((image) => { if (active) setQr(image) })
-      .catch(() => { if (active) setError(true) })
-    return () => { active = false }
-  }, [url])
 
   const close = () => {
     dialogRef.current?.close()

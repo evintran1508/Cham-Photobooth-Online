@@ -13,7 +13,6 @@ import {
   Volume2,
   VolumeX,
   Wifi,
-  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -24,7 +23,7 @@ import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
 import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoom'
-import { CaptureToolsSheet } from '../features/camera/CaptureToolsSheet'
+import { CaptureSettingsDialog } from '../features/camera/CaptureSettingsDialog'
 import { PoseGuide } from '../features/meme-pose/PoseGuide'
 import { cellCount, getLayout } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
@@ -36,24 +35,6 @@ const EDITOR_ROLE_OPTIONS: Array<{ id: EditorRole; label: string }> = [
   { id: 'guest', label: 'Bạn mời' },
   { id: 'both', label: 'Cả hai' },
 ]
-
-function MobileRoomCode({ connected, children }: { connected: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <button type="button" aria-haspopup="dialog" aria-expanded={open}
-        aria-label={connected ? '2/2 · Đã vào phòng, xem mã phòng' : '1/2 · Chờ bạn, mời bạn vào phòng'}
-        onClick={() => setOpen(true)}
-        className="min-h-11 justify-self-start px-1 text-left text-[11px] font-bold leading-tight"
-      >
-        {connected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
-      </button>
-      <CaptureToolsSheet title="Mã phòng" open={open} onClose={() => setOpen(false)}>
-        {children}
-      </CaptureToolsSheet>
-    </>
-  )
-}
 
 export default function LiveBooth() {
   const { roomId: paramRoomId } = useParams()
@@ -319,24 +300,28 @@ export default function LiveBooth() {
   const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
   const roomCode = (
-    <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#171514] p-1 pl-3 text-white sm:pl-4">
-      <span className="select-all font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base lg:text-lg">
-        {live.roomId}
-      </span>
+    <div className={`flex min-w-0 items-center gap-1.5 ${compactCapture ? '' : 'rounded-xl bg-[#171514] py-1 pl-3 text-white'}`}>
+      <div className="min-w-0 flex-1">
+        {compactCapture && <span className="block text-[10px] font-semibold text-[#5a3538]">Mã phòng</span>}
+        <span className="select-all whitespace-nowrap font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base">
+          {live.roomId}
+        </span>
+      </div>
       <CopyTextButton
         key={live.roomId}
         value={live.roomId}
         subject="mã phòng"
-        className="grid size-9 shrink-0 place-items-center rounded-full bg-[#9e1a22] transition hover:bg-white hover:text-[#171514]"
+        className={`grid size-11 shrink-0 place-items-center rounded-lg transition ${compactCapture ? 'bg-white text-[#831720] hover:bg-[#f7dad9]' : 'bg-[#9e1a22] hover:bg-white hover:text-[#171514]'}`}
       />
-      {!live.peerConnected && (
-        <InviteQrButton
-          key={inviteUrl}
-          url={inviteUrl}
-          mode="live"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold hover:bg-white/15"
-        />
-      )}
+      <InviteQrButton
+        key={inviteUrl}
+        url={inviteUrl}
+        mode="live"
+        preview={compactCapture}
+        className={compactCapture
+          ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-white text-[#831720] hover:bg-[#f7dad9]'
+          : 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold hover:bg-white/15'}
+      />
     </div>
   )
 
@@ -505,23 +490,32 @@ export default function LiveBooth() {
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Compact Single-Row Top Room Bar */}
       {compactCapture ? (
-        <div className="silver-panel grid w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-b-xl px-2">
-          <MobileRoomCode key={`${live.roomId}:${live.peerConnected}`} connected={live.peerConnected}>
-            {roomCode}
-          </MobileRoomCode>
-          <span className="font-editorial text-2xl font-bold">Live</span>
-          <div className="flex items-center justify-self-end gap-1">
-            {speakerBlocked && live.remoteStream && (
-              <button type="button" aria-label="Bật loa" onClick={unlockSpeakerAudio}
-                className="grid size-11 place-items-center rounded-full bg-[#9e1a22] text-white">
-                <Volume2 className="size-4" />
+        <div className="silver-panel capture-live-header w-full shrink-0 rounded-b-xl px-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
+            <div className="flex min-w-0 items-center">
+              <span className="text-[11px] leading-tight font-bold" role="status">
+                {live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
+              </span>
+              {speakerBlocked && live.remoteStream && (
+                <button type="button" aria-label="Bật loa" onClick={unlockSpeakerAudio}
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-[#9e1a22] hover:bg-white">
+                  <Volume2 className="size-4" />
+                </button>
+              )}
+            </div>
+            <span className="font-editorial text-2xl font-bold">Live</span>
+            <div className="flex items-center justify-self-end gap-0.5">
+              <button type="button" aria-label="Cài đặt phòng" aria-haspopup="dialog" aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen(true)} className="grid size-11 place-items-center rounded-lg hover:bg-white">
+                <Settings className="size-5" />
               </button>
-            )}
-            <button type="button" aria-label="Thoát phòng" onClick={handleLeaveRoom}
-              className="grid size-11 place-items-center rounded-full text-[#9e1a22]">
-              <LogOut className="size-4" />
-            </button>
+              <button type="button" aria-label="Thoát phòng" onClick={handleLeaveRoom}
+                className="grid size-11 place-items-center rounded-lg text-[#9e1a22] hover:bg-white">
+                <LogOut className="size-4" />
+              </button>
+            </div>
           </div>
+          <div className="capture-live-invite border-t border-black/10 px-1 py-1">{roomCode}</div>
         </div>
       ) : (
       <div className="silver-panel grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
@@ -594,35 +588,10 @@ export default function LiveBooth() {
       )}
 
 
-      {/* Settings Gear Modal */}
-      {settingsOpen && !compactCapture && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSettingsOpen(false)
-          }}
-        >
-          <div className="silver-panel max-h-[90dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-2xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-black/10 pb-3">
-              <div className="flex items-center gap-2 text-base font-bold text-[#171514]">
-                <Settings className="h-4.5 w-4.5 text-[#9e1a22]" />
-                Cài đặt phòng
-              </div>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                aria-label="Đóng cài đặt"
-                title="Đóng"
-                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
-              >
-                <X className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Đóng</span>
-              </button>
-            </div>
-
-            {roomSettings}
-          </div>
-        </div>
+      {settingsOpen && (
+        <CaptureSettingsDialog title="Cài đặt phòng" onClose={() => setSettingsOpen(false)}>
+          {roomSettings}
+        </CaptureSettingsDialog>
       )}
 
       {live.peerConnected &&
@@ -631,7 +600,7 @@ export default function LiveBooth() {
         !live.hasTurn && (
           <div className="silver-panel flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-xs font-semibold text-amber-950">
             <AlertTriangle className="h-4 w-4 shrink-0 text-[#9e1a22]" />
-            <span>{compactCapture ? 'Đang dùng ảnh dự phòng. Mở Công cụ để kết nối lại.' : 'Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ TURN trên Vercel.'}</span>
+            <span>{compactCapture ? 'Đang dùng ảnh dự phòng. Mở cài đặt để kết nối lại.' : 'Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ TURN trên Vercel.'}</span>
           </div>
         )}
 
@@ -699,11 +668,10 @@ export default function LiveBooth() {
               shooting={live.shooting}
               shared
               embedded
-              promptOnMount={!isMobile}
+              promptOnMount={false}
               onChange={live.role === 'host' ? (posePlan) => live.updateRoomSettings({ posePlan }) : undefined}
             />
           }
-          tools={roomSettings}
           isMobile={isMobile}
           caption={caption}
         />

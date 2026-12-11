@@ -101,14 +101,14 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           aria-label="Gợi ý tạo dáng"
           className={
             embedded
-              ? 'flex min-w-0 items-center justify-end gap-2'
+              ? 'capture-pose flex shrink-0 items-center justify-end gap-1 rounded-lg bg-[#281517] p-1 text-white'
               : 'sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-start justify-center gap-2 sm:top-[4.75rem]'
           }
         >
           <button
             type="button"
             aria-label="Xem ảnh mẫu lớn"
-            className="min-w-0"
+            className="relative min-w-0"
             onClick={() => {
               setPreviewId(null)
               enlarged.current?.showModal()
@@ -123,10 +123,11 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
               }
               className={
                 embedded
-                  ? 'block h-[clamp(4rem,12dvh,5.5rem)] w-[min(24vw,6.5rem)] max-w-full object-contain md:h-[clamp(5.25rem,13dvh,7.5rem)] md:w-[clamp(6rem,11vw,9rem)] lg:h-[clamp(6.25rem,15dvh,8.75rem)] lg:w-[clamp(7.5rem,13vw,11rem)]'
+                  ? 'block h-12 w-14 rounded-md object-contain md:h-14 md:w-20'
                   : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
               }
             />
+            {embedded && <span className="capture-pose-caption absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 px-1 py-0.5 text-[9px] leading-none font-bold text-white">Tạo dáng</span>}
           </button>
           <div className="flex shrink-0 flex-col gap-1.5">
             {!shooting && (
@@ -134,7 +135,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
                 type="button"
                 aria-label={canEdit ? 'Đổi pose' : 'Xem pose'}
                 title={canEdit ? 'Đổi pose' : 'Xem pose'}
-                className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-[11px] font-bold text-[#241718] ring-1 ring-black/10 transition hover:bg-[#f4ccd0] sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5 md:px-3 md:py-2 md:text-xs"
+                className="capture-pose-action inline-flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-bold text-white hover:bg-white/15 md:w-auto md:px-2.5"
                 onClick={() => {
                   setCoupleTab(isSharedCouple || isCouplePose)
                   setError('')
@@ -142,35 +143,25 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
                 }}
               >
                 <Images className="size-3.5 shrink-0" />
-                <span className="hidden sm:inline">{canEdit ? 'Đổi pose' : 'Xem pose'}</span>
+                <span className="hidden md:inline">{canEdit ? 'Đổi pose' : 'Xem pose'}</span>
               </button>
             )}
-            <button
-              type="button"
-              aria-label="Ẩn gợi ý"
-              title="Ẩn gợi ý"
-              className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#261819] text-[11px] font-bold text-white ring-1 ring-white/25 transition hover:bg-[#4e090d] sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5 md:px-3 md:py-2 md:text-xs"
-              onClick={() => setEnabled(false)}
-            >
-              <EyeOff className="size-3.5 shrink-0" />
-              <span className="hidden sm:inline">Ẩn gợi ý</span>
-            </button>
           </div>
         </aside>
       ) : (
         <button
           type="button"
-          aria-label="Bật gợi ý pose"
-          title={embedded ? 'Bật gợi ý pose' : undefined}
+          aria-label="Bật gợi ý tạo dáng"
+          title="Bật gợi ý tạo dáng"
           className={
             embedded
-              ? 'inline-flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#4e090d] ring-1 ring-black/12 transition hover:bg-[#f4ccd0] sm:w-auto sm:px-3.5 sm:py-2'
+              ? 'inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#281517] px-1.5 text-[11px] font-bold text-white hover:bg-[#482427]'
               : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
           }
           onClick={() => setEnabled(true)}
         >
           <Eye className="size-4 shrink-0 sm:size-3.5" />
-          <span className={embedded ? 'hidden sm:inline' : ''}>Bật gợi ý pose</span>
+          <span>Tạo dáng</span>
         </button>
       )}
       <dialog
@@ -184,11 +175,19 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           alt="Ảnh mẫu tạo dáng phóng lớn"
           className="block h-auto max-h-[84dvh] w-auto max-w-full"
         />
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => {
+            enlarged.current?.close()
+            dialog.current?.close()
+            setEnabled(false)
+          }} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-bold hover:bg-white/15">
+            <EyeOff className="size-4" /> Ẩn gợi ý
+          </button>
         <button
           type="button"
           aria-label="Đóng"
           title="Đóng"
-          className="ml-auto mt-2 inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+          className="ml-auto inline-flex min-h-11 size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           onClick={() => {
             setPreviewId(null)
             enlarged.current?.close()
@@ -197,6 +196,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           <X className="size-3.5 shrink-0" />
           <span className="hidden sm:inline">Đóng</span>
         </button>
+        </div>
       </dialog>
       <dialog
         ref={dialog}

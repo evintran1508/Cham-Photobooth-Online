@@ -148,7 +148,7 @@ export const useBooth = create<BoothState>((set) => {
     caption: initial.caption ?? DEFAULT_STRIP_CAPTION,
     soundEnabled: initial.soundEnabled ?? true,
     autoSave: initial.autoSave ?? true,
-    poseGuideEnabled: initial.memePose?.enabled ?? false,
+    poseGuideEnabled: initial.memePose?.enabled ?? true,
 
     setLayout: (layoutId) =>
       update(() => {

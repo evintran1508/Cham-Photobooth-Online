@@ -37,6 +37,7 @@ export function MobileCapturePreview({
   const viewfinderRef = useRef<HTMLDivElement>(null)
   const cell = activeCell === null ? undefined : layout.cells[activeCell]
   const tallestCell = Math.max(...layout.cells.map(({ h }) => h))
+  const stripWidth = `max(0px, calc((100cqh - 44px) * ${layout.width / tallestCell}))`
 
   useEffect(() => {
     if (!showStrip || !cell) return
@@ -60,21 +61,22 @@ export function MobileCapturePreview({
   }, [showStrip, cell])
 
   return (
-    <div className="grid size-full min-h-0 place-items-center [container-type:size]">
-      <div className="grid max-h-full w-full grid-rows-[44px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[#190e10]"
-        style={{ maxWidth: `max(240px, calc((100cqh - 44px) * ${showStrip ? layout.width / tallestCell : 4 / 3}))` }}
+    <div className="capture-viewfinder grid size-full min-h-0 place-items-center [container-type:size]">
+      <div className={`grid max-h-full w-full grid-rows-[44px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[#190e10] ${showStrip ? '' : 'capture-viewfinder-large h-full'}`}
+        style={showStrip ? { maxWidth: `max(270px, ${stripWidth})` } : undefined}
       >
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_44px] items-center gap-1 text-white">
-          <button
-            type="button"
-            aria-label={showStrip ? 'Chuyển sang Cam lớn' : 'Chuyển sang Theo khung'}
-            onClick={() => onChangeView(!showStrip)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[11px] font-bold hover:bg-white/15"
-          >
-            {showStrip ? <LayoutGrid className="size-4" /> : <Camera className="size-4" />}
-            {showStrip ? 'Theo khung' : 'Cam lớn'}
-          </button>
-          <span className="truncate text-center text-[11px] font-bold" role="status">{status}</span>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_44px] items-center gap-1 px-1 text-white">
+          <div role="group" aria-label="Chế độ xem" className="flex items-center gap-0.5">
+            <button type="button" aria-pressed={!showStrip} onClick={() => onChangeView(false)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-[11px] font-bold aria-pressed:bg-white/15">
+              <Camera className="size-3.5" /> Cam lớn
+            </button>
+            <button type="button" aria-pressed={showStrip} onClick={() => onChangeView(true)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-[11px] font-bold aria-pressed:bg-white/15">
+              <LayoutGrid className="size-3.5" /> Theo khung
+            </button>
+          </div>
+          <span className="text-center text-[11px] leading-tight font-bold" role="status">{status}</span>
           <button
             type="button"
             disabled={shooting}
@@ -89,11 +91,11 @@ export function MobileCapturePreview({
         <div
           ref={viewportRef}
           className={`mx-auto min-h-0 w-full ${showStrip ? 'overflow-y-auto' : 'overflow-hidden'}`}
-          style={showStrip ? undefined : { maxWidth: 'max(0px, calc((100cqh - 44px) * 4 / 3))' }}
+          style={showStrip ? { maxWidth: stripWidth } : undefined}
         >
           <div
-            className={`relative w-full overflow-hidden ${showStrip ? 'bg-white' : 'bg-[#1a1817]'}`}
-            style={{ aspectRatio: showStrip ? `${layout.width} / ${layout.height}` : '4 / 3' }}
+            className={`relative w-full overflow-hidden ${showStrip ? 'bg-white' : 'h-full bg-[#1a1817]'}`}
+            style={showStrip ? { aspectRatio: `${layout.width} / ${layout.height}` } : undefined}
           >
             {showStrip && children}
             <div

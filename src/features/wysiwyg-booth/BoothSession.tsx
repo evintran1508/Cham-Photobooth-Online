@@ -23,7 +23,8 @@ import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sou
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
-import { CaptureToolsButton, CaptureToolsSheet } from '../camera/CaptureToolsSheet'
+import { CaptureResults } from '../camera/CaptureResults'
+import { CaptureSettingsDialog } from '../camera/CaptureSettingsDialog'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import { PoseGuide } from '../meme-pose/PoseGuide'
 import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
@@ -236,7 +237,7 @@ export function BoothSession({
       shooting={shooting}
       shared={Boolean(relayFirstCells)}
       embedded
-      promptOnMount={!isMobile}
+      promptOnMount={false}
       onChange={setRounds}
     />
   )
@@ -263,15 +264,17 @@ export function BoothSession({
         </span>
 
         <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
-          {!isMobile && <button
+          <button
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt chụp"
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
             title="Cài đặt chụp"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
             <Settings className="size-4" />
-          </button>}
+          </button>
 
           {onExit && (
             <button
@@ -291,35 +294,10 @@ export function BoothSession({
         </div>
       </div>
 
-      {/* Settings Gear Modal */}
-      {settingsOpen && !isMobile && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSettingsOpen(false)
-          }}
-        >
-          <div className="silver-panel max-h-[90dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-2xl p-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-black/10 pb-3">
-              <div className="flex items-center gap-2 text-base font-bold text-[#171514]">
-                <Settings className="h-4.5 w-4.5 text-[#9e1a22]" />
-                Cài đặt chụp
-              </div>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                aria-label="Đóng cài đặt"
-                title="Đóng"
-                className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
-              >
-                <X className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline">Đóng</span>
-              </button>
-            </div>
-
-            {settings}
-          </div>
-        </div>
+      {settingsOpen && (
+        <CaptureSettingsDialog title="Cài đặt chụp" onClose={() => setSettingsOpen(false)}>
+          {settings}
+        </CaptureSettingsDialog>
       )}
 
       {cameraError && (
@@ -330,9 +308,9 @@ export function BoothSession({
       )}
 
       {/* Main Capture Grid matching LiveCallStage */}
-      <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+      <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_auto] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
         {isMobile ? (
-          <div className="min-h-0 w-full">
+          <div className="mobile-capture-visual w-full">
             <MobileCapturePreview
               layout={layout}
               showStrip={showFullStrip}
@@ -454,16 +432,39 @@ export function BoothSession({
           </div>
         )}
 
+        {isMobile && (
+          <div className="capture-reference">
+            {!showFullStrip && (
+              <CaptureResults
+                cells={allIndices.map((index) => {
+                  const mine = indices.includes(index)
+                  const photo = shots[index]
+                  return {
+                    photo,
+                    mine,
+                    enabled: mine && !shooting,
+                    label: mine ? `${photo ? 'Chụp lại' : 'Chọn'} ô ${index + 1}` : `${otherOwnerLabel}, ô ${index + 1}`,
+                  }
+                })}
+                activeCell={activeCell}
+                onSelect={(index) => {
+                  if (shots[index]) handleRetakeCell(index)
+                  else setSelectedCell(index)
+                }}
+              />
+            )}
+            {poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
+          </div>
+        )}
+
         {/* Bottom Control Dock */}
         <div
           role="region"
           aria-label="Điều khiển chụp"
-          className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
+          className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[3rem_minmax(0,1fr)_3rem] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
         >
           <div
-            className={`mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2 ${
-              !shooting && allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
-            }`}
+            className="mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2"
           >
             {!isMobile && (
               <button
@@ -479,13 +480,7 @@ export function BoothSession({
           </div>
 
           <div
-            className={`mobile-capture-primary col-start-2 row-start-1 flex items-center gap-1 md:col-span-2 md:col-start-1 md:row-start-2 md:flex-wrap md:gap-2 ${
-              showShutter
-                ? 'justify-center py-1'
-                : !shooting && allDone
-                  ? 'justify-end md:col-span-1 md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
-                  : 'md:col-span-1 md:col-start-1 md:self-start'
-            }`}
+            className="mobile-capture-primary col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-1 md:gap-2"
           >
             {showShutter && (
               <ShutterButton
@@ -563,87 +558,17 @@ export function BoothSession({
             )}
           </div>
 
-          {isMobile ? (
-            <CaptureToolsButton open={settingsOpen} disabled={shooting} onOpen={() => setSettingsOpen(true)} />
-          ) : poseGuide && (
-            <div className={`col-start-2 row-start-1 min-w-0 justify-self-end ${showShutter ? '' : 'md:row-span-2'}`}>
-              {poseGuide}
-            </div>
-          )}
         </div>
-
-        {isMobile && (
-          <CaptureToolsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
-            <div className="space-y-2">
-              <h3 className="text-xs font-bold">Ảnh trong khung</h3>
-              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
-                <div className="mx-auto flex w-max items-center gap-2 px-1">
-                  {allIndices.map((i) => {
-                    const mine = indices.includes(i)
-                    const isNext = !allDone && targetCell === i
-                    const thumb = shots[i]
-
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        disabled={!mine || shooting}
-                        aria-label={thumb ? `Chụp lại ô ${i + 1}` : `Chọn ô ${i + 1}`}
-                        onClick={() => {
-                          if (!mine || shooting) return
-                          if (thumb) handleRetakeCell(i)
-                          else setSelectedCell(i)
-                          setSettingsOpen(false)
-                        }}
-                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                          isNext
-                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-[#423735] ring-1 ring-black/20'
-                                : 'cursor-default bg-[#3a3030] ring-1 ring-[#ffd84d]/40'
-                        }`}
-                      >
-                        {thumb ? (
-                          <>
-                            <img src={thumb} alt="" className="h-full w-full object-cover" />
-                            <span
-                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
-                                mine ? 'text-white' : 'text-[#ffd84d]'
-                              }`}
-                            >
-                              #{i + 1}
-                            </span>
-                          </>
-                        ) : (
-                          <div
-                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
-                            }`}
-                          >
-                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-            {poseGuide && (
-              <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-2">
-                <h3 className="text-xs font-bold">Gợi ý tạo dáng</h3>
-                {poseGuide}
-              </div>
-            )}
-            {settings}
-          </CaptureToolsSheet>
-        )}
 
         {/* Desktop Right Sticky Strip */}
         {!isMobile && (
-          <div className="flex flex-col items-center gap-4 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+          <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+            {poseGuide && (
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="text-xs font-bold">Gợi ý tạo dáng</span>
+                {poseGuide}
+              </div>
+            )}
             <div
               className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
               style={{ maxWidth: maxStripWidth }}
