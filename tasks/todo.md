@@ -1,4 +1,4 @@
-# Công việc cải thiện tải ảnh và chụp ngay
+# Công việc cải thiện tải ảnh, chụp ngay và mời bạn bằng mã QR
 
 Các mục bên dưới dành cho giai đoạn triển khai [kế hoạch](plan.md). Sau mỗi nhóm, chạy `npm run lint`, `npm test` và `npm run build`.
 
@@ -38,6 +38,26 @@ Phụ thuộc mục 3. Phạm vi vừa, gồm `Setup.tsx`, `BoothSession.tsx`, `
 - [ ] Thử chụp từng tấm, chụp lại và chụp tự động trong các chế độ có hỗ trợ. Khi tắt, không xuất hiện số đếm hay tiếng bíp. Không chụp trùng hoặc bỏ ô. Live vẫn đồng bộ.
 - [ ] Thử lại 3, 5, 10 giây với âm thanh bật và tắt. Kiểm tra phiên cũ và người dùng mới.
 
-### Mốc nghiệm thu
+### Mốc kiểm tra chụp ngay
 
 - [ ] Chạy ba lệnh kiểm tra. Chụp một bộ khi tắt đếm ngược, đổi thứ tự ảnh, xuất ảnh và tải lại từ Kho ảnh trên điện thoại. Đối chiếu đủ ảnh ở cả hai lần.
+
+## 5. Hiện mã QR và liên kết mời trong Live
+
+Độc lập với mục 1–4. Phạm vi vừa, gồm `src/pages/LiveBooth.tsx`, hộp thoại dùng chung `src/components/InviteDialog.tsx`, kiểm thử và hai tệp quản lý gói nếu cần thêm thư viện tạo QR.
+
+- [ ] Thêm “Hiện mã QR” cạnh nút sao chép nhanh khi phòng đang chờ bạn. Mở hộp thoại và đối chiếu nội dung QR, đường dẫn hiển thị và nội dung sao chép từ cả hai nút với URL đầy đủ của `/live/{roomId}`.
+- [ ] Kiểm tra dấu tích sau khi sao chép thành công, thao tác chọn liên kết khi bị từ chối quyền và khả năng sao chép khi tạo QR lỗi. Thử đóng bằng × và Escape, kiểm tra tiêu điểm, camera và kết nối.
+- [ ] Dùng máy thứ hai quét để vào phòng. Kiểm tra hộp thoại đóng khi đủ người, hai máy chụp được cùng nhau và mã đổi đúng khi tạo phòng mới. Thử lại cách nhập mã phòng.
+
+## 6. Dùng cùng hộp thoại cho Relay
+
+Phụ thuộc mục 5. Phạm vi nhỏ, gồm `src/pages/Share.tsx` và kiểm thử lời mời Relay.
+
+- [ ] Sau lượt chụp đầu, mở “Hiện mã QR” bên cạnh “Sao chép link mời”. Kiểm tra liên kết hiện trên màn hình, nội dung sao chép và QR cùng trỏ đến URL đầy đủ của `/join/{id}`. Giữ thông tin thời hạn 7 ngày.
+- [ ] Quét trên máy khác, xác nhận đúng ảnh và ô trống rồi chụp tiếp. Để hộp thoại phía người gửi mở trong lúc thử và kiểm tra nó tự đóng khi phiên hoàn tất.
+- [ ] Thử phiên đã hoàn tất, hết hạn hoặc không tồn tại. Không hiện lời mời mới và giữ nguyên thông báo hoặc bước tiếp theo của phiên.
+
+### Mốc nghiệm thu lời mời
+
+- [ ] Chạy ba lệnh kiểm tra. Thử cả hai chế độ trên điện thoại và máy tính với địa chỉ truy cập được từ thiết bị thứ hai. Kiểm tra ở chiều rộng 320 px, liên kết dài và màn hình ngang. Dùng camera iPhone và Android quét mã thực tế, sau đó thử mở liên kết sao chép trong phiên tương đương.
