@@ -225,6 +225,12 @@ main > section:has(> .mobile-capture-room) {
     flex: none;
   }
 
+  .mobile-capture-room .capture-turns-reference {
+    min-height: 0;
+    justify-content: safe end;
+    overflow-y: auto;
+  }
+
   .mobile-capture-room .capture-viewfinder-large {
     max-width: calc(100cqh * 1.7);
   }

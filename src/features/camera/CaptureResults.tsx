@@ -5,6 +5,7 @@ export interface CaptureResult {
   mine: boolean
   enabled: boolean
   label: string
+  ownerLabel?: string
 }
 
 export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
@@ -28,7 +29,7 @@ export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
 
   return (
     <div ref={railRef} role="group" aria-label="Ảnh trong khung" className="capture-result-rail flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1">
-      {cells.map(({ photo, mine, enabled, label }, index) => {
+      {cells.map(({ photo, mine, enabled, label, ownerLabel }, index) => {
         const active = index === activeCell
         const selected = index === selectedCell
 
@@ -47,8 +48,11 @@ export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
             } ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`}
           >
             {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-            <span className={photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>
+            <span className={ownerLabel
+              ? 'absolute right-0 bottom-0 left-0 flex flex-col items-center bg-black/80 px-0.5 py-0.5 leading-tight'
+              : photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>
               {index + 1}
+              {ownerLabel && <span className="whitespace-nowrap text-[9px]">{ownerLabel}</span>}
             </span>
           </button>
         )

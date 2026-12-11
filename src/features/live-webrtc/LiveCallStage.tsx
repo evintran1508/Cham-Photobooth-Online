@@ -14,6 +14,7 @@ import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
+import { MobileTurnOrder } from './MobileTurnOrder'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
 
@@ -41,6 +42,7 @@ interface LiveCallStageProps {
   flash: boolean
   editableIndices: number[]
   canArrangeTurns: boolean
+  arrangeOwner: string
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
   onRetakeOwnCell: (cellIndex: number) => void
@@ -200,6 +202,7 @@ export function LiveCallStage({
   flash,
   editableIndices,
   canArrangeTurns,
+  arrangeOwner,
   onCaptureCell,
   onCaptureRemaining,
   onRetakeOwnCell,
@@ -214,8 +217,9 @@ export function LiveCallStage({
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
-  const [mobileSwapMode, setMobileSwapMode] = useState(false)
-  const [mobileSwapSource, setMobileSwapSource] = useState<number | null>(null)
+  const [turnOrderOpen, setTurnOrderOpen] = useState(false)
+
+  if (shooting && turnOrderOpen) setTurnOrderOpen(false)
 
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
@@ -248,17 +252,10 @@ export function LiveCallStage({
   const splitRemoteSide = role === 'host' ? 'right-0' : 'left-0'
   const turnLabel = split ? 'Cùng chụp' : isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'
 
-  const selectSwapCell = (index: number) => {
-    if (mobileSwapSource === null) {
-      setMobileSwapSource(index)
-    } else if (mobileSwapSource === index) {
-      setMobileSwapSource(null)
-    } else {
-      onSwapCells(mobileSwapSource, index)
-      setMobileSwapSource(null)
-      setMobileSwapMode(false)
-    }
-  }
+  const turnCells = allIndices.map((index) => {
+    const mine = editableIndices.includes(index)
+    return { mine, owner: split ? 'Cả hai' : mine ? 'Bạn' : 'Bạn kia', photo: shots[index] }
+  })
 
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
@@ -339,11 +336,11 @@ export function LiveCallStage({
             {layout.cells.map((cell, i) => {
               const mine = editableIndices.includes(i)
               const shot = shots[i]
-              const isSwapPicked = mobileSwapSource === i
+              const owner = turnCells[i].owner
               return (
                 <div
                   key={i}
-                  className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${isSwapPicked ? 'z-30 ring-2 ring-[#ffd84d]' : ''}`}
+                  className="absolute overflow-hidden rounded bg-[#23201e] select-none"
                   style={cellPositionPercent(layout, cell)}
                 >
                   {shot ? (
@@ -356,7 +353,7 @@ export function LiveCallStage({
                       >
                         #{i + 1}
                       </span>
-                      {mine && !mobileSwapMode && (
+                      {mine && (
                         <button
                           type="button"
                           disabled={shooting}
@@ -378,14 +375,10 @@ export function LiveCallStage({
                       <span className="text-sm font-bold">#{i + 1}</span>
                     </div>
                   )}
-                  {mobileSwapMode && canArrangeTurns && !shooting && (
-                    <button
-                      type="button"
-                      aria-label={`Đổi vị trí ô ${i + 1}`}
-                      aria-pressed={isSwapPicked}
-                      onClick={() => selectSwapCell(i)}
-                      className="absolute inset-0 z-10 rounded focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ffd84d]"
-                    />
+                  {(!shooting || previewCell !== i) && (
+                    <span className={`pointer-events-none absolute bottom-0 left-0 z-30 rounded-tr bg-black/80 px-1 py-0.5 text-[9px] leading-tight font-bold ${mine ? 'text-white' : 'text-[#ffd84d]'}`}>
+                      {owner}
+                    </span>
                   )}
                 </div>
               )
@@ -476,51 +469,55 @@ export function LiveCallStage({
       )}
 
       {isMobile && (
-        <div className="capture-reference">
-          {(!showFullStripMobile || canArrangeTurns) && (
-            <div>
-              {!showFullStripMobile && (
-                <CaptureResults
-                  cells={allIndices.map((index) => {
-                    const photo = shots[index]
-                    const mine = editableIndices.includes(index)
-                    return {
-                      photo,
-                      mine,
-                      enabled: !shooting && (mobileSwapMode && canArrangeTurns || mine && (Boolean(photo) || !instantCapture)),
-                      label: mobileSwapMode ? `Đổi vị trí ô ${index + 1}` : mine
-                        ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1}`
-                        : `Ô ${index + 1} của người kia`,
-                    }
-                  })}
-                  activeCell={previewCell}
-                  selectedCell={mobileSwapMode ? mobileSwapSource : undefined}
-                  onSelect={(index) => {
-                    if (mobileSwapMode && canArrangeTurns) selectSwapCell(index)
-                    else if (shots[index]) onRetakeOwnCell(index)
-                    else if (!instantCapture) onCaptureCell(index)
-                  }}
-                />
-              )}
-              {canArrangeTurns && !shooting && (
-                <button
-                  type="button"
-                  aria-pressed={mobileSwapMode}
-                  onClick={() => {
-                    setMobileSwapMode((value) => !value)
-                    setMobileSwapSource(null)
-                  }}
-                  className="capture-swap inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-bold text-white hover:bg-white/15 aria-pressed:bg-[#ffd575] aria-pressed:text-[#281517]"
-                >
-                  {mobileSwapMode
-                    ? mobileSwapSource === null ? 'Chọn ô thứ nhất' : `Đổi ô ${mobileSwapSource + 1} với…`
-                    : 'Đổi vị trí ô'}
-                </button>
-              )}
+        <div className="capture-reference capture-turns-reference">
+          <div className="space-y-0.5">
+            {!showFullStripMobile && (
+              <CaptureResults
+                cells={turnCells.map(({ photo, mine, owner }, index) => ({
+                  photo,
+                  mine,
+                  ownerLabel: owner,
+                  enabled: !shooting && mine && (Boolean(photo) || !instantCapture),
+                  label: mine
+                    ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1} · ${owner}`
+                    : `Ô ${index + 1} · ${owner}`,
+                }))}
+                activeCell={previewCell}
+                onSelect={(index) => {
+                  if (shots[index]) onRetakeOwnCell(index)
+                  else if (!instantCapture) onCaptureCell(index)
+                }}
+              />
+            )}
+            <div className="flex flex-wrap items-center gap-x-2">
+              <span className="text-[11px] leading-tight font-medium">
+                {split ? 'Cả hai chụp cùng nhau' : <>Chữ trắng là bạn, <span className="text-[#ffd84d]">chữ vàng là bạn kia.</span></>}
+              </span>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={turnOrderOpen}
+                disabled={shooting}
+                onClick={() => setTurnOrderOpen(true)}
+                className="capture-swap inline-flex min-h-11 items-center rounded-lg bg-[#40171a] px-2.5 font-bold text-white hover:bg-[#57252a] disabled:opacity-60"
+              >
+                {canArrangeTurns ? 'Đổi vị trí lượt chụp' : 'Xem lượt chụp'}
+              </button>
             </div>
-          )}
+          </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
         </div>
+      )}
+
+      {isMobile && turnOrderOpen && !shooting && (
+        <MobileTurnOrder
+          key={`${layout.id}:${canArrangeTurns}`}
+          cells={turnCells}
+          canArrange={canArrangeTurns}
+          arrangeOwner={arrangeOwner}
+          onSwap={onSwapCells}
+          onClose={() => setTurnOrderOpen(false)}
+        />
       )}
 
       <CaptureDock

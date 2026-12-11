@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
-export function CaptureSettingsDialog({ title, onClose, children }: {
+export function CaptureSettingsDialog({ title, onClose, children, closeLabel = 'Đóng cài đặt' }: {
   title: string
   onClose: () => void
   children: ReactNode
+  closeLabel?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -28,7 +29,7 @@ export function CaptureSettingsDialog({ title, onClose, children }: {
       <div className="silver-panel flex max-h-[min(85dvh,38rem)] flex-col overflow-hidden rounded-2xl">
         <header className="flex shrink-0 items-center justify-between border-b border-black/10 px-4 py-1.5">
           <h2 className="font-display text-base font-bold">{title}</h2>
-          <button type="button" autoFocus aria-label="Đóng cài đặt" onClick={onClose}
+          <button type="button" autoFocus aria-label={closeLabel} onClick={onClose}
             className="grid size-11 place-items-center rounded-full bg-white">
             <X className="size-5" />
           </button>

@@ -561,6 +561,7 @@ export default function LiveBooth() {
           flash={live.flash}
           editableIndices={editableIndices}
           canArrangeTurns={canArrangeTurns}
+          arrangeOwner={live.editorRole === 'guest' ? 'Bạn được mời' : 'Chủ phòng'}
           onCaptureCell={(cellIdx) => {
             unlockAudio()
             unlockSpeakerAudio()
