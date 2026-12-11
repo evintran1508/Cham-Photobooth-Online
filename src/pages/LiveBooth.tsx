@@ -24,6 +24,7 @@ import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
 import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoom'
+import { CaptureToolsSheet } from '../features/camera/CaptureToolsSheet'
 import { PoseGuide } from '../features/meme-pose/PoseGuide'
 import { cellCount, getLayout } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
@@ -35,6 +36,24 @@ const EDITOR_ROLE_OPTIONS: Array<{ id: EditorRole; label: string }> = [
   { id: 'guest', label: 'Bạn mời' },
   { id: 'both', label: 'Cả hai' },
 ]
+
+function MobileRoomCode({ connected, children }: { connected: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" aria-expanded={open}
+        aria-label={connected ? '2/2 · Đã vào phòng, xem mã phòng' : '1/2 · Chờ bạn, mời bạn vào phòng'}
+        onClick={() => setOpen(true)}
+        className="min-h-11 justify-self-start px-1 text-left text-[11px] font-bold leading-tight"
+      >
+        {connected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
+      </button>
+      <CaptureToolsSheet title="Mã phòng" open={open} onClose={() => setOpen(false)}>
+        {children}
+      </CaptureToolsSheet>
+    </>
+  )
+}
 
 export default function LiveBooth() {
   const { roomId: paramRoomId } = useParams()
@@ -77,6 +96,7 @@ export default function LiveBooth() {
     mirrorLocal: facing === 'user',
   })
   const { peerConnected, sendMediaState } = live
+  const compactCapture = isMobile && live.phase === 'calling' && Boolean(live.roomId)
 
   useEffect(() => {
     if (peerConnected) sendMediaState(micEnabled && micVolume > 0, facing === 'user')
@@ -298,32 +318,215 @@ export default function LiveBooth() {
 
   const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
+  const roomCode = (
+    <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#171514] p-1 pl-3 text-white sm:pl-4">
+      <span className="select-all font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base lg:text-lg">
+        {live.roomId}
+      </span>
+      <CopyTextButton
+        key={live.roomId}
+        value={live.roomId}
+        subject="mã phòng"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-[#9e1a22] transition hover:bg-white hover:text-[#171514]"
+      />
+      {!live.peerConnected && (
+        <InviteQrButton
+          key={inviteUrl}
+          url={inviteUrl}
+          mode="live"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold hover:bg-white/15"
+        />
+      )}
+    </div>
+  )
+
+  const roomSettings = (
+    <>
+      {/* Editor Role Setting */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-[#171514]">
+            Người chỉnh sửa & đổi lượt chụp
+          </span>
+          {live.role !== 'host' && (
+            <span className="text-[11px] font-semibold text-[#4a433d]">
+              Do chủ phòng chọn
+            </span>
+          )}
+        </div>
+        {live.role === 'host' ? (
+          <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
+            {EDITOR_ROLE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => live.updateRoomSettings({ editorRole: opt.id })}
+                className={`rounded-full py-1.5 text-xs font-bold transition ${
+                  live.editorRole === opt.id
+                    ? 'bg-white text-[#171514] shadow-xs'
+                    : 'text-[#332e2a] hover:text-[#171514]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl bg-white/80 px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/10">
+            {EDITOR_ROLE_OPTIONS.find((o) => o.id === live.editorRole)?.label || 'Chủ phòng'}
+          </div>
+        )}
+      </div>
+
+      {/* Countdown Timer */}
+      <div className="space-y-2 border-t border-black/10 pt-4">
+        <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
+        <CountdownPicker value={countdown} onChange={(seconds) => live.updateRoomSettings({ countdown: seconds })} disabled={live.shooting} />
+      </div>
+
+      <AutoSaveToggle />
+
+      {/* Microphone Volume */}
+      <div className="space-y-2 border-t border-black/10 pt-4">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-[#171514]">Âm lượng micro của bạn</span>
+          {!compactCapture && <button
+            type="button"
+            disabled={!hasAudio}
+            onClick={handleToggleMic}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-black/10 disabled:opacity-45 ${
+              micEnabled && micVolume > 0
+                ? 'bg-white text-[#171514]'
+                : 'bg-[#9e1a22] text-white'
+            }`}
+          >
+            {micEnabled && micVolume > 0 ? (
+              <Mic className="h-3 w-3 text-[#9e1a22]" />
+            ) : (
+              <MicOff className="h-3 w-3" />
+            )}
+            {!hasAudio
+              ? 'Không có mic'
+              : micEnabled && micVolume > 0
+                ? `${Math.round(micVolume * 100)}%`
+                : 'Đã tắt'}
+          </button>}
+        </div>
+        <input
+          aria-label="Âm lượng micro của bạn"
+          type="range"
+          min={0}
+          max={100}
+          disabled={!hasAudio}
+          value={micEnabled ? Math.round(micVolume * 100) : 0}
+          onChange={(e) => handleMicVolumeChange(Number(e.target.value) / 100)}
+          className="w-full accent-[#9e1a22] disabled:opacity-40"
+        />
+      </div>
+
+      {/* Friend Speaker Volume */}
+      <div className="space-y-2 border-t border-black/10 pt-4">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-[#171514]">Âm lượng loa bạn bè</span>
+          <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums text-[#171514]">
+            {remoteVolume > 0 ? (
+              <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
+            )}
+            {Math.round(remoteVolume * 100)}%
+          </span>
+        </div>
+        <input
+          aria-label="Âm lượng loa bạn bè"
+          type="range"
+          min={0}
+          max={100}
+          value={Math.round(remoteVolume * 100)}
+          onChange={(e) => setRemoteVolume(Number(e.target.value) / 100)}
+          className="w-full accent-[#9e1a22]"
+        />
+      </div>
+
+      {/* Shutter Sound + Utilities */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
+        <button
+          type="button"
+          onClick={() => setSoundEnabled(!soundEnabled)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+        >
+          {soundEnabled ? (
+            <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
+          )}
+          Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
+        </button>
+
+        {!compactCapture && (
+          <button
+            type="button"
+            onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+          >
+            <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
+          </button>
+        )}
+
+        {live.peerConnected && (
+          <button
+            type="button"
+            onClick={() => {
+              live.reconnectPeer()
+              setSettingsOpen(false)
+            }}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Kết nối lại video trực tiếp
+          </button>
+        )}
+
+        {!compactCapture && (
+          <button
+            type="button"
+            onClick={handleLeaveRoom}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Thoát phòng hiện tại
+          </button>
+        )}
+      </div>
+    </>
+  )
+
   // Connected Live Call & Editor View
   return (
-    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8">
+    <section className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'}`}>
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Compact Single-Row Top Room Bar */}
+      {compactCapture ? (
+        <div className="silver-panel grid w-full shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-b-xl px-2">
+          <MobileRoomCode key={`${live.roomId}:${live.peerConnected}`} connected={live.peerConnected}>
+            {roomCode}
+          </MobileRoomCode>
+          <span className="font-editorial text-2xl font-bold">Live</span>
+          <div className="flex items-center justify-self-end gap-1">
+            {speakerBlocked && live.remoteStream && (
+              <button type="button" aria-label="Bật loa" onClick={unlockSpeakerAudio}
+                className="grid size-11 place-items-center rounded-full bg-[#9e1a22] text-white">
+                <Volume2 className="size-4" />
+              </button>
+            )}
+            <button type="button" aria-label="Thoát phòng" onClick={handleLeaveRoom}
+              className="grid size-11 place-items-center rounded-full text-[#9e1a22]">
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="silver-panel grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="col-span-3 row-start-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:justify-start lg:border-t-0 lg:pt-0">
-          <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#171514] p-1 pl-3 text-white sm:pl-4">
-            <span className="select-all font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base lg:text-lg">
-              {live.roomId}
-            </span>
-            <CopyTextButton
-              key={live.roomId}
-              value={live.roomId}
-              subject="mã phòng"
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-[#9e1a22] transition hover:bg-white hover:text-[#171514]"
-            />
-            {!live.peerConnected && (
-              <InviteQrButton
-                key={inviteUrl}
-                url={inviteUrl}
-                mode="live"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold hover:bg-white/15"
-              />
-            )}
-          </div>
+          {roomCode}
 
           <span
             className={`hidden shrink-0 lg:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold sm:px-3 ${
@@ -388,8 +591,11 @@ export default function LiveBooth() {
         </div>
       </div>
 
+      )}
+
+
       {/* Settings Gear Modal */}
-      {settingsOpen && (
+      {settingsOpen && !compactCapture && (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={(e) => {
@@ -414,154 +620,7 @@ export default function LiveBooth() {
               </button>
             </div>
 
-            {/* Editor Role Setting */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#171514]">
-                  Người chỉnh sửa & đổi lượt chụp
-                </span>
-                {live.role !== 'host' && (
-                  <span className="text-[11px] font-semibold text-[#4a433d]">
-                    Do chủ phòng chọn
-                  </span>
-                )}
-              </div>
-              {live.role === 'host' ? (
-                <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
-                  {EDITOR_ROLE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => live.updateRoomSettings({ editorRole: opt.id })}
-                      className={`rounded-full py-1.5 text-xs font-bold transition ${
-                        live.editorRole === opt.id
-                          ? 'bg-white text-[#171514] shadow-xs'
-                          : 'text-[#332e2a] hover:text-[#171514]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-xl bg-white/80 px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/10">
-                  {EDITOR_ROLE_OPTIONS.find((o) => o.id === live.editorRole)?.label || 'Chủ phòng'}
-                </div>
-              )}
-            </div>
-
-            {/* Countdown Timer */}
-            <div className="space-y-2 border-t border-black/10 pt-4">
-              <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
-              <CountdownPicker value={countdown} onChange={(seconds) => live.updateRoomSettings({ countdown: seconds })} disabled={live.shooting} />
-            </div>
-
-            <AutoSaveToggle />
-
-            {/* Microphone Volume */}
-            <div className="space-y-2 border-t border-black/10 pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#171514]">Âm lượng micro của bạn</span>
-                <button
-                  type="button"
-                  disabled={!hasAudio}
-                  onClick={handleToggleMic}
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ring-black/10 disabled:opacity-45 ${
-                    micEnabled && micVolume > 0
-                      ? 'bg-white text-[#171514]'
-                      : 'bg-[#9e1a22] text-white'
-                  }`}
-                >
-                  {micEnabled && micVolume > 0 ? (
-                    <Mic className="h-3 w-3 text-[#9e1a22]" />
-                  ) : (
-                    <MicOff className="h-3 w-3" />
-                  )}
-                  {!hasAudio
-                    ? 'Không có mic'
-                    : micEnabled && micVolume > 0
-                      ? `${Math.round(micVolume * 100)}%`
-                      : 'Đã tắt'}
-                </button>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                disabled={!hasAudio}
-                value={micEnabled ? Math.round(micVolume * 100) : 0}
-                onChange={(e) => handleMicVolumeChange(Number(e.target.value) / 100)}
-                className="w-full accent-[#9e1a22] disabled:opacity-40"
-              />
-            </div>
-
-            {/* Friend Speaker Volume */}
-            <div className="space-y-2 border-t border-black/10 pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#171514]">Âm lượng loa bạn bè</span>
-                <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums text-[#171514]">
-                  {remoteVolume > 0 ? (
-                    <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
-                  )}
-                  {Math.round(remoteVolume * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(remoteVolume * 100)}
-                onChange={(e) => setRemoteVolume(Number(e.target.value) / 100)}
-                className="w-full accent-[#9e1a22]"
-              />
-            </div>
-
-            {/* Shutter Sound + Utilities */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
-              >
-                {soundEnabled ? (
-                  <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
-                ) : (
-                  <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
-                )}
-                Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
-              >
-                <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
-              </button>
-
-              {live.peerConnected && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    live.reconnectPeer()
-                    setSettingsOpen(false)
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Kết nối lại video trực tiếp
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleLeaveRoom}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
-              >
-                <LogOut className="h-3.5 w-3.5" /> Thoát phòng hiện tại
-              </button>
-            </div>
+            {roomSettings}
           </div>
         </div>
       )}
@@ -572,15 +631,12 @@ export default function LiveBooth() {
         !live.hasTurn && (
           <div className="silver-panel flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-xs font-semibold text-amber-950">
             <AlertTriangle className="h-4 w-4 shrink-0 text-[#9e1a22]" />
-            <span>
-              Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ
-              TURN trên Vercel.
-            </span>
+            <span>{compactCapture ? 'Đang dùng ảnh dự phòng. Mở Công cụ để kết nối lại.' : 'Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ TURN trên Vercel.'}</span>
           </div>
         )}
 
       {/* Live Presence / Activity Notice Banner */}
-      {live.presenceNotice && (
+      {live.presenceNotice && (!compactCapture || live.presenceNotice.tone === 'warn' && live.peerConnected) && (
         <div
           className={`w-full rounded-xl px-4 py-2.5 text-center text-xs font-bold shadow-sm ${
             live.presenceNotice.tone === 'success'
@@ -643,9 +699,11 @@ export default function LiveBooth() {
               shooting={live.shooting}
               shared
               embedded
+              promptOnMount={!isMobile}
               onChange={live.role === 'host' ? (posePlan) => live.updateRoomSettings({ posePlan }) : undefined}
             />
           }
+          tools={roomSettings}
           isMobile={isMobile}
           caption={caption}
         />

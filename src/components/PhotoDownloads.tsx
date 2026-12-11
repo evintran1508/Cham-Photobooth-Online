@@ -53,7 +53,7 @@ export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = fa
         {sharePhoto && supportsShare(sharePhoto) && (
           <button type="button" disabled={sharing} className={`${actionClass} ${secondary}`} onClick={() => void share(sharePhoto)}>
             <Share2 className="size-4 shrink-0" />
-            Chia sẻ ảnh ghép
+            Chia sẻ
           </button>
         )}
       </div>

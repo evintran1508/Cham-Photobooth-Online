@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../../components/PhotoDownloads'
+import { PhotoViewer } from '../../components/PhotoViewer'
 import { saveStripRecord } from '../../lib/savedHistory'
 import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
@@ -34,6 +35,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const [cellBlobs, setCellBlobs] = useState<Blob[] | null>(null)
   const [filename] = useState(() => `cham-${Date.now()}`)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [viewerOpen, setViewerOpen] = useState(false)
   const [phase, setPhase] = useState<'preparing' | 'dispensing' | 'ready'>('preparing')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [copied, setCopied] = useState(false)
@@ -59,11 +61,11 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && !viewerOpen) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, viewerOpen])
 
   useEffect(() => {
     let alive = true
@@ -158,6 +160,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   }
 
   const handleReplay = () => {
+    setViewerOpen(false)
     setErr('')
     setStripBlob(null)
     setCellBlobs(null)
@@ -262,15 +265,28 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
               }}
               className="relative z-20 flex max-h-[min(340px,42dvh)] justify-center px-6 sm:max-h-[min(380px,47dvh)]"
             >
-              <img
-                src={previewUrl}
-                alt="Dải ảnh hoàn chỉnh"
-                className="max-h-[min(330px,40dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(365px,45dvh)]"
-              />
+              <button
+                type="button"
+                disabled={phase !== 'ready'}
+                aria-label="Phóng to ảnh photobooth"
+                aria-haspopup="dialog"
+                onClick={() => setViewerOpen(true)}
+                className="rounded-sm enabled:cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <img
+                  src={previewUrl}
+                  alt="Dải ảnh hoàn chỉnh"
+                  className="max-h-[min(330px,40dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(365px,45dvh)]"
+                />
+              </button>
             </motion.div>
           )}
         </div>
       </div>
+
+      {viewerOpen && phase === 'ready' && (
+        <PhotoViewer src={previewUrl} title="Ảnh photobooth" onClose={() => setViewerOpen(false)} />
+      )}
 
       {/* Status while dispensing OR Download & Save actions once revealed */}
       <div className="relative z-30 mt-5 flex min-h-[104px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">

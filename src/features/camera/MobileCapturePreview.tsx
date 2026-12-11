@@ -60,41 +60,39 @@ export function MobileCapturePreview({
   }, [showStrip, cell])
 
   return (
-    <div className="flex w-full flex-col items-center gap-2">
-      <div role="group" aria-label="Cách xem camera" className="silver-panel inline-flex rounded-full p-1">
-        <button
-          type="button"
-          aria-pressed={!showStrip}
-          onClick={() => onChangeView(false)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-xs font-bold text-[#171514] aria-pressed:bg-[#171514] aria-pressed:text-white"
-        >
-          <Camera className="size-4" /> Cam lớn
-        </button>
-        <button
-          type="button"
-          aria-pressed={showStrip}
-          onClick={() => onChangeView(true)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-xs font-bold text-[#171514] aria-pressed:bg-[#171514] aria-pressed:text-white"
-        >
-          <LayoutGrid className="size-4" /> Theo khung
-        </button>
-      </div>
-
-      <div
-        className={`silver-bezel relative w-full rounded-2xl p-2 ${showStrip ? 'pt-14' : 'max-w-[min(28rem,calc(44dvh*4/3))]'}`}
-        style={showStrip ? { maxWidth: `min(360px, calc((52dvh - 16px) * ${layout.width / tallestCell} + 28px))` } : undefined}
+    <div className="grid size-full min-h-0 place-items-center [container-type:size]">
+      <div className="grid max-h-full w-full grid-rows-[44px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[#190e10]"
+        style={{ maxWidth: `max(240px, calc((100cqh - 44px) * ${showStrip ? layout.width / tallestCell : 4 / 3}))` }}
       >
-        {showStrip && (
-          <span className="absolute top-2 left-3 flex min-h-11 max-w-[calc(100%-4rem)] items-center text-xs font-bold text-[#171514]" role="status">
-            {status}
-          </span>
-        )}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_44px] items-center gap-1 text-white">
+          <button
+            type="button"
+            aria-label={showStrip ? 'Chuyển sang Cam lớn' : 'Chuyển sang Theo khung'}
+            onClick={() => onChangeView(!showStrip)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-[11px] font-bold hover:bg-white/15"
+          >
+            {showStrip ? <LayoutGrid className="size-4" /> : <Camera className="size-4" />}
+            {showStrip ? 'Theo khung' : 'Cam lớn'}
+          </button>
+          <span className="truncate text-center text-[11px] font-bold" role="status">{status}</span>
+          <button
+            type="button"
+            disabled={shooting}
+            onClick={onSwitchCamera}
+            aria-label="Đổi camera"
+            title="Đổi camera"
+            className="grid size-11 place-items-center rounded-xl text-white hover:bg-white/15 disabled:opacity-50"
+          >
+            <SwitchCamera className="size-5" />
+          </button>
+        </div>
         <div
           ref={viewportRef}
-          className={showStrip ? 'max-h-[52dvh] overflow-y-auto rounded-xl bg-[#1b1817] p-1.5' : ''}
+          className={`mx-auto min-h-0 w-full ${showStrip ? 'overflow-y-auto' : 'overflow-hidden'}`}
+          style={showStrip ? undefined : { maxWidth: 'max(0px, calc((100cqh - 44px) * 4 / 3))' }}
         >
           <div
-            className={`relative w-full overflow-hidden ${showStrip ? 'rounded-sm bg-white' : 'rounded-xl bg-[#1a1817]'}`}
+            className={`relative w-full overflow-hidden ${showStrip ? 'bg-white' : 'bg-[#1a1817]'}`}
             style={{ aspectRatio: showStrip ? `${layout.width} / ${layout.height}` : '4 / 3' }}
           >
             {showStrip && children}
@@ -122,16 +120,6 @@ export function MobileCapturePreview({
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          disabled={shooting}
-          onClick={onSwitchCamera}
-          aria-label="Đổi camera"
-          title="Đổi camera"
-          className="absolute top-2 right-2 z-30 grid size-11 place-items-center rounded-full bg-black/75 text-white ring-1 ring-white/50 disabled:opacity-50"
-        >
-          <SwitchCamera className="size-5" />
-        </button>
       </div>
     </div>
   )

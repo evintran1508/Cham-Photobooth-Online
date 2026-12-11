@@ -11,13 +11,14 @@ interface Props {
   shooting: boolean
   shared?: boolean
   embedded?: boolean
+  promptOnMount?: boolean
   onChange?: (rounds: PoseRound[]) => void
 }
 
-export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onChange }: Props) {
+export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, promptOnMount = true, onChange }: Props) {
   const enabled = useBooth((s) => s.poseGuideEnabled)
   const update = useBooth((s) => s.setPoseGuideEnabled)
-  const [prompt, setPrompt] = useState(true)
+  const [prompt, setPrompt] = useState(promptOnMount)
   const [coupleTab, setCoupleTab] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [error, setError] = useState('')

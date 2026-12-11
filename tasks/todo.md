@@ -131,6 +131,14 @@ Sau mục 11. Dùng chung bảng công cụ trên mobile, tích hợp vào hai m
 - [ ] Thử hẹn giờ tắt và bật, mic, âm thanh, tạo dáng, chọn hoặc chụp lại ô và đổi lượt theo quyền Live. Bảng mở/đóng giữ đúng ảnh, camera, ô hiện tại và phiên kết nối.
 - [ ] Chạy `npm run lint`, `npm test`, `npm run build`. Đối chiếu Solo, hai lượt Relay, Live hai máy và giao diện máy tính. Ghi riêng kết quả trên Safari iPhone, Chrome Android và môi trường mô phỏng.
 
+### Kết quả kiểm tra trên Chrome cho mục 10–12
+
+- [x] Chụp và in ảnh Solo, mở ảnh bằng cách chạm sau khi in, thu phóng bằng hai ngón, kéo, chạm hai lần, xoay màn hình và đóng bằng Escape. Nút trên ảnh nhận lại tiêu điểm. Đã thử in lại với tự lưu tắt, chia sẻ một tệp, hủy chia sẻ, lỗi chia sẻ và tải một tệp.
+- [x] Mở chi tiết từ ảnh bìa Kho ảnh, phóng to và tải ảnh đơn. Đã thử bản ghi cũ chỉ có ảnh photobooth.
+- [x] Ở 320, 390 và 430 px, chiều rộng camera lớn nhìn thấy tăng lần lượt 276 → 320, 346 → 390 và 344 → 430 px. Chiều rộng ô đang chụp tăng 226 → 274, 291 → 342 và 94 → 122 px trên khung 1×4, 1 to 3 nhỏ và 3×3. Đã thử xoay ngang 844 × 390 và chuyển sang màn hình máy tính.
+- [x] Kiểm tra công cụ thu mặc định, đóng bằng nền hoặc Escape, giữ luồng camera, chọn ô qua bảng, hủy chụp tự động có đếm ngược và quay lại nút chụp khi tắt hẹn giờ. Đã hoàn thành hai lượt Relay, thử mã phòng, sao chép mã, QR, tự thu bảng khi người kia chụp, đổi vị trí và chụp lại trong Live.
+- [ ] Nghiệm thu trực tiếp trên Safari iPhone và Chrome Android bằng camera thật.
+
 ## Kết quả kiểm thử của phiên bản trước khi đổi luồng tải ảnh
 
 - [x] Lint và build đạt. Cả 9 bài kiểm thử tự động đạt, gồm ZIP cho khung 2, 4 và 9 ô, lưu giá trị 0 giây trong Relay và đồng bộ các mức đếm ngược qua Socket.IO của Live.

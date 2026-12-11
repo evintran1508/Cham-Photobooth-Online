@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Download,
   Images,
   Trash2,
   X,
@@ -11,6 +10,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../components/PhotoDownloads'
+import { PhotoViewer } from '../components/PhotoViewer'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import { triggerBlobDownload } from '../lib/photoDownload'
 import { stripCaptionText } from '../lib/stripCaption'
@@ -94,8 +94,7 @@ export default function History() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (zoomedPhoto) setZoomedPhoto(null)
-      else if (selectedId) setSelectedId(null)
+      if (!zoomedPhoto && selectedId) setSelectedId(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -232,6 +231,7 @@ export default function History() {
             >
               <button
                 type="button"
+                aria-label={`Mở bộ ảnh ${stripCaptionText(item.record.caption)}`}
                 onClick={() => setSelectedId(item.record.id)}
                 className="flex h-64 w-full items-center justify-center overflow-hidden rounded-xl bg-white/50 p-3 ring-1 ring-black/8 transition hover:bg-white/75"
               >
@@ -264,19 +264,7 @@ export default function History() {
                   </button>
                 </div>
 
-                <div className="flex items-start justify-between gap-2">
-                  <SavedPhotoDownloads record={item.record} />
-                  {item.record.cellBlobs.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(item.record.id)}
-                      className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:px-3.5"
-                    >
-                      <ZoomIn className="h-3.5 w-3.5 shrink-0" />
-                      Xem ảnh nhỏ
-                    </button>
-                  )}
-                </div>
+                <SavedPhotoDownloads record={item.record} />
               </div>
             </div>
           ))}
@@ -406,44 +394,12 @@ export default function History() {
       )}
 
       {zoomedPhoto && (
-        <div
-          className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-black/82 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setZoomedPhoto(null)
-          }}
-        >
-          <div className="flex w-full max-w-3xl items-center justify-between gap-3">
-            <span className="truncate text-sm font-bold text-white">{zoomedPhoto.title}</span>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => triggerBlobDownload(zoomedPhoto.blob, zoomedPhoto.filename)}
-                aria-label="Tải ảnh này"
-                title="Tải ảnh này"
-                className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:px-4"
-              >
-                <Download className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span>Tải ảnh này</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoomedPhoto(null)}
-                aria-label="Đóng xem phóng to"
-                title="Đóng"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/15 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
-              >
-                <X className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span className="hidden sm:inline">Đóng</span>
-              </button>
-            </div>
-          </div>
-
-          <img
-            src={zoomedPhoto.url}
-            alt={zoomedPhoto.title}
-            className="max-h-[82dvh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-          />
-        </div>
+        <PhotoViewer
+          src={zoomedPhoto.url}
+          title={zoomedPhoto.title}
+          onClose={() => setZoomedPhoto(null)}
+          onDownload={() => triggerBlobDownload(zoomedPhoto.blob, zoomedPhoto.filename)}
+        />
       )}
     </section>
   )

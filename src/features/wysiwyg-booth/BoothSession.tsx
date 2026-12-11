@@ -23,6 +23,7 @@ import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sou
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
+import { CaptureToolsButton, CaptureToolsSheet } from '../camera/CaptureToolsSheet'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import { PoseGuide } from '../meme-pose/PoseGuide'
 import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
@@ -118,6 +119,7 @@ export function BoothSession({
     async (targetIndices: number[]) => {
       if (shooting || !localVideoRef.current || cameraError) return
       cancelRef.current = false
+      setSettingsOpen(false)
       setShooting(true)
 
       const updated = { ...shots }
@@ -198,10 +200,51 @@ export function BoothSession({
   const switchCamera = () => setFacing((f) => (f === 'user' ? 'environment' : 'user'))
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
+  const settings = (
+    <>
+      {/* Countdown Timer */}
+      <div className="space-y-2">
+        <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
+        <CountdownPicker value={countdown} onChange={setCountdown} disabled={shooting} />
+      </div>
+
+      <AutoSaveToggle />
+
+      {/* Shutter Sound + Utilities */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
+        <button
+          type="button"
+          onClick={() => setSoundEnabled(!soundEnabled)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+        >
+          {soundEnabled ? (
+            <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
+          )}
+          Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
+        </button>
+      </div>
+    </>
+  )
+
+  const poseGuide = !allDone && (
+    <PoseGuide
+      rounds={rounds}
+      cell={activeCell}
+      shots={shots}
+      shooting={shooting}
+      shared={Boolean(relayFirstCells)}
+      embedded
+      promptOnMount={!isMobile}
+      onChange={setRounds}
+    />
+  )
+
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8">
+    <div className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : ''}`}>
       {/* Compact Single-Row Top Bar matching LiveBooth */}
-      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
+      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] shrink-0 items-center gap-2 rounded-b-xl px-2 md:rounded-2xl md:px-4 md:py-2.5">
         <div className="flex min-w-0 items-center justify-self-start">
           {allDone ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 px-1 text-sm font-bold text-emerald-700 tabular-nums">
@@ -220,7 +263,7 @@ export function BoothSession({
         </span>
 
         <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
-          <button
+          {!isMobile && <button
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt chụp"
@@ -228,7 +271,7 @@ export function BoothSession({
             className="grid size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
             <Settings className="size-4" />
-          </button>
+          </button>}
 
           {onExit && (
             <button
@@ -240,7 +283,7 @@ export function BoothSession({
               }}
               aria-label={exitLabel}
               title={exitLabel}
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
             >
               <LogOut className="size-4" />
             </button>
@@ -249,7 +292,7 @@ export function BoothSession({
       </div>
 
       {/* Settings Gear Modal */}
-      {settingsOpen && (
+      {settingsOpen && !isMobile && (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-xs"
           onClick={(e) => {
@@ -274,52 +317,7 @@ export function BoothSession({
               </button>
             </div>
 
-            {/* Countdown Timer */}
-            <div className="space-y-2">
-              <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
-              <CountdownPicker value={countdown} onChange={setCountdown} disabled={shooting} />
-            </div>
-
-            <AutoSaveToggle />
-
-            {/* Shutter Sound + Utilities */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
-              >
-                {soundEnabled ? (
-                  <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
-                ) : (
-                  <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
-                )}
-                Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
-              >
-                <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
-              </button>
-
-              {onExit && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    unlockAudio()
-                    playRoomLeave(soundRef.current)
-                    setSettingsOpen(false)
-                    onExit()
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" /> {exitLabel}
-                </button>
-              )}
-            </div>
+            {settings}
           </div>
         </div>
       )}
@@ -332,9 +330,9 @@ export function BoothSession({
       )}
 
       {/* Main Capture Grid matching LiveCallStage */}
-      <div className="grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+      <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
         {isMobile ? (
-          <div className="flex w-full flex-col items-center gap-2.5">
+          <div className="min-h-0 w-full">
             <MobileCapturePreview
               layout={layout}
               showStrip={showFullStrip}
@@ -343,7 +341,7 @@ export function BoothSession({
               shooting={shooting}
               activeCell={activeCell}
               hasShot={activeCell !== null && Boolean(shots[activeCell])}
-              status={allDone ? `Đã chụp ${takenCount}/${indices.length} ảnh` : `Ô #${targetCell + 1}/${total}`}
+              status={allDone ? '' : `Ô #${targetCell + 1}`}
               countVal={countVal}
               flash={flash}
               feed={
@@ -356,11 +354,6 @@ export function BoothSession({
                   style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                 />
               }
-              largeOverlay={!allDone && (
-                <span className="absolute top-2.5 left-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
-                  Ô #${targetCell + 1}/${total}
-                </span>
-              )}
             >
               {layout.cells.map((cell, i) => {
                 const mine = indices.includes(i)
@@ -388,7 +381,7 @@ export function BoothSession({
                             onClick={() => handleRetakeCell(i)}
                             aria-label={`Chụp lại ô ${i + 1}`}
                             title="Chụp lại"
-                            className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
+                            className="absolute right-1 bottom-1 grid size-11 place-items-center rounded-full bg-black/80 text-white"
                           >
                             <RotateCcw className="h-3 w-3" />
                           </button>
@@ -397,6 +390,7 @@ export function BoothSession({
                     ) : (
                       <button
                         type="button"
+                        aria-label={mine ? `Chọn ô ${i + 1}` : `${otherOwnerLabel}, ô ${i + 1}`}
                         disabled={!mine || shooting}
                         onClick={() => {
                           if (!mine || shooting) return
@@ -407,9 +401,6 @@ export function BoothSession({
                         }`}
                       >
                         <span className="text-sm font-bold">#{i + 1}</span>
-                        <span className="text-[10px] font-semibold">
-                          {mine ? 'Chọn ô này' : otherOwnerLabel}
-                        </span>
                       </button>
                     )}
                   </div>
@@ -422,61 +413,7 @@ export function BoothSession({
                 <StripCaption caption={caption} />
               </div>
             </MobileCapturePreview>
-            {!showFullStrip && (
-              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
-                <div className="mx-auto flex w-max items-center gap-2 px-1">
-                  {allIndices.map((i) => {
-                    const mine = indices.includes(i)
-                    const isNext = !allDone && targetCell === i
-                    const thumb = shots[i]
 
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        disabled={!mine || shooting}
-                        onClick={() => {
-                          if (!mine || shooting) return
-                          if (thumb) handleRetakeCell(i)
-                          else setSelectedCell(i)
-                        }}
-                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                          isNext
-                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-white/18 ring-1 ring-white/30'
-                                : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
-                        }`}
-                      >
-                        {thumb ? (
-                          <>
-                            <img src={thumb} alt="" className="h-full w-full object-cover" />
-                            <span
-                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
-                                mine ? 'text-white' : 'text-[#ffd84d]'
-                              }`}
-                            >
-                              #{i + 1}
-                            </span>
-                          </>
-                        ) : (
-                          <div
-                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
-                            }`}
-                          >
-                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         ) : (
           <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
@@ -521,10 +458,10 @@ export function BoothSession({
         <div
           role="region"
           aria-label="Điều khiển chụp"
-          className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3 lg:p-3.5"
+          className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
         >
           <div
-            className={`col-start-1 row-start-1 flex items-center gap-2 ${
+            className={`mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2 ${
               !shooting && allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
             }`}
           >
@@ -542,7 +479,7 @@ export function BoothSession({
           </div>
 
           <div
-            className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 ${
+            className={`mobile-capture-primary col-start-2 row-start-1 flex items-center gap-1 md:col-span-2 md:col-start-1 md:row-start-2 md:flex-wrap md:gap-2 ${
               showShutter
                 ? 'justify-center py-1'
                 : !shooting && allDone
@@ -564,27 +501,29 @@ export function BoothSession({
               <>
                 <button
                   type="button"
-                  disabled={Boolean(cameraError)}
+                  aria-label="Chụp tự động"
+                  disabled={!cameraReady || Boolean(cameraError)}
                   onClick={() => {
                     unlockAudio()
                     void runSequence(indices.filter((idx) => !shots[idx]))
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
                 >
                   <Play className="size-3.5 shrink-0" />
-                  <span>Chụp tự động</span>
+                  <span><span className="hidden md:inline">Chụp </span>Tự động</span>
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(cameraError)}
+                  aria-label="Chụp thủ công"
+                  disabled={!cameraReady || Boolean(cameraError)}
                   onClick={() => {
                     unlockAudio()
                     void runSequence([targetCell])
                   }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
                 >
                   <Camera className="size-4 shrink-0" />
-                  <span>Chụp thủ công</span>
+                  <span><span className="hidden md:inline">Chụp </span>Thủ công</span>
                 </button>
               </>
             )}
@@ -615,7 +554,7 @@ export function BoothSession({
                   type="button"
                   disabled={busy}
                   onClick={handleFinishClick}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                  className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
                 >
                   <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
                   <ArrowRight className="size-4 shrink-0" />
@@ -624,20 +563,83 @@ export function BoothSession({
             )}
           </div>
 
-          {!allDone && (
+          {isMobile ? (
+            <CaptureToolsButton open={settingsOpen} disabled={shooting} onOpen={() => setSettingsOpen(true)} />
+          ) : poseGuide && (
             <div className={`col-start-2 row-start-1 min-w-0 justify-self-end ${showShutter ? '' : 'md:row-span-2'}`}>
-              <PoseGuide
-                rounds={rounds}
-                cell={activeCell}
-                shots={shots}
-                shooting={shooting}
-                shared={Boolean(relayFirstCells)}
-                embedded
-                onChange={setRounds}
-              />
+              {poseGuide}
             </div>
           )}
         </div>
+
+        {isMobile && (
+          <CaptureToolsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold">Ảnh trong khung</h3>
+              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
+                <div className="mx-auto flex w-max items-center gap-2 px-1">
+                  {allIndices.map((i) => {
+                    const mine = indices.includes(i)
+                    const isNext = !allDone && targetCell === i
+                    const thumb = shots[i]
+
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={!mine || shooting}
+                        aria-label={thumb ? `Chụp lại ô ${i + 1}` : `Chọn ô ${i + 1}`}
+                        onClick={() => {
+                          if (!mine || shooting) return
+                          if (thumb) handleRetakeCell(i)
+                          else setSelectedCell(i)
+                          setSettingsOpen(false)
+                        }}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                          isNext
+                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                            : thumb
+                              ? 'bg-[#1a1817] ring-1 ring-white/45'
+                              : mine
+                                ? 'bg-[#423735] ring-1 ring-black/20'
+                                : 'cursor-default bg-[#3a3030] ring-1 ring-[#ffd84d]/40'
+                        }`}
+                      >
+                        {thumb ? (
+                          <>
+                            <img src={thumb} alt="" className="h-full w-full object-cover" />
+                            <span
+                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                                mine ? 'text-white' : 'text-[#ffd84d]'
+                              }`}
+                            >
+                              #{i + 1}
+                            </span>
+                          </>
+                        ) : (
+                          <div
+                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                              mine ? 'text-white' : 'text-[#ffd84d]'
+                            }`}
+                          >
+                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                          </div>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+            {poseGuide && (
+              <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-2">
+                <h3 className="text-xs font-bold">Gợi ý tạo dáng</h3>
+                {poseGuide}
+              </div>
+            )}
+            {settings}
+          </CaptureToolsSheet>
+        )}
 
         {/* Desktop Right Sticky Strip */}
         {!isMobile && (
