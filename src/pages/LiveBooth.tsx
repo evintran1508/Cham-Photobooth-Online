@@ -357,10 +357,9 @@ export default function LiveBooth() {
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt phòng"
             title="Cài đặt phòng"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#171514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
-            <Settings className="size-4 shrink-0" />
-            <span>Cài đặt</span>
+            <Settings className="size-4" />
           </button>
 
           <button

@@ -522,9 +522,11 @@ export function LiveCallStage({
                                     e.stopPropagation()
                                     onRetakeOwnCell(i)
                                   }}
-                                  className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white"
+                                  aria-label={`Chụp lại ô ${i + 1}`}
+                                  title="Chụp lại"
+                                  className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
                                 >
-                                  <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                                  <RotateCcw className="h-3 w-3" />
                                 </button>
                               )}
                             </>
@@ -787,9 +789,11 @@ export function LiveCallStage({
                               type="button"
                               disabled={shooting}
                               onClick={() => onRetakeOwnCell(i)}
-                              className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-[#9e1a22]"
+                              aria-label={`Chụp lại ô ${i + 1}`}
+                              title="Chụp lại"
+                              className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-white transition hover:bg-[#9e1a22]"
                             >
-                              <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                              <RotateCcw className="h-3 w-3" />
                             </button>
                           )}
                         </>

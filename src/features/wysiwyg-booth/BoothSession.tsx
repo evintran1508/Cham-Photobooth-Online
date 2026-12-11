@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Camera,
+  CheckCircle2,
   LayoutGrid,
   LogOut,
   Play,
@@ -193,19 +194,26 @@ export function BoothSession({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
+      {/* Mode Silver Card centered below header */}
+      <div className="flex justify-center">
+        <span className="silver-panel inline-flex items-center rounded-full px-5 py-1.5 text-sm font-extrabold tracking-wide text-[#171514]">
+          {modeLabel}
+        </span>
+      </div>
+
       {/* Compact Single-Row Top Bar matching LiveBooth */}
       <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="inline-flex shrink-0 items-center rounded-full bg-[#171514] px-3.5 py-1.5 text-xs font-bold text-white sm:text-sm">
-            {modeLabel}
-          </span>
-          <span
-            className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-bold tabular-nums ${
-              allDone ? 'bg-emerald-100 text-emerald-950' : 'bg-white/85 text-[#4a433d]'
-            }`}
-          >
-            {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `${takenCount}/${indices.length} ô`}
-          </span>
+          {allDone ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 px-1 text-sm font-bold text-emerald-700 tabular-nums">
+              <CheckCircle2 className="size-4.5 shrink-0" />
+              <span>Đủ {indices.length}/{indices.length} ô</span>
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-xs font-bold tabular-nums text-[#4a433d]">
+              {takenCount}/{indices.length} ô
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -214,10 +222,9 @@ export function BoothSession({
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt chụp"
             title="Cài đặt chụp"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#171514] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#9e1a22]"
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
-            <Settings className="size-4 shrink-0" />
-            <span>Cài đặt</span>
+            <Settings className="size-4" />
           </button>
 
           {onExit && (
@@ -352,9 +359,11 @@ export function BoothSession({
                       style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                     />
 
-                    <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                      {allDone ? `Đủ ${indices.length}/${indices.length} ô` : `Ô #${targetCell + 1}/${total}`}
-                    </span>
+                    {!allDone && (
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                        Ô #{targetCell + 1}/{total}
+                      </span>
+                    )}
 
                     <button
                       type="button"
@@ -492,9 +501,11 @@ export function BoothSession({
                                     type="button"
                                     disabled={shooting}
                                     onClick={() => handleRetakeCell(i)}
-                                    className="absolute right-1 bottom-1 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white"
+                                    aria-label={`Chụp lại ô ${i + 1}`}
+                                    title="Chụp lại"
+                                    className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
                                   >
-                                    <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                                    <RotateCcw className="h-3 w-3" />
                                   </button>
                                 )}
                               </>
@@ -551,17 +562,11 @@ export function BoothSession({
                   style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                 />
 
-                <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                  <span>{modeLabel}</span>
-                </div>
-
-                <span
-                  className={`pointer-events-none absolute right-2.5 bottom-2.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white ${
-                    allDone ? 'bg-emerald-700' : 'bg-[#9e1a22]'
-                  }`}
-                >
-                  {allDone ? 'Đủ ảnh' : `Lượt ô #${targetCell + 1}`}
-                </span>
+                {!allDone && (
+                  <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    Lượt ô #{targetCell + 1}
+                  </span>
+                )}
 
                 {countVal > 0 && (
                   <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
@@ -651,10 +656,11 @@ export function BoothSession({
                 <button
                   type="button"
                   onClick={handleResetAll}
-                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                  aria-label="Chụp lại tất cả"
+                  title="Chụp lại tất cả"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
                 >
-                  <RefreshCw className="size-3.5 shrink-0" />
-                  <span>Chụp lại tất cả</span>
+                  <RefreshCw className="size-4" />
                 </button>
                 <button
                   type="button"
@@ -731,9 +737,11 @@ export function BoothSession({
                                 type="button"
                                 disabled={shooting}
                                 onClick={() => handleRetakeCell(i)}
-                                className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/80 px-2 py-0.5 text-[10px] font-semibold text-white transition hover:bg-[#9e1a22]"
+                                aria-label={`Chụp lại ô ${i + 1}`}
+                                title="Chụp lại"
+                                className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-white transition hover:bg-[#9e1a22]"
                               >
-                                <RotateCcw className="h-2.5 w-2.5" /> Chụp lại
+                                <RotateCcw className="h-3 w-3" />
                               </button>
                             )}
                           </>
