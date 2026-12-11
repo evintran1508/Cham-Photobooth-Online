@@ -1,7 +1,6 @@
 import {
   ArrowRight,
   Camera,
-  LayoutGrid,
   Mic,
   MicOff,
   Play,
@@ -12,17 +11,20 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
-import { cellCount, FOOTER, type Layout } from '../../lib/layouts'
+import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
+import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
 
 interface LiveCallStageProps {
   layout: Layout
   role: LiveRole | null
+  split: boolean
   peerConnected: boolean
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   localVideoRef: React.RefObject<HTMLVideoElement | null>
   attachLocalVideo: (el: HTMLVideoElement | null) => void
   mirrorLocal: boolean
+  mirrorPeer: boolean
   remoteStream: MediaStream | null
   remoteFallbackFrame: string | null
   onReconnectPeer: () => void
@@ -51,9 +53,11 @@ interface LiveCallStageProps {
 
 function RemoteCallVideo({
   stream,
+  mirror,
   className = 'h-full w-full object-cover',
 }: {
   stream: MediaStream
+  mirror: boolean
   className?: string
 }) {
   const ref = useRef<HTMLVideoElement>(null)
@@ -79,7 +83,7 @@ function RemoteCallVideo({
       onLoadedMetadata={() => ref.current?.play().catch(() => {})}
       onCanPlay={() => ref.current?.play().catch(() => {})}
       className={className}
-      style={{ transform: 'scaleX(-1)' }}
+      style={{ transform: mirror ? 'scaleX(-1)' : undefined }}
     />
   )
 }
@@ -89,6 +93,7 @@ function RemotePeerFeed({
   webrtcState,
   remoteStream,
   remoteFallbackFrame,
+  mirror,
   onReconnectPeer,
   compact = false,
 }: {
@@ -96,11 +101,12 @@ function RemotePeerFeed({
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   remoteStream: MediaStream | null
   remoteFallbackFrame: string | null
+  mirror: boolean
   onReconnectPeer: () => void
   compact?: boolean
 }) {
   if (remoteStream && webrtcState === 'connected') {
-    return <RemoteCallVideo stream={remoteStream} />
+    return <RemoteCallVideo stream={remoteStream} mirror={mirror} />
   }
 
   if (remoteFallbackFrame) {
@@ -115,7 +121,7 @@ function RemotePeerFeed({
             <button
               type="button"
               onClick={onReconnectPeer}
-              className="inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-2.5 py-1 text-[10px] font-bold text-white"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-2.5 py-1 text-[10px] font-bold text-white"
             >
               <RefreshCw className="h-2.5 w-2.5" /> Thử P2P
             </button>
@@ -128,7 +134,7 @@ function RemotePeerFeed({
   if (remoteStream && webrtcState === 'connecting') {
     return (
       <div className="relative h-full w-full">
-        <RemoteCallVideo stream={remoteStream} />
+        <RemoteCallVideo stream={remoteStream} mirror={mirror} />
         {!compact && (
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
             Đang kết nối video...
@@ -159,7 +165,7 @@ function RemotePeerFeed({
         <button
           type="button"
           onClick={onReconnectPeer}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Thử kết nối lại
         </button>
@@ -171,11 +177,13 @@ function RemotePeerFeed({
 export function LiveCallStage({
   layout,
   role,
+  split,
   peerConnected,
   webrtcState,
   localVideoRef,
   attachLocalVideo,
   mirrorLocal,
+  mirrorPeer,
   remoteStream,
   remoteFallbackFrame,
   onReconnectPeer,
@@ -213,7 +221,9 @@ export function LiveCallStage({
   const allDone = takenCount === total
   const instantCapture = countdown === 0
   const showShutter = instantCapture && (!allDone || shooting)
-  const nextCell = activeCell ?? allIndices.find((i) => !shots[i]) ?? 0
+  const pendingCell = allIndices.find((i) => !shots[i]) ?? null
+  const previewCell = activeCell !== null && (shooting || !shots[activeCell]) ? activeCell : pendingCell
+  const nextCell = previewCell ?? 0
   const isMyTurn = editableIndices.includes(nextCell)
   const footerPct = (FOOTER / layout.height) * 100
 
@@ -231,6 +241,23 @@ export function LiveCallStage({
   const hasRemoteVisual =
     Boolean(remoteFallbackFrame) || (Boolean(remoteStream) && webrtcState === 'connected')
   const showLocalPrimary = !hasRemoteVisual || isMyTurn
+  const showLocalInStrip = split || isMyTurn
+  const splitLocalSide = role === 'host' ? 'left-0' : 'right-0'
+  const splitRemoteSide = role === 'host' ? 'right-0' : 'left-0'
+  const turnLabel = split ? 'Cùng chụp' : isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'
+
+  const selectSwapCell = (index: number) => {
+    if (mobileSwapSource === null) {
+      setMobileSwapSource(index)
+    } else if (mobileSwapSource === index) {
+      setMobileSwapSource(null)
+    } else {
+      onSwapCells(mobileSwapSource, index)
+      setMobileSwapSource(null)
+      setMobileSwapMode(false)
+    }
+  }
+
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
@@ -238,217 +265,26 @@ export function LiveCallStage({
     <div className="grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
       {isMobile ? (
         <div className="flex w-full flex-col items-center gap-2.5">
-          {!showFullStripMobile ? (
-            <>
-              {/* Always-On Video Theater (Primary Cam + Messenger PiP) */}
-              <div className="silver-bezel w-full max-w-[min(28rem,calc(44dvh*4/3))] rounded-2xl p-2">
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                  {/* Main View: Local when posing / solo-waiting, or Remote stream/fallback */}
-                  {showLocalPrimary ? (
-                    <video
-                      ref={setLocalVideoNode}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="h-full w-full object-cover"
-                      style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
-                    />
-                  ) : (
-                    <RemotePeerFeed
-                      peerConnected={peerConnected}
-                      webrtcState={webrtcState}
-                      remoteStream={remoteStream}
-                      remoteFallbackFrame={remoteFallbackFrame}
-                      onReconnectPeer={onReconnectPeer}
-                    />
-                  )}
-
-                  {/* PiP Floating Thumbnail for the other person */}
-                  {(peerConnected || remoteStream || remoteFallbackFrame) && (
-                    <div className="absolute right-2.5 bottom-2.5 z-20 w-20 overflow-hidden rounded-xl bg-black/80 shadow-lg ring-2 ring-white/85 sm:w-24">
-                      <div className="aspect-[3/4] w-full">
-                        {showLocalPrimary ? (
-                          <RemotePeerFeed
-                            peerConnected={peerConnected}
-                            webrtcState={webrtcState}
-                            remoteStream={remoteStream}
-                            remoteFallbackFrame={remoteFallbackFrame}
-                            onReconnectPeer={onReconnectPeer}
-                            compact
-                          />
-                        ) : (
-                          <video
-                            ref={setLocalVideoNode}
-                            autoPlay
-                            playsInline
-                            muted
-                            className="h-full w-full object-cover"
-                            style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
-                          />
-                        )}
-                      </div>
-                      <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        {showLocalPrimary ? peerRoleLabel : 'Bạn'}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Live Turn & Progress Pill */}
-                  {!allDone && (
-                    <span
-                      className={`pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold backdrop-blur-sm ${
-                        isMyTurn ? 'text-white' : 'text-[#ffd84d]'
-                      }`}
-                    >
-                      #{nextCell + 1}/{total} · {isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'}
-                    </span>
-                  )}
-
-                  {/* View Full Strip Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => setShowFullStripMobile(true)}
-                    aria-label="Xem khung ảnh"
-                    title="Xem khung ảnh"
-                    className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
-                  >
-                    <LayoutGrid className="h-3 w-3 shrink-0" />
-                    <span className="hidden sm:inline">Xem khung</span>
-                    <span className="tabular-nums">{takenCount}/{total}</span>
-                  </button>
-
-                  {/* Mic mute status badge */}
-                  {peerConnected && !peerMicEnabled && (
-                    <span className="pointer-events-none absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#f4ccd0]">
-                      <MicOff className="h-3 w-3" /> Bạn kia tắt mic
-                    </span>
-                  )}
-
-                  {countVal > 0 && (
-                    <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
-                      <span className="font-display text-7xl font-black tabular-nums text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
-                        {countVal}
-                      </span>
-                    </div>
-                  )}
-
-                  {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
-                </div>
-              </div>
-
-
-              {/* Live Printing Strip Row + Touch Turn Swap */}
-              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
-                <div className="mx-auto flex w-max items-center gap-2 px-1">
-                  {allIndices.map((i) => {
-                    const mine = editableIndices.includes(i)
-                    const isNext = !allDone && nextCell === i
-                    const thumb = shots[i]
-                    const isSwapPicked = mobileSwapSource === i
-
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        disabled={instantCapture && !thumb && !mobileSwapMode}
-                        onClick={() => {
-                          if (shooting) return
-                          if (mobileSwapMode && canArrangeTurns) {
-                            if (mobileSwapSource === null) {
-                              setMobileSwapSource(i)
-                            } else if (mobileSwapSource === i) {
-                              setMobileSwapSource(null)
-                            } else {
-                              onSwapCells(mobileSwapSource, i)
-                              setMobileSwapSource(null)
-                              setMobileSwapMode(false)
-                            }
-                            return
-                          }
-                          if (mine) {
-                            if (thumb) onRetakeOwnCell(i)
-                            else if (!instantCapture) onCaptureCell(i)
-                          }
-                        }}
-                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                          isSwapPicked
-                            ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
-                            : isNext
-                              ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                              : thumb
-                                ? 'bg-[#1a1817] ring-1 ring-white/45'
-                                : mine
-                                  ? 'bg-white/18 ring-1 ring-white/30'
-                                  : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
-                        }`}
-                      >
-                        {thumb ? (
-                          <>
-                            <img src={thumb} alt="" className="h-full w-full object-cover" />
-                            <span
-                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
-                                mine ? 'text-white' : 'text-[#ffd84d]'
-                              }`}
-                            >
-                              #{i + 1}
-                            </span>
-                          </>
-                        ) : (
-                          <div
-                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
-                            }`}
-                          >
-                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {canArrangeTurns && !shooting && (
-                <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileSwapMode((v) => !v)
-                      setMobileSwapSource(null)
-                    }}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                      mobileSwapMode
-                        ? 'bg-[#ffd84d] text-[#171514]'
-                        : 'bg-white/85 text-[#171514]'
-                    }`}
-                  >
-                    {mobileSwapMode
-                      ? mobileSwapSource === null
-                        ? 'Chọn ô 1'
-                        : `Đổi ô #${mobileSwapSource + 1} với...`
-                      : 'Đổi vị trí ô'}
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            /* Expanded Full Proportional Frame View on Mobile */
-            <div className="flex w-full flex-col items-center gap-2.5">
-              <div className="flex w-full max-w-md items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowFullStripMobile(false)}
-                  aria-label="Quay lại màn hình gọi"
-                  title="Quay lại màn hình gọi"
-                  className="silver-panel inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
-                >
-                  <Camera className="h-4 w-4 shrink-0 text-[#9e1a22] sm:h-3.5 sm:w-3.5" />
-                  <span className="hidden sm:inline">Quay lại màn hình gọi</span>
-                </button>
-
-                {/* Keep local video stream attached silently in mini pill */}
-                <div className="h-9 w-12 overflow-hidden rounded-lg bg-black ring-1 ring-white/40">
+          <MobileCapturePreview
+            layout={layout}
+            showStrip={showFullStripMobile}
+            onChangeView={setShowFullStripMobile}
+            onSwitchCamera={onSwitchCamera}
+            shooting={shooting}
+            activeCell={previewCell}
+            hasShot={previewCell !== null && Boolean(shots[previewCell])}
+            status={allDone ? `Đã chụp ${takenCount}/${total} ảnh` : `Ô #${nextCell + 1}/${total} · ${turnLabel}`}
+            countVal={countVal}
+            flash={flash}
+            feed={
+              <>
+                <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
+                  ? split
+                    ? `inset-y-0 w-1/2 ${splitLocalSide}`
+                    : 'inset-0'
+                  : showLocalPrimary
+                    ? 'inset-0'
+                    : 'right-2.5 bottom-2.5 z-10 aspect-[3/4] w-20 rounded-xl ring-2 ring-white/85'}`}>
                   <video
                     ref={setLocalVideoNode}
                     autoPlay
@@ -457,122 +293,202 @@ export function LiveCallStage({
                     className="h-full w-full object-cover"
                     style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                   />
+                  {!showFullStripMobile && !showLocalPrimary && (
+                    <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">Bạn</span>
+                  )}
                 </div>
-              </div>
-
-              <div className="silver-bezel w-full max-w-[360px] rounded-2xl p-2.5">
-                <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                  <div
-                    className="relative w-full overflow-hidden rounded-sm bg-white"
-                    style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
-                  >
-                    {layout.cells.map((cell, i) => {
-                      const mine = editableIndices.includes(i)
-                      const shot = shots[i]
-                      const isNext = !allDone && nextCell === i
-                      const isDragTarget = dragOverCell === i && dragFromCell !== i
-                      const isSwapPicked = mobileSwapSource === i
-                      return (
-                        <div
-                          key={i}
-                          draggable={canArrangeTurns && !shooting}
-                          onDragStart={() => setDragFromCell(i)}
-                          onDragOver={(e) => {
-                            if (!canArrangeTurns || shooting) return
-                            e.preventDefault()
-                            if (dragOverCell !== i) setDragOverCell(i)
-                          }}
-                          onDragLeave={() => {
-                            if (dragOverCell === i) setDragOverCell(null)
-                          }}
-                          onDrop={(e) => {
-                            e.preventDefault()
-                            if (canArrangeTurns && !shooting && dragFromCell !== null && dragFromCell !== i) {
-                              onSwapCells(dragFromCell, i)
-                            }
-                            setDragFromCell(null)
-                            setDragOverCell(null)
-                          }}
-                          onDragEnd={() => {
-                            setDragFromCell(null)
-                            setDragOverCell(null)
-                          }}
-                          onClick={() => {
-                            if (!mobileSwapMode || !canArrangeTurns || shooting) return
-                            if (mobileSwapSource === null) setMobileSwapSource(i)
-                            else if (mobileSwapSource === i) setMobileSwapSource(null)
-                            else {
-                              onSwapCells(mobileSwapSource, i)
-                              setMobileSwapSource(null)
-                              setMobileSwapMode(false)
-                            }
-                          }}
-                          className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${
-                            isDragTarget || isSwapPicked
-                              ? 'z-30 ring-2 ring-[#ffd84d]'
-                              : isNext
-                                ? 'z-20 ring-2 ring-[#ff4655]'
-                                : 'z-10'
-                          }`}
-                          style={{
-                            left: `${(cell.x / layout.width) * 100}%`,
-                            top: `${(cell.y / layout.height) * 100}%`,
-                            width: `${(cell.w / layout.width) * 100}%`,
-                            height: `${(cell.h / layout.height) * 100}%`,
-                          }}
+                <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
+                  ? split
+                    ? `inset-y-0 w-1/2 ${splitRemoteSide}`
+                    : showLocalInStrip ? 'hidden' : 'inset-0'
+                  : showLocalPrimary
+                    ? (peerConnected || remoteStream || remoteFallbackFrame)
+                      ? 'right-2.5 bottom-2.5 z-10 aspect-[3/4] w-20 rounded-xl ring-2 ring-white/85'
+                      : 'hidden'
+                    : 'inset-0'}`}>
+                  <RemotePeerFeed
+                    peerConnected={peerConnected}
+                    webrtcState={webrtcState}
+                    remoteStream={remoteStream}
+                    remoteFallbackFrame={remoteFallbackFrame}
+                    mirror={mirrorPeer}
+                    onReconnectPeer={onReconnectPeer}
+                    compact={showFullStripMobile || showLocalPrimary}
+                  />
+                  {!showFullStripMobile && showLocalPrimary && (
+                    <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">{peerRoleLabel}</span>
+                  )}
+                </div>
+                {showFullStripMobile && split && (
+                  <div className="absolute inset-y-0 left-1/2 w-px bg-white/65" />
+                )}
+              </>
+            }
+            largeOverlay={
+              <>
+                {!allDone && (
+                  <span className="absolute top-2.5 left-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
+                    Ô #${nextCell + 1}/${total} · {turnLabel}
+                  </span>
+                )}
+                {peerConnected && !peerMicEnabled && (
+                  <span className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#f4ccd0]">
+                    <MicOff className="h-3 w-3" /> Bạn kia tắt mic
+                  </span>
+                )}
+              </>
+            }
+          >
+            {layout.cells.map((cell, i) => {
+              const mine = editableIndices.includes(i)
+              const shot = shots[i]
+              const isSwapPicked = mobileSwapSource === i
+              return (
+                <div
+                  key={i}
+                  className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${isSwapPicked ? 'z-30 ring-2 ring-[#ffd84d]' : ''}`}
+                  style={cellPositionPercent(layout, cell)}
+                >
+                  {shot ? (
+                    <>
+                      <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                      <span
+                        className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                          mine ? 'text-white' : 'text-[#ffd84d]'
+                        }`}
+                      >
+                        #{i + 1}
+                      </span>
+                      {mine && !mobileSwapMode && (
+                        <button
+                          type="button"
+                          disabled={shooting}
+                          onClick={() => onRetakeOwnCell(i)}
+                          aria-label={`Chụp lại ô ${i + 1}`}
+                          title="Chụp lại"
+                          className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
                         >
-                          {shot ? (
-                            <>
-                              <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
-                              <span
-                                className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                                  mine ? 'text-white' : 'text-[#ffd84d]'
-                                }`}
-                              >
-                                #{i + 1}
-                              </span>
-                              {mine && (
-                                <button
-                                  type="button"
-                                  disabled={shooting}
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    onRetakeOwnCell(i)
-                                  }}
-                                  aria-label={`Chụp lại ô ${i + 1}`}
-                                  title="Chụp lại"
-                                  className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                </button>
-                              )}
-                            </>
-                          ) : (
-                            <div
-                              className={`flex h-full w-full flex-col items-center justify-center ${
-                                mine ? 'text-white' : 'text-[#ffd84d]'
-                              }`}
-                            >
-                              <span className="text-sm font-bold">#{i + 1}</span>
-                              <span className="text-[10px] font-semibold">
-                                {mine ? 'Lượt bạn' : 'Lượt bạn kia'}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
+                          <RotateCcw className="h-3 w-3" />
+                        </button>
+                      )}
+                    </>
+                  ) : (
                     <div
-                      className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
-                      style={{ height: `${footerPct}%` }}
+                      className={`flex h-full w-full flex-col items-center justify-center ${
+                        mine ? 'text-white' : 'text-[#ffd84d]'
+                      }`}
                     >
-                      <StripCaption caption={caption} />
+                      <span className="text-sm font-bold">#{i + 1}</span>
+                      <span className="text-[10px] font-semibold">
+                        {mine ? 'Lượt bạn' : 'Lượt bạn kia'}
+                      </span>
                     </div>
-                  </div>
+                  )}
+                  {mobileSwapMode && canArrangeTurns && !shooting && (
+                    <button
+                      type="button"
+                      aria-label={`Đổi vị trí ô ${i + 1}`}
+                      aria-pressed={isSwapPicked}
+                      onClick={() => selectSwapCell(i)}
+                      className="absolute inset-0 z-10 rounded focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#ffd84d]"
+                    />
+                  )}
                 </div>
+              )
+            })}
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
+              style={{ height: `${footerPct}%` }}
+            >
+              <StripCaption caption={caption} />
+            </div>
+          </MobileCapturePreview>
+          {!showFullStripMobile && (
+            <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
+              <div className="mx-auto flex w-max items-center gap-2 px-1">
+                {allIndices.map((i) => {
+                  const mine = editableIndices.includes(i)
+                  const isNext = !allDone && nextCell === i
+                  const thumb = shots[i]
+                  const isSwapPicked = mobileSwapSource === i
+
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={instantCapture && !thumb && !mobileSwapMode}
+                      onClick={() => {
+                        if (shooting) return
+                        if (mobileSwapMode && canArrangeTurns) {
+                          selectSwapCell(i)
+                          return
+                        }
+                        if (mine) {
+                          if (thumb) onRetakeOwnCell(i)
+                          else if (!instantCapture) onCaptureCell(i)
+                        }
+                      }}
+                      className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                        isSwapPicked
+                          ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
+                          : isNext
+                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                            : thumb
+                              ? 'bg-[#1a1817] ring-1 ring-white/45'
+                              : mine
+                                ? 'bg-white/18 ring-1 ring-white/30'
+                                : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
+                      }`}
+                    >
+                      {thumb ? (
+                        <>
+                          <img src={thumb} alt="" className="h-full w-full object-cover" />
+                          <span
+                            className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                              mine ? 'text-white' : 'text-[#ffd84d]'
+                            }`}
+                          >
+                            #{i + 1}
+                          </span>
+                        </>
+                      ) : (
+                        <div
+                          className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                            mine ? 'text-white' : 'text-[#ffd84d]'
+                          }`}
+                        >
+                          <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                          <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
+                        </div>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
             </div>
           )}
+            {canArrangeTurns && !shooting && (
+              <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSwapMode((v) => !v)
+                    setMobileSwapSource(null)
+                  }}
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                    mobileSwapMode
+                      ? 'bg-[#ffd84d] text-[#171514]'
+                      : 'bg-white/85 text-[#171514]'
+                  }`}
+                >
+                  {mobileSwapMode
+                    ? mobileSwapSource === null
+                      ? 'Chọn ô 1'
+                      : `Đổi ô #${mobileSwapSource + 1} với...`
+                    : 'Đổi vị trí ô'}
+                </button>
+              </div>
+            )}
         </div>
       ) : (
         <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
@@ -621,6 +537,7 @@ export function LiveCallStage({
                 webrtcState={webrtcState}
                 remoteStream={remoteStream}
                 remoteFallbackFrame={remoteFallbackFrame}
+                mirror={mirrorPeer}
                 onReconnectPeer={onReconnectPeer}
               />
 
@@ -671,15 +588,17 @@ export function LiveCallStage({
           >
             {micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
           </button>
-          <button
-            type="button"
-            onClick={onSwitchCamera}
-            aria-label="Đổi camera"
-            title="Đổi camera"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
-          >
-            <SwitchCamera className="size-4" />
-          </button>
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={onSwitchCamera}
+              aria-label="Đổi camera"
+              title="Đổi camera"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+            >
+              <SwitchCamera className="size-4" />
+            </button>
+          )}
         </div>
 
         <div

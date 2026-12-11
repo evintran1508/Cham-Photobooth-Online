@@ -170,13 +170,14 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on('live:media-state', ({ roomId, micEnabled, camEnabled }) => {
+    socket.on('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {
       const code = String(roomId || '').toUpperCase()
       if (!rooms.has(code)) return
       socket.to(`live:${code}`).emit('live:peer-media-state', {
         role: socket.data.liveRole,
         micEnabled: Boolean(micEnabled),
         camEnabled: camEnabled !== false,
+        mirrorVideo: mirrorVideo !== false,
       })
     })
 

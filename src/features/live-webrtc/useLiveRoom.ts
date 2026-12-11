@@ -43,6 +43,7 @@ export interface FinalExportPayload extends EditorDraft {
 interface UseLiveRoomOptions {
   localStream: MediaStream | null
   localVideoRef: React.RefObject<HTMLVideoElement | null>
+  mirrorLocal: boolean
   onFinishedPhotos?: (photos: string[]) => void
 }
 
@@ -73,7 +74,7 @@ function getDefaultIceServers(): RTCIceServer[] {
 
 let fallbackCanvas: HTMLCanvasElement | null = null
 
-function captureTinyPreview(video: HTMLVideoElement): string | null {
+function captureTinyPreview(video: HTMLVideoElement, mirror: boolean): string | null {
   if (!video || video.videoWidth === 0 || video.videoHeight === 0) return null
   const width = 240
   const aspect = video.videoWidth / video.videoHeight
@@ -88,8 +89,10 @@ function captureTinyPreview(video: HTMLVideoElement): string | null {
   const ctx = fallbackCanvas.getContext('2d')
   if (!ctx) return null
   ctx.save()
-  ctx.translate(width, 0)
-  ctx.scale(-1, 1)
+  if (mirror) {
+    ctx.translate(width, 0)
+    ctx.scale(-1, 1)
+  }
   ctx.drawImage(video, 0, 0, width, height)
   ctx.restore()
   return fallbackCanvas.toDataURL('image/jpeg', 0.45)
@@ -143,6 +146,7 @@ function swapShotRecord(
 export function useLiveRoom({
   localStream,
   localVideoRef,
+  mirrorLocal,
   onFinishedPhotos,
 }: UseLiveRoomOptions) {
   const {
@@ -175,6 +179,7 @@ export function useLiveRoom({
   const [remoteTrackCount, setRemoteTrackCount] = useState(0)
   const [remoteFallbackFrame, setRemoteFallbackFrame] = useState<string | null>(null)
   const [peerMicEnabled, setPeerMicEnabled] = useState(true)
+  const [mirrorPeer, setMirrorPeer] = useState(true)
   const [roomError, setRoomError] = useState('')
   const [presenceNotice, setPresenceNotice] = useState<PresenceNotice | null>(null)
 
@@ -215,6 +220,8 @@ export function useLiveRoom({
   const localStreamRef = useRef<MediaStream | null>(localStream)
   const remoteStreamRef = useRef<MediaStream | null>(null)
   const remoteFallbackFrameRef = useRef<string | null>(null)
+  const mirrorLocalRef = useRef(mirrorLocal)
+  const mirrorPeerRef = useRef(mirrorPeer)
   const clockOffsetRef = useRef(0)
   const peerShotsRef = useRef<Record<string, string>>({})
   const peerWaitersRef = useRef<Record<string, (dataUrl: string) => void>>({})
@@ -235,6 +242,8 @@ export function useLiveRoom({
     localStreamRef.current = localStream
     remoteStreamRef.current = remoteStream
     remoteFallbackFrameRef.current = remoteFallbackFrame
+    mirrorLocalRef.current = mirrorLocal
+    mirrorPeerRef.current = mirrorPeer
     roleRef.current = role
     roomIdRef.current = roomId
     liveStyleRef.current = liveStyle
@@ -254,6 +263,8 @@ export function useLiveRoom({
     localStream,
     onFinishedPhotos,
     remoteFallbackFrame,
+    mirrorLocal,
+    mirrorPeer,
     remoteStream,
     role,
     roomId,
@@ -445,7 +456,7 @@ export function useLiveRoom({
       intervalId = window.setInterval(() => {
         const vid = localVideoRef.current
         if (!vid) return
-        const frame = captureTinyPreview(vid)
+        const frame = captureTinyPreview(vid, mirrorLocalRef.current)
         if (frame) {
           socketRef.current?.emit('live:preview-frame', { roomId, frame })
         }
@@ -483,7 +494,7 @@ export function useLiveRoom({
       temp.srcObject = stream
       temp.muted = true
       if (temp.videoWidth > 0) {
-        return captureVideoFrame(temp, aspect, 900, true)
+        return captureVideoFrame(temp, aspect, 900, mirrorPeerRef.current)
       }
     }
     return remoteFallbackFrameRef.current
@@ -540,7 +551,7 @@ export function useLiveRoom({
         const myVid = localVideoRef.current
         const cellAspect = layout.cells[step.cell]?.aspect ?? 4 / 3
         if (style === 'split') {
-          const myShot = myVid ? captureVideoFrame(myVid, cellAspect, 900, true) : ''
+          const myShot = myVid ? captureVideoFrame(myVid, cellAspect, 900, mirrorLocalRef.current) : ''
           if (myShot) {
             socketRef.current?.emit('live:shot-ready', {
               roomId: code,
@@ -563,7 +574,7 @@ export function useLiveRoom({
           }
         } else {
           if (step.mine && myVid) {
-            const myShot = captureVideoFrame(myVid, cellAspect, 1080, true)
+            const myShot = captureVideoFrame(myVid, cellAspect, 1080, mirrorLocalRef.current)
             nextShots[step.cell] = myShot
             socketRef.current?.emit('live:shot-ready', {
               roomId: code,
@@ -629,6 +640,7 @@ export function useLiveRoom({
     socket.on('live:peer-joined', () => {
       setPeerConnected(true)
       setPeerMicEnabled(true)
+      setMirrorPeer(true)
       playRoomJoin(soundRef.current)
       pushNotice('Bạn của bạn vừa vào phòng! Có thể trò chuyện và bắt đầu chụp.', 'success')
       const code = roomIdRef.current
@@ -746,8 +758,9 @@ export function useLiveRoom({
       }
     })
 
-    socket.on('live:peer-media-state', ({ micEnabled }: { micEnabled: boolean }) => {
+    socket.on('live:peer-media-state', ({ micEnabled, mirrorVideo }: { micEnabled: boolean; mirrorVideo?: boolean }) => {
       setPeerMicEnabled(Boolean(micEnabled))
+      setMirrorPeer(mirrorVideo !== false)
     })
 
     socket.on('live:editor-started', ({ editorRole: assigned }: { editorRole?: EditorRole }) => {
@@ -924,6 +937,7 @@ export function useLiveRoom({
     setRole(null)
     setPeerConnected(false)
     setPeerMicEnabled(true)
+    setMirrorPeer(true)
     setPhase('calling')
     setShots({})
     setActiveCell(0)
@@ -969,9 +983,9 @@ export function useLiveRoom({
   )
 
   const sendMediaState = useCallback(
-    (micEnabled: boolean) => {
+    (micEnabled: boolean, mirrorVideo: boolean) => {
       if (!roomId) return
-      socketRef.current?.emit('live:media-state', { roomId, micEnabled, camEnabled: true })
+      socketRef.current?.emit('live:media-state', { roomId, micEnabled, camEnabled: true, mirrorVideo })
     },
     [roomId],
   )
@@ -1097,6 +1111,7 @@ export function useLiveRoom({
     remoteTrackCount,
     remoteFallbackFrame,
     peerMicEnabled,
+    mirrorPeer,
     roomError,
     presenceNotice,
     shots,

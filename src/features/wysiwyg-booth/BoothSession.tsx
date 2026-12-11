@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
-  LayoutGrid,
   LogOut,
   Play,
   RefreshCw,
@@ -19,11 +18,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
-import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
+import { cellCount, cellPositionPercent, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
+import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import { PoseGuide } from '../meme-pose/PoseGuide'
 import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
 
@@ -86,7 +86,6 @@ export function BoothSession({
   const isMobile = useIsMobile()
 
   const takenCount = indices.filter((idx) => Boolean(shots[idx])).length
-  const totalTakenCount = allIndices.filter((idx) => Boolean(shots[idx])).length
   const allDone = takenCount === indices.length
   const instantCapture = countdown === 0
   const showShutter = instantCapture && (!allDone || shooting)
@@ -196,6 +195,7 @@ export function BoothSession({
   }
 
   const mirrorLocal = facing === 'user'
+  const switchCamera = () => setFacing((f) => (f === 'user' ? 'environment' : 'user'))
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
@@ -335,208 +335,145 @@ export function BoothSession({
       <div className="grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
         {isMobile ? (
           <div className="flex w-full flex-col items-center gap-2.5">
-            {!showFullStrip ? (
-              <>
-                <div className="silver-bezel w-full max-w-[min(28rem,calc(44dvh*4/3))] rounded-2xl p-2">
-                  <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                    <video
-                      ref={setLocalVideoNode}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="h-full w-full object-cover"
-                      style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
-                    />
-
-                    {!allDone && (
-                      <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
-                        Ô #{targetCell + 1}/{total}
-                      </span>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setShowFullStrip(true)}
-                      aria-label="Xem khung ảnh"
-                      title="Xem khung ảnh"
-                      className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm"
-                    >
-                      <LayoutGrid className="h-3 w-3 shrink-0" />
-                      <span className="hidden sm:inline">Xem khung</span>
-                      <span className="tabular-nums">{totalTakenCount}/{total}</span>
-                    </button>
-
-                    {countVal > 0 && (
-                      <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
-                        <span className="font-display text-7xl font-black tabular-nums text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
-                          {countVal}
-                        </span>
-                      </div>
-                    )}
-
-                    {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
-                  </div>
-                </div>
-
-                {/* Live Printing Strip Row */}
-                <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
-                  <div className="mx-auto flex w-max items-center gap-2 px-1">
-                    {allIndices.map((i) => {
-                      const mine = indices.includes(i)
-                      const isNext = !allDone && targetCell === i
-                      const thumb = shots[i]
-
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          disabled={!mine || shooting}
-                          onClick={() => {
-                            if (!mine || shooting) return
-                            if (thumb) handleRetakeCell(i)
-                            else setSelectedCell(i)
-                          }}
-                          className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                            isNext
-                              ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                              : thumb
-                                ? 'bg-[#1a1817] ring-1 ring-white/45'
-                                : mine
-                                  ? 'bg-white/18 ring-1 ring-white/30'
-                                  : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
+            <MobileCapturePreview
+              layout={layout}
+              showStrip={showFullStrip}
+              onChangeView={setShowFullStrip}
+              onSwitchCamera={switchCamera}
+              shooting={shooting}
+              activeCell={activeCell}
+              hasShot={activeCell !== null && Boolean(shots[activeCell])}
+              status={allDone ? `Đã chụp ${takenCount}/${indices.length} ảnh` : `Ô #${targetCell + 1}/${total}`}
+              countVal={countVal}
+              flash={flash}
+              feed={
+                <video
+                  ref={setLocalVideoNode}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover"
+                  style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                />
+              }
+              largeOverlay={!allDone && (
+                <span className="absolute top-2.5 left-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
+                  Ô #${targetCell + 1}/${total}
+                </span>
+              )}
+            >
+              {layout.cells.map((cell, i) => {
+                const mine = indices.includes(i)
+                const shot = shots[i]
+                return (
+                  <div
+                    key={i}
+                    className="absolute overflow-hidden rounded bg-[#23201e] select-none"
+                    style={cellPositionPercent(layout, cell)}
+                  >
+                    {shot ? (
+                      <>
+                        <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                        <span
+                          className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                            mine ? 'text-white' : 'text-[#ffd84d]'
                           }`}
                         >
-                          {thumb ? (
-                            <>
-                              <img src={thumb} alt="" className="h-full w-full object-cover" />
-                              <span
-                                className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
-                                  mine ? 'text-white' : 'text-[#ffd84d]'
-                                }`}
-                              >
-                                #{i + 1}
-                              </span>
-                            </>
-                          ) : (
-                            <div
-                              className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                          #{i + 1}
+                        </span>
+                        {mine && (
+                          <button
+                            type="button"
+                            disabled={shooting}
+                            onClick={() => handleRetakeCell(i)}
+                            aria-label={`Chụp lại ô ${i + 1}`}
+                            title="Chụp lại"
+                            className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={!mine || shooting}
+                        onClick={() => {
+                          if (!mine || shooting) return
+                          setSelectedCell(i)
+                        }}
+                        className={`flex h-full w-full flex-col items-center justify-center ${
+                          mine ? 'text-white' : 'cursor-default text-[#ffd84d]'
+                        }`}
+                      >
+                        <span className="text-sm font-bold">#{i + 1}</span>
+                        <span className="text-[10px] font-semibold">
+                          {mine ? 'Chọn ô này' : otherOwnerLabel}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
+                style={{ height: `${footerPct}%` }}
+              >
+                <StripCaption caption={caption} />
+              </div>
+            </MobileCapturePreview>
+            {!showFullStrip && (
+              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
+                <div className="mx-auto flex w-max items-center gap-2 px-1">
+                  {allIndices.map((i) => {
+                    const mine = indices.includes(i)
+                    const isNext = !allDone && targetCell === i
+                    const thumb = shots[i]
+
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={!mine || shooting}
+                        onClick={() => {
+                          if (!mine || shooting) return
+                          if (thumb) handleRetakeCell(i)
+                          else setSelectedCell(i)
+                        }}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                          isNext
+                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                            : thumb
+                              ? 'bg-[#1a1817] ring-1 ring-white/45'
+                              : mine
+                                ? 'bg-white/18 ring-1 ring-white/30'
+                                : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
+                        }`}
+                      >
+                        {thumb ? (
+                          <>
+                            <img src={thumb} alt="" className="h-full w-full object-cover" />
+                            <span
+                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
                                 mine ? 'text-white' : 'text-[#ffd84d]'
                               }`}
                             >
-                              <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                              <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
-                            </div>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              </>
-            ) : (
-              /* Expanded Full Proportional Frame View on Mobile */
-              <div className="flex w-full flex-col items-center gap-2.5">
-                <div className="flex w-full max-w-md items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowFullStrip(false)}
-                    aria-label="Quay lại màn hình chụp"
-                    title="Quay lại màn hình chụp"
-                    className="silver-panel inline-flex size-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
-                  >
-                    <Camera className="h-4 w-4 shrink-0 text-[#9e1a22] sm:h-3.5 sm:w-3.5" />
-                    <span className="hidden sm:inline">Quay lại màn hình chụp</span>
-                  </button>
-
-                  <div className="h-9 w-12 overflow-hidden rounded-lg bg-black ring-1 ring-white/40">
-                    <video
-                      ref={setLocalVideoNode}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="h-full w-full object-cover"
-                      style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
-                    />
-                  </div>
-                </div>
-
-                <div className="silver-bezel w-full max-w-[360px] rounded-2xl p-2.5">
-                  <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
-                    <div
-                      className="relative w-full overflow-hidden rounded-sm bg-white"
-                      style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
-                    >
-                      {layout.cells.map((cell, i) => {
-                        const mine = indices.includes(i)
-                        const shot = shots[i]
-                        const isNext = !allDone && targetCell === i
-
-                        return (
+                              #{i + 1}
+                            </span>
+                          </>
+                        ) : (
                           <div
-                            key={i}
-                            className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${
-                              isNext ? 'z-20 ring-2 ring-[#ff4655]' : 'z-10'
+                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
+                              mine ? 'text-white' : 'text-[#ffd84d]'
                             }`}
-                            style={{
-                              left: `${(cell.x / layout.width) * 100}%`,
-                              top: `${(cell.y / layout.height) * 100}%`,
-                              width: `${(cell.w / layout.width) * 100}%`,
-                              height: `${(cell.h / layout.height) * 100}%`,
-                            }}
                           >
-                            {shot ? (
-                              <>
-                                <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
-                                <span
-                                  className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                                    mine ? 'text-white' : 'text-[#ffd84d]'
-                                  }`}
-                                >
-                                  #{i + 1}
-                                </span>
-                                {mine && (
-                                  <button
-                                    type="button"
-                                    disabled={shooting}
-                                    onClick={() => handleRetakeCell(i)}
-                                    aria-label={`Chụp lại ô ${i + 1}`}
-                                    title="Chụp lại"
-                                    className="absolute right-1 bottom-1 grid size-7 place-items-center rounded-full bg-black/80 text-white"
-                                  >
-                                    <RotateCcw className="h-3 w-3" />
-                                  </button>
-                                )}
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={!mine || shooting}
-                                onClick={() => {
-                                  if (!mine || shooting) return
-                                  setSelectedCell(i)
-                                  setShowFullStrip(false)
-                                }}
-                                className={`flex h-full w-full flex-col items-center justify-center ${
-                                  mine ? 'text-white' : 'cursor-default text-[#ffd84d]'
-                                }`}
-                              >
-                                <span className="text-sm font-bold">#{i + 1}</span>
-                                <span className="text-[10px] font-semibold">
-                                  {mine ? 'Chọn ô này' : otherOwnerLabel}
-                                </span>
-                              </button>
-                            )}
+                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
                           </div>
-                        )
-                      })}
-                      <div
-                        className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
-                        style={{ height: `${footerPct}%` }}
-                      >
-                        <StripCaption caption={caption} />
-                      </div>
-                    </div>
-                  </div>
+                        )}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -591,15 +528,17 @@ export function BoothSession({
               !shooting && allDone ? 'md:row-span-2 md:self-center' : 'md:self-end'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-              aria-label="Đổi camera"
-              title="Đổi camera"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
-            >
-              <SwitchCamera className="size-4" />
-            </button>
+            {!isMobile && (
+              <button
+                type="button"
+                onClick={switchCamera}
+                aria-label="Đổi camera"
+                title="Đổi camera"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+              >
+                <SwitchCamera className="size-4" />
+              </button>
+            )}
           </div>
 
           <div

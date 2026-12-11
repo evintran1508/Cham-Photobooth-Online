@@ -17,6 +17,15 @@ export interface Layout {
   cells: LayoutCell[]
 }
 
+export function cellPositionPercent(layout: Layout, cell: LayoutCell) {
+  return {
+    left: `${(cell.x / layout.width) * 100}%`,
+    top: `${(cell.y / layout.height) * 100}%`,
+    width: `${(cell.w / layout.width) * 100}%`,
+    height: `${(cell.h / layout.height) * 100}%`,
+  }
+}
+
 export const PAD = 42
 export const GAP = 18
 export const HEADER_PAD = 42

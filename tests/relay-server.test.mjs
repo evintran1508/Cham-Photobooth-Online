@@ -228,7 +228,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     }
 
     // Voice / media state sync
-    const mediaStatePromise = new Promise((resolve) => host.on('live:peer-media-state', resolve))
+    const mediaStatePromise = new Promise((resolve) => host.once('live:peer-media-state', resolve))
     guest.emit('live:media-state', {
       roomId: created.roomId,
       micEnabled: false,
@@ -237,6 +237,11 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     const mediaEv = await mediaStatePromise
     assert.equal(mediaEv.role, 'guest')
     assert.equal(mediaEv.micEnabled, false)
+    assert.equal(mediaEv.mirrorVideo, true)
+
+    const rearCameraPromise = new Promise((resolve) => host.once('live:peer-media-state', resolve))
+    guest.emit('live:media-state', { roomId: created.roomId, micEnabled: false, mirrorVideo: false })
+    assert.equal((await rearCameraPromise).mirrorVideo, false)
 
     // Own-cell retake broadcast
     const peerRetakePromise = new Promise((resolve) => guest.on('live:peer-retake', resolve))

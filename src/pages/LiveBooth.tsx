@@ -74,7 +74,13 @@ export default function LiveBooth() {
   const live = useLiveRoom({
     localStream,
     localVideoRef,
+    mirrorLocal: facing === 'user',
   })
+  const { peerConnected, sendMediaState } = live
+
+  useEffect(() => {
+    if (peerConnected) sendMediaState(micEnabled && micVolume > 0, facing === 'user')
+  }, [facing, micEnabled, micVolume, peerConnected, sendMediaState])
 
   // Keep a single persistent <audio> element mounted across mobile PiP flips and phase changes
   useEffect(() => {
@@ -139,14 +145,11 @@ export default function LiveBooth() {
 
   const handleToggleMic = () => {
     unlockSpeakerAudio()
-    const nextEnabled = !micEnabled
     toggleMic()
-    live.sendMediaState(nextEnabled && micVolume > 0)
   }
 
   const handleMicVolumeChange = (vol: number) => {
     setMicVolume(vol)
-    live.sendMediaState(micEnabled && vol > 0)
   }
 
   const handleLeaveRoom = () => {
@@ -300,7 +303,7 @@ export default function LiveBooth() {
     <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Compact Single-Row Top Room Bar */}
-      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
+      <div className="silver-panel grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="col-span-3 row-start-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:justify-start lg:border-t-0 lg:pt-0">
           <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#171514] p-1 pl-3 text-white sm:pl-4">
             <span className="select-all font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base lg:text-lg">
@@ -323,7 +326,7 @@ export default function LiveBooth() {
           </div>
 
           <span
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold sm:px-3 ${
+            className={`hidden shrink-0 lg:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold sm:px-3 ${
               live.peerConnected
                 ? 'bg-emerald-100 text-emerald-950'
                 : 'bg-white/85 text-[#4a433d]'
@@ -334,18 +337,29 @@ export default function LiveBooth() {
           </span>
         </div>
 
+        <span
+          className={`col-start-1 row-start-1 inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] leading-tight font-bold justify-self-start sm:gap-1.5 sm:px-3 sm:text-xs lg:hidden ${
+            live.peerConnected
+              ? 'bg-emerald-100 text-emerald-950'
+              : 'bg-white/85 text-[#4a433d]'
+          }`}
+        >
+          <Wifi className="hidden size-3.5 shrink-0 min-[375px]:block" />
+          <span>{live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}</span>
+        </span>
+
         <span className="font-editorial col-start-2 row-start-1 justify-self-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:text-3xl">
           Live
         </span>
 
-        <div className="col-start-3 row-start-1 flex shrink-0 items-center gap-1.5 justify-self-end">
+        <div className="col-start-3 row-start-1 flex shrink-0 items-center gap-1 justify-self-end sm:gap-1.5">
           {speakerBlocked && live.remoteStream && (
             <button
               type="button"
               onClick={unlockSpeakerAudio}
               aria-label="Bật loa"
               title="Bật loa"
-              className="inline-flex size-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white shadow-xs transition hover:bg-[#171514] sm:w-auto sm:px-3.5 sm:py-2"
+              className="inline-flex size-9 sm:size-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white shadow-xs transition hover:bg-[#171514] sm:w-auto sm:px-3.5 sm:py-2"
             >
               <Volume2 className="size-4 shrink-0" />
               <span className="hidden sm:inline">Bật loa</span>
@@ -357,7 +371,7 @@ export default function LiveBooth() {
             onClick={() => setSettingsOpen(true)}
             aria-label="Cài đặt phòng"
             title="Cài đặt phòng"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
+            className="grid size-9 sm:size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
           >
             <Settings className="size-4" />
           </button>
@@ -367,7 +381,7 @@ export default function LiveBooth() {
             onClick={handleLeaveRoom}
             aria-label="Thoát phòng"
             title="Thoát phòng"
-            className="grid size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+            className="grid size-9 sm:size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
           >
             <LogOut className="size-4" />
           </button>
@@ -584,11 +598,13 @@ export default function LiveBooth() {
         <LiveCallStage
           layout={layout}
           role={live.role}
+          split={live.liveStyle === 'split'}
           peerConnected={live.peerConnected}
           webrtcState={live.webrtcState}
           localVideoRef={localVideoRef}
           attachLocalVideo={attachVideo}
           mirrorLocal={facing === 'user'}
+          mirrorPeer={live.mirrorPeer}
           remoteStream={live.remoteStream}
           remoteFallbackFrame={live.remoteFallbackFrame}
           onReconnectPeer={live.reconnectPeer}
