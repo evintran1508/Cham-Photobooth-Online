@@ -362,11 +362,7 @@ export default function History() {
                 </div>
 
                 {selected.cellUrls.length > 0 && (
-                  <div className="space-y-2.5 border-t border-black/10 pt-4">
-                    <span className="block text-xs font-bold text-[#171514]">
-                      Ảnh nhỏ ({selected.cellUrls.length} tấm) · Bấm để phóng to
-                    </span>
-
+                  <div className="border-t border-black/10 pt-4">
                     <div className="grid grid-cols-3 gap-2">
                       {selected.cellUrls.map((url, idx) => (
                         <button
