@@ -1,9 +1,10 @@
-import { ArrowLeft, Check, Shuffle } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { DispenserRevealModal } from '../features/export-reveal/DispenserRevealModal'
+import { FramePickerSections } from '../features/frames-filters/FramePickerSections'
 import { FILTERS, getFilter, renderFilteredImage, type PhotoFilter } from '../lib/filters'
 import {
   drawFrameBackground,
@@ -177,7 +178,7 @@ export default function Editor() {
         </button>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[auto_1fr] lg:items-start">
+      <div className="grid gap-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">
         {/* Left: Brushed Steel Recessed Preview Tray */}
         <div className="flex flex-col items-center lg:sticky lg:top-20">
           <div className="silver-bezel rounded-2xl p-3">
@@ -275,94 +276,15 @@ export default function Editor() {
         </div>
 
         {/* Right: Brushed Silver Studio Inspector */}
-        <aside className="silver-panel space-y-6 rounded-2xl p-5 sm:p-6">
-          {/* Default Solid Frames */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-[#171514]">Mặc định</h2>
-                <p className="text-[11px] text-[#4a433d]">
-                  Khung màu trơn kèm chữ Chạm photobooth, ngày chụp và memory
-                </p>
-              </div>
-              {theme.kind === 'solid' && (
-                <button
-                  type="button"
-                  onClick={() => setDecorSeed((s) => s + 1)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white"
-                >
-                  <Shuffle className="h-3 w-3" /> Đổi vị trí chữ
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {solidFrames.map((t) => {
-                const active = t.id === theme.id
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setFrameId(t.id)}
-                    className={`flex items-center gap-2 rounded-xl p-2 text-left transition ${
-                      active
-                        ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
-                        : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
-                    }`}
-                  >
-                    <span
-                      className="h-5 w-5 shrink-0 rounded-full ring-1 ring-black/15"
-                      style={{ background: t.swatch }}
-                    />
-                    <span className="truncate text-xs font-semibold text-[#171514]">{t.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Special Uploaded Frames (only for layouts that have special frames) */}
-          {specialFrames.length > 0 && (
-            <div className="space-y-3 border-t border-black/10 pt-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#171514]">Đặc biệt</h2>
-                <span className="text-xs font-semibold text-[#4a433d]">
-                  {specialFrames.length} mẫu cho khổ {layout.label}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {specialFrames.map((t) => {
-                  const active = t.id === theme.id
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setFrameId(t.id)}
-                      className={`flex flex-col items-center gap-2 rounded-xl p-2.5 text-center transition ${
-                        active
-                          ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
-                          : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
-                      }`}
-                    >
-                      <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded-lg bg-[#d9d3cb]/70 p-1">
-                        {t.overlayUrl && (
-                          <img
-                            src={t.overlayUrl}
-                            alt={t.label}
-                            className="h-full w-auto max-w-full object-contain"
-                          />
-                        )}
-                      </div>
-                      <span className="w-full truncate text-xs font-semibold text-[#171514]">
-                        {t.label}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
+        <aside className="silver-panel min-w-0 space-y-6 rounded-2xl p-5 sm:p-6">
+          <FramePickerSections
+            layout={layout}
+            selectedTheme={theme}
+            solidFrames={solidFrames}
+            specialFrames={specialFrames}
+            onSelectFrame={setFrameId}
+            onShuffleDecor={() => setDecorSeed((s) => s + 1)}
+          />
 
           <div className="space-y-2.5 border-t border-black/10 pt-5">
             <h2 className="text-sm font-bold text-[#171514]">Bộ lọc màu</h2>

@@ -7,23 +7,36 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & build output
 node_modules
 dist
 dist-ssr
+coverage
+.vite
+.cache
+*.tsbuildinfo
+*.tmp
+
+# Environment & local overrides
+.env
+.env.*
+!.env.example
 *.local
 
-# Editor directories and files
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
+# Runtime data & platform files
 server/data
 server/uploads
-
 .vercel
