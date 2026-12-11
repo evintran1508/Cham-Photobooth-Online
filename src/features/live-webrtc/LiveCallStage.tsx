@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
+import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
@@ -522,91 +523,78 @@ export function LiveCallStage({
         </div>
       )}
 
-      <div
-        role="region"
-        aria-label="Điều khiển chụp"
-        className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[6rem_minmax(0,1fr)_6rem] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
+      <CaptureDock
+        compact={isMobile}
+        pose={!allDone && poseGuide}
+        quickActions={(
+          <>
+            <button
+              type="button"
+              disabled={!hasAudio}
+              onClick={onToggleMic}
+              aria-label={micLabel}
+              title={micLabel}
+              className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-black/12 transition disabled:opacity-45 ${
+                micEnabled ? 'bg-white text-[#9e1a22]' : 'bg-[#9e1a22] text-white'
+              }`}
+            >
+              {micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+            </button>
+            {!isMobile && (
+              <button
+                type="button"
+                onClick={onSwitchCamera}
+                aria-label="Đổi camera"
+                title="Đổi camera"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+              >
+                <SwitchCamera className="size-4" />
+              </button>
+            )}
+          </>
+        )}
       >
-        <div
-          className="mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2"
-        >
+        {showShutter ? (
+          <ShutterButton disabled={shooting} onClick={() => onCaptureCell(nextCell)} />
+        ) : !allDone ? (
+          <>
+            <button
+              type="button"
+              disabled={shooting}
+              onClick={onCaptureRemaining}
+              aria-label="Chụp tự động"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+            >
+              <Play className="size-3.5 shrink-0" />
+              <span>{shooting ? 'Đang chụp…' : 'Tự động'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={shooting}
+              onClick={() => onCaptureCell(nextCell)}
+              aria-label="Chụp thủ công"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+            >
+              <Camera className="size-4 shrink-0" />
+              <span>Thủ công</span>
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            disabled={!hasAudio}
-            onClick={onToggleMic}
-            aria-label={micLabel}
-            title={micLabel}
-            className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-black/12 transition disabled:opacity-45 ${
-              micEnabled ? 'bg-white text-[#9e1a22]' : 'bg-[#9e1a22] text-white'
-            }`}
+            onClick={onStartEditing}
+            aria-label="Chỉnh sửa và xuất ảnh"
+            title="Chỉnh sửa và xuất ảnh"
+            className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
           >
-            {micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+            <span>Chỉnh sửa & xuất ảnh</span>
+            <ArrowRight className="size-4 shrink-0" />
           </button>
-          {!isMobile && (
-            <button
-              type="button"
-              onClick={onSwitchCamera}
-              aria-label="Đổi camera"
-              title="Đổi camera"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
-            >
-              <SwitchCamera className="size-4" />
-            </button>
-          )}
-        </div>
-
-        <div
-          className="mobile-capture-primary col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-1 md:gap-2"
-        >
-          {showShutter ? (
-            <ShutterButton disabled={shooting} onClick={() => onCaptureCell(nextCell)} />
-          ) : !allDone ? (
-            <>
-              <button
-                type="button"
-                disabled={shooting}
-                onClick={onCaptureRemaining}
-                aria-label="Chụp tự động"
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
-              >
-                <Play className="size-3.5 shrink-0" />
-                <span>{shooting ? 'Đang chụp…' : <><span className="hidden md:inline">Chụp </span>Tự động</>}</span>
-              </button>
-              <button
-                type="button"
-                disabled={shooting}
-                onClick={() => onCaptureCell(nextCell)}
-                aria-label="Chụp thủ công"
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
-              >
-                <Camera className="size-4 shrink-0" />
-                <span><span className="hidden md:inline">Chụp </span>Thủ công</span>
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={onStartEditing}
-              aria-label="Chỉnh sửa và xuất ảnh"
-              title="Chỉnh sửa và xuất ảnh"
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
-            >
-              <span>Chỉnh sửa & xuất ảnh</span>
-              <ArrowRight className="size-4 shrink-0" />
-            </button>
-          )}
-        </div>
-
-      </div>
+        )}
+      </CaptureDock>
 
       {!isMobile && (
         <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
-          {!allDone && poseGuide && (
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-xs font-bold">Gợi ý tạo dáng</span>
-              {poseGuide}
-            </div>
-          )}
           <div
             className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
             style={{ maxWidth: maxStripWidth }}

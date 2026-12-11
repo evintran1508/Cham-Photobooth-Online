@@ -3,12 +3,9 @@ import {
   AlertTriangle,
   ArrowRight,
   Camera,
-  CheckCircle2,
-  LogOut,
   Play,
   RefreshCw,
   RotateCcw,
-  Settings,
   SwitchCamera,
   Volume2,
   VolumeX,
@@ -23,6 +20,8 @@ import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sou
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
 import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
+import { CaptureDock } from '../camera/CaptureDock'
+import { CaptureRoomHeader } from '../camera/CaptureRoomHeader'
 import { CaptureResults } from '../camera/CaptureResults'
 import { CaptureSettingsDialog } from '../camera/CaptureSettingsDialog'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
@@ -244,55 +243,21 @@ export function BoothSession({
 
   return (
     <div className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : ''}`}>
-      {/* Compact Single-Row Top Bar matching LiveBooth */}
-      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] shrink-0 items-center gap-2 rounded-b-xl px-2 md:rounded-2xl md:px-4 md:py-2.5">
-        <div className="flex min-w-0 items-center justify-self-start">
-          {allDone ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 px-1 text-sm font-bold text-emerald-700 tabular-nums">
-              <CheckCircle2 className="size-4.5 shrink-0" />
-              <span>Đủ {indices.length}/{indices.length}</span>
-            </span>
-          ) : (
-            <span className="inline-flex shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-xs font-bold tabular-nums text-[#4a433d]">
-              {takenCount}/{indices.length}
-            </span>
-          )}
-        </div>
-
-        <span className="font-editorial justify-self-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:text-3xl">
-          {modeLabel}
-        </span>
-
-        <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Cài đặt chụp"
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            title="Cài đặt chụp"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
-          >
-            <Settings className="size-4" />
-          </button>
-
-          {onExit && (
-            <button
-              type="button"
-              onClick={() => {
-                unlockAudio()
-                playRoomLeave(soundRef.current)
-                onExit()
-              }}
-              aria-label={exitLabel}
-              title={exitLabel}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
-            >
-              <LogOut className="size-4" />
-            </button>
-          )}
-        </div>
-      </div>
+      <CaptureRoomHeader
+        mode={modeLabel}
+        status={`${takenCount}/${indices.length}${allDone ? ' · Đã chụp đủ' : ' · Đã chụp'}`}
+        complete={allDone}
+        compact={isMobile}
+        settingsLabel="Cài đặt chụp"
+        settingsOpen={settingsOpen}
+        onSettings={() => setSettingsOpen(true)}
+        exitLabel={exitLabel}
+        onExit={onExit && (() => {
+          unlockAudio()
+          playRoomLeave(soundRef.current)
+          onExit()
+        })}
+      />
 
       {settingsOpen && (
         <CaptureSettingsDialog title="Cài đặt chụp" onClose={() => setSettingsOpen(false)}>
@@ -457,118 +422,95 @@ export function BoothSession({
           </div>
         )}
 
-        {/* Bottom Control Dock */}
-        <div
-          role="region"
-          aria-label="Điều khiển chụp"
-          className="mobile-capture-dock silver-panel grid rounded-t-xl md:col-start-1 md:row-start-2 md:grid-cols-[3rem_minmax(0,1fr)_3rem] md:gap-2.5 md:rounded-2xl md:p-3 lg:p-3.5"
+        <CaptureDock
+          compact={isMobile}
+          pose={poseGuide}
+          quickActions={!isMobile && (
+            <button type="button" onClick={switchCamera} aria-label="Đổi camera" title="Đổi camera"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80">
+              <SwitchCamera className="size-4" />
+            </button>
+          )}
         >
-          <div
-            className="mobile-capture-quick col-start-1 row-start-1 flex items-center gap-2"
-          >
-            {!isMobile && (
+          {showShutter && (
+            <ShutterButton
+              disabled={!cameraReady || Boolean(cameraError) || shooting}
+              onClick={() => {
+                unlockAudio()
+                void runSequence([targetCell])
+              }}
+            />
+          )}
+
+          {!instantCapture && !shooting && !allDone && (
+            <>
               <button
                 type="button"
-                onClick={switchCamera}
-                aria-label="Đổi camera"
-                title="Đổi camera"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+                aria-label="Chụp tự động"
+                disabled={!cameraReady || Boolean(cameraError)}
+                onClick={() => {
+                  unlockAudio()
+                  void runSequence(indices.filter((idx) => !shots[idx]))
+                }}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
-                <SwitchCamera className="size-4" />
+                <Play className="size-3.5 shrink-0" />
+                <span>Tự động</span>
               </button>
-            )}
-          </div>
-
-          <div
-            className="mobile-capture-primary col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-1 md:gap-2"
-          >
-            {showShutter && (
-              <ShutterButton
-                disabled={!cameraReady || Boolean(cameraError) || shooting}
+              <button
+                type="button"
+                aria-label="Chụp thủ công"
+                disabled={!cameraReady || Boolean(cameraError)}
                 onClick={() => {
                   unlockAudio()
                   void runSequence([targetCell])
                 }}
-              />
-            )}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+              >
+                <Camera className="size-4 shrink-0" />
+                <span>Thủ công</span>
+              </button>
+            </>
+          )}
 
-            {!instantCapture && !shooting && !allDone && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Chụp tự động"
-                  disabled={!cameraReady || Boolean(cameraError)}
-                  onClick={() => {
-                    unlockAudio()
-                    void runSequence(indices.filter((idx) => !shots[idx]))
-                  }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
-                >
-                  <Play className="size-3.5 shrink-0" />
-                  <span><span className="hidden md:inline">Chụp </span>Tự động</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Chụp thủ công"
-                  disabled={!cameraReady || Boolean(cameraError)}
-                  onClick={() => {
-                    unlockAudio()
-                    void runSequence([targetCell])
-                  }}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
-                >
-                  <Camera className="size-4 shrink-0" />
-                  <span><span className="hidden md:inline">Chụp </span>Thủ công</span>
-                </button>
-              </>
-            )}
+          {!instantCapture && shooting && (
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#9e1a22] md:flex-none"
+            >
+              <X className="size-4 shrink-0" />
+              <span>Hủy lượt chụp</span>
+            </button>
+          )}
 
-            {!instantCapture && shooting && (
+          {!shooting && allDone && (
+            <>
               <button
                 type="button"
-                onClick={handleCancel}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#9e1a22] md:flex-none"
+                onClick={handleResetAll}
+                aria-label="Chụp lại tất cả"
+                title="Chụp lại tất cả"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
               >
-                <X className="size-4 shrink-0" />
-                <span>Hủy lượt chụp</span>
+                <RefreshCw className="size-4" />
               </button>
-            )}
-
-            {!shooting && allDone && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleResetAll}
-                  aria-label="Chụp lại tất cả"
-                  title="Chụp lại tất cả"
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
-                >
-                  <RefreshCw className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleFinishClick}
-                  className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
-                >
-                  <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
-                  <ArrowRight className="size-4 shrink-0" />
-                </button>
-              </>
-            )}
-          </div>
-
-        </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleFinishClick}
+                className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+              >
+                <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
+                <ArrowRight className="size-4 shrink-0" />
+              </button>
+            </>
+          )}
+        </CaptureDock>
 
         {/* Desktop Right Sticky Strip */}
         {!isMobile && (
           <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
-            {poseGuide && (
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-xs font-bold">Gợi ý tạo dáng</span>
-                {poseGuide}
-              </div>
-            )}
             <div
               className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
               style={{ maxWidth: maxStripWidth }}

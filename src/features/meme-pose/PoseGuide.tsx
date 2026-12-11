@@ -123,7 +123,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
               }
               className={
                 embedded
-                  ? 'block h-12 w-14 rounded-md object-contain md:h-14 md:w-20'
+                  ? 'capture-pose-preview block h-12 w-14 rounded-md object-contain'
                   : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
               }
             />

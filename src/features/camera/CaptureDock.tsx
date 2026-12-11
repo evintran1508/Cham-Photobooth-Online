@@ -1,0 +1,26 @@
+import type { ReactNode } from 'react'
+
+export function CaptureDock({ compact, quickActions, pose, children }: {
+  compact: boolean
+  quickActions?: ReactNode
+  pose?: ReactNode
+  children: ReactNode
+}) {
+  const showPose = !compact && Boolean(pose)
+  return (
+    <div role="region" aria-label="Điều khiển chụp"
+      className={`silver-panel ${compact ? 'mobile-capture-dock rounded-t-xl' : `col-start-1 row-start-2 grid items-stretch rounded-2xl ${showPose ? 'md:grid-cols-2' : ''}`}`}>
+      <div className="capture-actions flex items-center gap-2">
+        {quickActions && <div className="capture-quick flex shrink-0 items-center gap-1">{quickActions}</div>}
+        <div className="capture-primary flex flex-wrap items-center justify-center gap-1 md:gap-2">
+          {children}
+        </div>
+      </div>
+      {showPose && (
+        <div className="capture-desktop-pose flex min-w-0 items-center justify-center border-l border-black/10 p-2">
+          {pose}
+        </div>
+      )}
+    </div>
+  )
+}

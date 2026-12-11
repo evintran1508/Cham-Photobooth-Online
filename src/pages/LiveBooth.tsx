@@ -6,13 +6,11 @@ import {
   Mic,
   MicOff,
   RefreshCw,
-  Settings,
   SwitchCamera,
   Users,
   Video,
   Volume2,
   VolumeX,
-  Wifi,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -23,6 +21,7 @@ import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
 import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoom'
+import { CaptureRoomHeader } from '../features/camera/CaptureRoomHeader'
 import { CaptureSettingsDialog } from '../features/camera/CaptureSettingsDialog'
 import { PoseGuide } from '../features/meme-pose/PoseGuide'
 import { cellCount, getLayout } from '../lib/layouts'
@@ -488,105 +487,23 @@ export default function LiveBooth() {
   return (
     <section className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'}`}>
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
-      {/* Compact Single-Row Top Room Bar */}
-      {compactCapture ? (
-        <div className="silver-panel capture-live-header w-full shrink-0 rounded-b-xl px-2">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
-            <div className="flex min-w-0 items-center">
-              <span className="text-[11px] leading-tight font-bold" role="status">
-                {live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
-              </span>
-              {speakerBlocked && live.remoteStream && (
-                <button type="button" aria-label="Bật loa" onClick={unlockSpeakerAudio}
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-[#9e1a22] hover:bg-white">
-                  <Volume2 className="size-4" />
-                </button>
-              )}
-            </div>
-            <span className="font-editorial text-2xl font-bold">Live</span>
-            <div className="flex items-center justify-self-end gap-0.5">
-              <button type="button" aria-label="Cài đặt phòng" aria-haspopup="dialog" aria-expanded={settingsOpen}
-                onClick={() => setSettingsOpen(true)} className="grid size-11 place-items-center rounded-lg hover:bg-white">
-                <Settings className="size-5" />
-              </button>
-              <button type="button" aria-label="Thoát phòng" onClick={handleLeaveRoom}
-                className="grid size-11 place-items-center rounded-lg text-[#9e1a22] hover:bg-white">
-                <LogOut className="size-4" />
-              </button>
-            </div>
-          </div>
-          <div className="capture-live-invite border-t border-black/10 px-1 py-1">{roomCode}</div>
-        </div>
-      ) : (
-      <div className="silver-panel grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-1.5 sm:gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
-        <div className="col-span-3 row-start-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:justify-start lg:border-t-0 lg:pt-0">
-          {roomCode}
-
-          <span
-            className={`hidden shrink-0 lg:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold sm:px-3 ${
-              live.peerConnected
-                ? 'bg-emerald-100 text-emerald-950'
-                : 'bg-white/85 text-[#4a433d]'
-            }`}
-          >
-            <Wifi className="hidden size-3.5 min-[375px]:block" />
-            <span>{live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}</span>
-          </span>
-        </div>
-
-        <span
-          className={`col-start-1 row-start-1 inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-1 text-[11px] leading-tight font-bold justify-self-start sm:gap-1.5 sm:px-3 sm:text-xs lg:hidden ${
-            live.peerConnected
-              ? 'bg-emerald-100 text-emerald-950'
-              : 'bg-white/85 text-[#4a433d]'
-          }`}
-        >
-          <Wifi className="hidden size-3.5 shrink-0 min-[375px]:block" />
-          <span>{live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}</span>
-        </span>
-
-        <span className="font-editorial col-start-2 row-start-1 justify-self-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:text-3xl">
-          Live
-        </span>
-
-        <div className="col-start-3 row-start-1 flex shrink-0 items-center gap-1 justify-self-end sm:gap-1.5">
-          {speakerBlocked && live.remoteStream && (
-            <button
-              type="button"
-              onClick={unlockSpeakerAudio}
-              aria-label="Bật loa"
-              title="Bật loa"
-              className="inline-flex size-9 sm:size-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white shadow-xs transition hover:bg-[#171514] sm:w-auto sm:px-3.5 sm:py-2"
-            >
-              <Volume2 className="size-4 shrink-0" />
-              <span className="hidden sm:inline">Bật loa</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Cài đặt phòng"
-            title="Cài đặt phòng"
-            className="grid size-9 sm:size-10 shrink-0 place-items-center rounded-full bg-[#171514] text-white transition hover:bg-[#9e1a22]"
-          >
-            <Settings className="size-4" />
+      <CaptureRoomHeader
+        mode="Live"
+        status={live.peerConnected ? '2/2 · Đã vào phòng' : '1/2 · Chờ bạn'}
+        complete={live.peerConnected}
+        compact={compactCapture}
+        settingsLabel="Cài đặt phòng"
+        settingsOpen={settingsOpen}
+        onSettings={() => setSettingsOpen(true)}
+        onExit={handleLeaveRoom}
+        detail={roomCode}
+        statusAction={speakerBlocked && live.remoteStream && (
+          <button type="button" aria-label="Bật loa" title="Bật loa" onClick={unlockSpeakerAudio}
+            className="grid size-11 shrink-0 place-items-center rounded-lg text-[#9e1a22] hover:bg-white">
+            <Volume2 className="size-4" />
           </button>
-
-          <button
-            type="button"
-            onClick={handleLeaveRoom}
-            aria-label="Thoát phòng"
-            title="Thoát phòng"
-            className="grid size-9 sm:size-10 shrink-0 place-items-center rounded-full bg-white/90 text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
-          >
-            <LogOut className="size-4" />
-          </button>
-        </div>
-      </div>
-
-      )}
-
+        )}
+      />
 
       {settingsOpen && (
         <CaptureSettingsDialog title="Cài đặt phòng" onClose={() => setSettingsOpen(false)}>

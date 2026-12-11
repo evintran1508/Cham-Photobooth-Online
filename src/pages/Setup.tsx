@@ -137,11 +137,13 @@ export default function Setup() {
                   <button
                     key={l.id}
                     type="button"
+                    aria-label={`${l.label} · ${l.tag}`}
+                    aria-pressed={active}
                     onClick={() => setLayout(l.id)}
-                    className={`flex w-[118px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl p-3 transition duration-150 sm:w-[134px] ${
+                    className={`flex w-[118px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl border-2 p-3 transition duration-150 focus-visible:-outline-offset-4 focus-visible:outline-[#9e1a22] sm:w-[134px] ${
                       active
-                        ? 'bg-white shadow-md ring-2 ring-[#9e1a22]'
-                        : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
+                        ? 'border-[#9e1a22] bg-white shadow-md'
+                        : 'border-black/10 bg-white/70 hover:border-[#9e1a22] hover:bg-white'
                     }`}
                   >
                     <div className="flex h-[88px] w-full items-center justify-center overflow-hidden">
