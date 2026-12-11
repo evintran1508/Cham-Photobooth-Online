@@ -8,10 +8,10 @@ interface PosePromptModalProps {
 }
 
 const PREVIEW_IMAGES = [
+  '/memes/pose-12.jpg',
+  '/memes/pose-13.jpg',
   '/memes/pose-01.jpg',
   '/memes/pose-05.jpg',
-  '/memes/pose-09.jpg',
-  '/memes/pose-24.jpg',
 ]
 
 export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromptModalProps) {
@@ -35,7 +35,7 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
     >
       <div className="silver-panel w-full max-w-md rounded-3xl p-6">
         <div className="mb-5 grid grid-cols-4 gap-2">
-          {(online ? PREVIEW_IMAGES : [12, 13, 18, 19].map(n => `/memes/pose-${n}.jpg`)).map((src) => (
+          {PREVIEW_IMAGES.map((src) => (
             <img
               key={src}
               src={src}
@@ -51,8 +51,8 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
           </h2>
           <p className="text-sm leading-relaxed text-[#4a433d]">
             {online
-              ? 'Với pose đôi, hai người xem cùng một ảnh mẫu ở lượt chụp của mình.'
-              : 'Ảnh mẫu sẽ hiện ngay cạnh phần chụp để bạn dễ nhìn khi tạo dáng.'}
+              ? 'Có đầy đủ cả mẫu pose một người và pose đôi, hai người xem cùng ảnh mẫu ở lượt chụp của mình.'
+              : 'Có đầy đủ cả mẫu pose một người và pose đôi ngay cạnh khung chụp để bạn dễ nhìn khi tạo dáng.'}
           </p>
         </div>
 
