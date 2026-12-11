@@ -1,8 +1,7 @@
+import { CountdownPicker } from '../components/CountdownPicker'
 import {
   AlertTriangle,
   ArrowLeft,
-  Check,
-  Copy,
   LogOut,
   Mic,
   MicOff,
@@ -19,6 +18,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AutoSaveToggle } from '../components/AutoSaveToggle'
+import { CopyTextButton } from '../components/CopyTextButton'
+import { InviteQrButton } from '../components/InviteDialog'
 import { useCamera, type FacingMode } from '../features/camera/useCamera'
 import { LiveCallStage } from '../features/live-webrtc/LiveCallStage'
 import { LiveEditorStage } from '../features/live-webrtc/LiveEditorStage'
@@ -64,7 +65,6 @@ export default function LiveBooth() {
 
   const [joinCode, setJoinCode] = useState(paramRoomId || '')
   const [lobbyEditorRole, setLobbyEditorRole] = useState<EditorRole>('host')
-  const [copied, setCopied] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [remoteVolume, setRemoteVolume] = useState(1)
   const [speakerBlocked, setSpeakerBlocked] = useState(false)
@@ -136,13 +136,6 @@ export default function LiveBooth() {
         )
 
   const inviteUrl = live.roomId ? `${location.origin}/live/${live.roomId}` : ''
-
-  const copyLink = async () => {
-    if (!inviteUrl) return
-    await navigator.clipboard.writeText(inviteUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const handleToggleMic = () => {
     unlockSpeakerAudio()
@@ -309,24 +302,24 @@ export default function LiveBooth() {
       {/* Compact Single-Row Top Room Bar */}
       <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="col-span-3 row-start-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:justify-start lg:border-t-0 lg:pt-0">
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#171514] p-1 pl-3 sm:pl-4">
-            <span className="font-mono text-sm font-extrabold tracking-[0.14em] text-white sm:text-base lg:text-lg">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#171514] p-1 pl-3 text-white sm:pl-4">
+            <span className="select-all font-mono text-sm font-extrabold tracking-[0.14em] sm:text-base lg:text-lg">
               {live.roomId}
             </span>
-            <button
-              type="button"
-              onClick={copyLink}
-              aria-label={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
-              title={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
-              className="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:h-auto sm:w-auto sm:min-h-9 sm:px-3.5 sm:py-1.5"
-            >
-              {copied ? (
-                <Check className="size-3.5 shrink-0" />
-              ) : (
-                <Copy className="size-3.5 shrink-0" />
-              )}
-              <span className="hidden sm:inline">{copied ? 'Đã copy' : 'Copy link'}</span>
-            </button>
+            <CopyTextButton
+              key={live.roomId}
+              value={live.roomId}
+              subject="mã phòng"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-[#9e1a22] transition hover:bg-white hover:text-[#171514]"
+            />
+            {!live.peerConnected && (
+              <InviteQrButton
+                key={inviteUrl}
+                url={inviteUrl}
+                mode="live"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold hover:bg-white/15"
+              />
+            )}
           </div>
 
           <span
@@ -446,23 +439,7 @@ export default function LiveBooth() {
             {/* Countdown Timer */}
             <div className="space-y-2 border-t border-black/10 pt-4">
               <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
-              <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
-                {[3, 5, 10].map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    disabled={live.shooting}
-                    onClick={() => live.updateRoomSettings({ countdown: sec })}
-                    className={`rounded-full py-1.5 text-xs font-bold tabular-nums transition ${
-                      countdown === sec
-                        ? 'bg-white text-[#171514] shadow-xs'
-                        : 'text-[#332e2a] hover:text-[#171514]'
-                    }`}
-                  >
-                    {sec} giây
-                  </button>
-                ))}
-              </div>
+              <CountdownPicker value={countdown} onChange={(seconds) => live.updateRoomSettings({ countdown: seconds })} disabled={live.shooting} />
             </div>
 
             <AutoSaveToggle />

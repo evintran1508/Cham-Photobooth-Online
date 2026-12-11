@@ -5,21 +5,19 @@ import {
   Bookmark,
   Check,
   Copy,
-  Download,
   Images,
   RotateCcw,
-  Share2,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { PhotoDownloads } from '../../components/PhotoDownloads'
+import { cellCount } from '../../lib/layouts'
 import { saveStripRecord } from '../../lib/savedHistory'
 import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
   canvasToBlob,
-  exportStripDataUrl,
   renderStripPackage,
-  triggerBlobDownload,
   type RenderStripInput,
 } from '../../lib/stripRenderer'
 import { useBooth } from '../../store'
@@ -29,20 +27,16 @@ interface DispenserRevealModalProps {
   onClose: () => void
 }
 
-function makeFilename(suffix = '') {
-  return `cham-${Date.now()}${suffix}.png`
-}
-
 export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
   const nav = useNavigate()
   const autoSave = useBooth((s) => s.autoSave)
   const soundEnabled = useBooth((s) => s.soundEnabled)
-  const [stripCanvas, setStripCanvas] = useState<HTMLCanvasElement | null>(null)
-  const [cellCanvases, setCellCanvases] = useState<HTMLCanvasElement[]>([])
+  const [stripBlob, setStripBlob] = useState<Blob | null>(null)
+  const [cellBlobs, setCellBlobs] = useState<Blob[] | null>(null)
+  const [filename] = useState(() => `cham-${Date.now()}`)
   const [previewUrl, setPreviewUrl] = useState('')
   const [phase, setPhase] = useState<'preparing' | 'dispensing' | 'ready'>('preparing')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
-  const [downloadingPng, setDownloadingPng] = useState(false)
   const [copied, setCopied] = useState(false)
   const [replayKey, setReplayKey] = useState(0)
   const [err, setErr] = useState('')
@@ -75,18 +69,31 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   useEffect(() => {
     let alive = true
     let timer = 0
+    let url = ''
 
     renderStripPackage({ ...renderInputRef.current, pixelRatio: 2 })
-      .then(({ stripCanvas: canvas, cellCanvases: cells }) => {
+      .then(async ({ stripCanvas: canvas, cellCanvases: cells }) => {
+        const png = await canvasToBlob(canvas)
         if (!alive) return
-        setStripCanvas(canvas)
-        setCellCanvases(cells)
-        setPreviewUrl(exportStripDataUrl(canvas, 'png'))
+        url = URL.createObjectURL(png)
+        setStripBlob(png)
+        setPreviewUrl(url)
         setPhase('dispensing')
 
         timer = window.setTimeout(() => {
           if (alive) setPhase('ready')
         }, 3700)
+
+        const outputs: Blob[] = []
+        for (const cell of cells) {
+          if (!alive) return
+          try {
+            outputs.push(await canvasToBlob(cell))
+          } catch {
+            // Keep the strip and the successfully encoded photos available.
+          }
+        }
+        if (alive) setCellBlobs(outputs)
       })
       .catch(() => {
         if (alive) setErr('Không thể tạo ảnh. Vui lòng thử lại.')
@@ -95,20 +102,17 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     return () => {
       alive = false
       if (timer) window.clearTimeout(timer)
+      if (url) URL.revokeObjectURL(url)
     }
   }, [replayKey])
 
   const persistToHistory = useCallback(
-    async (canvas: HTMLCanvasElement, cells: HTMLCanvasElement[], silentError: boolean) => {
+    async (stripBlob: Blob, cellBlobs: Blob[], silentError: boolean) => {
       if (savedRef.current) return
       savedRef.current = true
       setSaveState('saving')
       if (!silentError) setErr('')
       try {
-        const [stripBlob, cellBlobs] = await Promise.all([
-          canvasToBlob(canvas, 'image/png'),
-          Promise.all(cells.map((c) => canvasToBlob(c, 'image/png'))),
-        ])
         const meta = renderInputRef.current
         await saveStripRecord({
           layoutId: meta.layout.id,
@@ -124,7 +128,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
         savedRef.current = false
         setSaveState('idle')
         if (!silentError) {
-          setErr('Không lưu được vào bộ nhớ máy. Hãy kiểm tra dung lượng hoặc thử tải ảnh PNG.')
+          setErr('Không lưu được vào Kho ảnh. Bạn có thể thử lại hoặc tải ảnh ghép.')
         }
       }
     },
@@ -132,64 +136,35 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   )
 
   useEffect(() => {
-    if (autoSave && stripCanvas && !savedRef.current) {
-      void persistToHistory(stripCanvas, cellCanvases, true)
+    if (autoSave && stripBlob && cellBlobs && !savedRef.current) {
+      void persistToHistory(stripBlob, cellBlobs, true)
     }
-  }, [autoSave, cellCanvases, persistToHistory, stripCanvas])
+  }, [autoSave, cellBlobs, persistToHistory, stripBlob])
 
-  const handleSaveToDevice = async () => {
-    if (!stripCanvas || saveState !== 'idle') return
-    await persistToHistory(stripCanvas, cellCanvases, false)
-  }
-
-  const downloadStripAndCellsPng = async () => {
-    if (!stripCanvas || downloadingPng) return
-    setDownloadingPng(true)
-    const stamp = Date.now()
-    try {
-      const stripBlob = await canvasToBlob(stripCanvas, 'image/png')
-      triggerBlobDownload(stripBlob, `cham-${stamp}.png`)
-
-      for (let i = 0; i < cellCanvases.length; i++) {
-        await new Promise((r) => window.setTimeout(r, 200))
-        const cellBlob = await canvasToBlob(cellCanvases[i], 'image/png')
-        triggerBlobDownload(cellBlob, `cham-${stamp}-anh-${i + 1}.png`)
-      }
-    } finally {
-      setDownloadingPng(false)
-    }
+  const saveToHistory = async () => {
+    if (!stripBlob || !cellBlobs || saveState !== 'idle') return
+    await persistToHistory(stripBlob, cellBlobs, false)
   }
 
   const copyToClipboard = async () => {
-    if (!stripCanvas || !navigator.clipboard?.write) {
-      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải ảnh PNG.')
+    if (!stripBlob || !navigator.clipboard?.write) {
+      setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải ảnh ghép (PNG).')
       return
     }
     try {
-      const blob = await canvasToBlob(stripCanvas, 'image/png')
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': stripBlob })])
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải ảnh PNG.')
-    }
-  }
-
-  const shareStrip = async () => {
-    if (!stripCanvas || !navigator.share) return
-    try {
-      const blob = await canvasToBlob(stripCanvas, 'image/png')
-      const file = new File([blob], makeFilename(), { type: 'image/png' })
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ title: 'Ảnh từ CHẠM', files: [file] })
-      }
-    } catch {
-      // User cancelled share dialog
+      setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải ảnh ghép (PNG).')
     }
   }
 
   const handleReplay = () => {
     setErr('')
+    setStripBlob(null)
+    setCellBlobs(null)
+    setPreviewUrl('')
     setPhase('preparing')
     setReplayKey((k) => k + 1)
   }
@@ -301,7 +276,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       </div>
 
       {/* Status while dispensing OR Download & Save actions once revealed */}
-      <div className="mt-5 flex min-h-[104px] w-full max-w-lg flex-col items-center justify-center pb-6">
+      <div className="relative z-30 mt-5 flex min-h-[104px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">
         {phase !== 'ready' ? (
           <p className="text-sm font-semibold tracking-wide text-white/90">
             {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
@@ -313,21 +288,21 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             transition={{ duration: 0.25 }}
             className="flex w-full flex-col items-center gap-3"
           >
+            {stripBlob && (
+              <PhotoDownloads
+                base={filename}
+                stripBlob={stripBlob}
+                cellBlobs={cellBlobs}
+                expectedCells={cellCount(renderInput.layout)}
+                light
+                shareStrip
+              />
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
-                disabled={downloadingPng}
-                onClick={() => void downloadStripAndCellsPng()}
-                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-white px-6 py-3 text-sm font-bold text-[#161616] shadow-lg transition hover:bg-[#f6f1eb] disabled:opacity-65"
-              >
-                <Download className="h-4 w-4 shrink-0 text-[#ff4655]" />
-                {downloadingPng ? 'Đang tải ảnh...' : 'Tải ảnh PNG'}
-              </button>
-
-              <button
-                type="button"
-                disabled={saveState !== 'idle'}
-                onClick={() => void handleSaveToDevice()}
+                disabled={!cellBlobs || saveState !== 'idle'}
+                onClick={() => void saveToHistory()}
                 className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg transition ${
                   saveState === 'saved'
                     ? 'bg-emerald-700'
@@ -343,7 +318,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                   ? 'Đang lưu...'
                   : saveState === 'saved'
                     ? 'Đã lưu'
-                    : 'Lưu lại'}
+                    : 'Lưu vào Kho ảnh'}
               </button>
             </div>
 
@@ -378,19 +353,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 )}
                 <span className="hidden sm:inline">{copied ? 'Đã sao chép' : 'Sao chép ảnh'}</span>
               </button>
-
-              {typeof navigator !== 'undefined' && 'share' in navigator && (
-                <button
-                  type="button"
-                  onClick={shareStrip}
-                  aria-label="Chia sẻ"
-                  title="Chia sẻ"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
-                >
-                  <Share2 className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                  <span className="hidden sm:inline">Chia sẻ</span>
-                </button>
-              )}
 
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Server } from 'socket.io'
 import { validPosePlan } from './posePlan.mjs'
+import { normalizeCountdown } from '../src/lib/countdown.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -47,7 +48,7 @@ export function attachSocketServer(httpServer, options = {}) {
           layoutId: String(settings.layoutId || '1x4'),
           frameId: String(settings.frameId || 'solid-white'),
           filterId: String(settings.filterId || 'none'),
-          countdown: Number(settings.countdown || 3),
+          countdown: normalizeCountdown(settings.countdown),
           liveStyle: settings.liveStyle === 'split' ? 'split' : 'alternating',
           editorRole: ['host', 'guest', 'both'].includes(settings.editorRole)
             ? settings.editorRole
@@ -108,7 +109,13 @@ export function attachSocketServer(httpServer, options = {}) {
       if (!room) return
       if (!settings || typeof settings !== 'object' || !socket.rooms.has(`live:${code}`)) return
       if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return
-      room.settings = { ...room.settings, ...settings }
+      room.settings = {
+        ...room.settings,
+        ...settings,
+        countdown: 'countdown' in settings
+          ? normalizeCountdown(settings.countdown)
+          : room.settings.countdown,
+      }
       socket.to(`live:${code}`).emit('live:settings-updated', room.settings)
     })
 

@@ -1,3 +1,5 @@
+import { CountdownPicker } from '../components/CountdownPicker'
+import { countdownLabel } from '../lib/countdown.mjs'
 import {
   ArrowLeft,
   ArrowRight,
@@ -208,25 +210,7 @@ export default function Setup() {
         <aside className="silver-panel space-y-5 rounded-2xl p-5">
           <div className="space-y-2.5">
             <h2 className="text-sm font-bold text-[#171514]">Đếm ngược mỗi tấm</h2>
-            <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
-              {[3, 5, 10].map((sec) => {
-                const active = countdown === sec
-                return (
-                  <button
-                    key={sec}
-                    type="button"
-                    onClick={() => setCountdown(sec)}
-                    className={`rounded-full py-1.5 text-xs font-bold tabular-nums transition ${
-                      active
-                        ? 'bg-white text-[#171514] shadow-xs'
-                        : 'text-[#332e2a] hover:text-[#171514]'
-                    }`}
-                  >
-                    {sec}s
-                  </button>
-                )
-              })}
-            </div>
+            <CountdownPicker value={countdown} onChange={setCountdown} />
           </div>
 
           <div className="space-y-2 rounded-xl bg-white/65 p-3.5 text-xs ring-1 ring-black/8">
@@ -240,7 +224,7 @@ export default function Setup() {
             </div>
             <div className="flex justify-between">
               <span className="text-[#4a433d]">Đếm ngược</span>
-              <span className="font-bold tabular-nums text-[#171514]">{countdown} giây</span>
+              <span className="font-bold tabular-nums text-[#171514]">{countdownLabel(countdown)}</span>
             </div>
           </div>
 

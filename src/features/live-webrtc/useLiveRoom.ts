@@ -698,7 +698,7 @@ export function useLiveRoom({
       }
       if (settings.frameId) setFrameId(settings.frameId)
       if (settings.filterId) setFilter(settings.filterId)
-      if (settings.countdown) setCountdown(settings.countdown)
+      if (settings.countdown !== undefined) setCountdown(settings.countdown)
       if (settings.liveStyle) setLiveStyle(settings.liveStyle)
       if (settings.editorRole && settings.editorRole !== editorRoleRef.current) {
         setEditorRole(settings.editorRole)
@@ -958,7 +958,7 @@ export function useLiveRoom({
       }
       if (patch.frameId) setFrameId(patch.frameId)
       if (patch.filterId) setFilter(patch.filterId)
-      if (patch.countdown) setCountdown(patch.countdown)
+      if (patch.countdown !== undefined) setCountdown(patch.countdown)
       if (patch.liveStyle) setLiveStyle(patch.liveStyle)
       if (patch.editorRole) setEditorRole(patch.editorRole)
       if (roomId) {

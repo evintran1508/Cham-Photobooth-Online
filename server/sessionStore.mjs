@@ -1,4 +1,5 @@
 import { validPosePlan } from './posePlan.mjs'
+import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -117,7 +118,7 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
       rows,
       totalCells: total,
       filterId: String(input.filterId || 'none').slice(0, 30),
-      countdown: [3, 5, 10].includes(Number(input.countdown)) ? Number(input.countdown) : 3,
+      countdown: normalizeCountdown(input.countdown),
       ...(validPosePlan(input.posePlan, total) ? { posePlan: input.posePlan } : {}),
       aCells: [...aCells].sort((a, b) => a - b),
       cells: {},

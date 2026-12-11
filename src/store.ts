@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { normalizeCountdown } from './lib/countdown.mjs'
 import { cellCount, getLayout } from './lib/layouts'
 
 export type Mode = 'solo' | 'live' | 'relay'
@@ -136,7 +137,7 @@ export const useBooth = create<BoothState>((set) => {
     frameId: initial.frameId || 'solid-white',
     mode: initial.mode || 'solo',
     liveStyle: 'alternating',
-    countdown: initial.countdown || 3,
+    countdown: normalizeCountdown(initial.countdown),
     filterId: initial.filterId || 'none',
     aCells:
       Array.isArray(initial.aCells) && initial.aCells.length > 0
@@ -160,7 +161,7 @@ export const useBooth = create<BoothState>((set) => {
     setFrameId: (frameId) => update(() => ({ frameId })),
     setMode: (mode) => update(() => ({ mode })),
     setLiveStyle: (liveStyle) => update(() => ({ liveStyle })),
-    setCountdown: (countdown) => update(() => ({ countdown })),
+    setCountdown: (countdown) => update(() => ({ countdown: normalizeCountdown(countdown) })),
     setFilter: (filterId) => update(() => ({ filterId })),
     setACells: (aCells) => update(() => ({ aCells })),
     setPhotos: (photos) => {

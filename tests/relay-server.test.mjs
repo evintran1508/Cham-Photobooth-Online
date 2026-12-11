@@ -55,7 +55,7 @@ test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', 
         rows: 2,
         totalCells: 4,
         filterId: 'soft-beauty',
-        countdown: 3,
+        countdown: 0,
         aCells: [0, 2],
         posePlan,
         contentType: 'image/jpeg',
@@ -89,6 +89,9 @@ test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', 
     assert.equal(pubRes.status, 200)
     const pubJson = await pubRes.json()
     assert.equal(pubJson.status, 'waiting_b')
+    const published = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}`)
+    assert.equal(published.status, 200)
+    assert.equal((await published.json()).countdown, 0)
     const invite = await fetch(`${srv.baseUrl}/api/sessions/${draft.id}`).then(r => r.json())
     assert.deepEqual(invite.posePlan, posePlan)
 
@@ -188,12 +191,13 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     ])
 
     const created = await new Promise((resolve) => {
-      host.emit('live:create', { layoutId: '2x2', frameId: 'classic-white', cellOwners: ['host', 'guest', 'host', 'guest'], posePlan }, resolve)
+      host.emit('live:create', { layoutId: '2x2', frameId: 'classic-white', countdown: 0, cellOwners: ['host', 'guest', 'host', 'guest'], posePlan }, resolve)
     })
     assert.equal(created.ok, true)
     assert.equal(created.roomId.length, 6)
     assert.equal(created.settings.liveStyle, 'alternating')
     assert.equal(created.settings.editorRole, 'host')
+    assert.equal(created.settings.countdown, 0)
 
     const peerJoinedPromise = new Promise((resolve) => host.on('live:peer-joined', resolve))
     const joined = await new Promise((resolve) => {
@@ -201,6 +205,7 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     })
     assert.equal(joined.ok, true)
     assert.equal(joined.role, 'guest')
+    assert.equal(joined.settings.countdown, 0)
     assert.deepEqual(joined.settings.posePlan, posePlan)
     const joinedEv = await peerJoinedPromise
     assert.equal(joinedEv.role, 'guest')
@@ -213,7 +218,14 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     })
     const updatedSettings = await settingsPromise
     assert.equal(updatedSettings.editorRole, 'guest')
+    assert.equal(updatedSettings.countdown, 0)
     assert.deepEqual(updatedSettings.posePlan[0].images, ['pose-24'])
+
+    for (const countdown of [3, 0, 5, 10]) {
+      const nextSettings = new Promise((resolve) => guest.once('live:settings-updated', resolve))
+      host.emit('live:update-settings', { roomId: created.roomId, settings: { countdown } })
+      assert.equal((await nextSettings).countdown, countdown)
+    }
 
     // Voice / media state sync
     const mediaStatePromise = new Promise((resolve) => host.on('live:peer-media-state', resolve))

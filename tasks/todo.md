@@ -61,3 +61,11 @@ Phụ thuộc mục 5. Phạm vi nhỏ, gồm `src/pages/Share.tsx` và kiểm t
 ### Mốc nghiệm thu lời mời
 
 - [ ] Chạy ba lệnh kiểm tra. Thử cả hai chế độ trên điện thoại và máy tính với địa chỉ truy cập được từ thiết bị thứ hai. Kiểm tra ở chiều rộng 320 px, liên kết dài và màn hình ngang. Dùng camera iPhone và Android quét mã thực tế, sau đó thử mở liên kết sao chép trong phiên tương đương.
+
+## Kết quả kiểm thử khi triển khai
+
+- [x] Lint và build đạt. Cả 9 bài kiểm thử tự động đạt, gồm ZIP cho khung 2, 4 và 9 ô, lưu giá trị 0 giây trong Relay và đồng bộ các mức đếm ngược qua Socket.IO của Live.
+- [x] Chrome ở chiều rộng 320 px ghi nhớ “Tắt” sau khi tải lại và chụp tự động khung 2 ô với camera giả. Mỗi lần bấm nhận đúng một tệp. Đã mở PNG và ZIP tải từ màn hình nhận ảnh, thẻ Kho ảnh và màn hình chi tiết.
+- [x] Mô phỏng API chia sẻ trên Chrome để kiểm tra gửi đủ tệp, hủy và báo lỗi. Hai trường hợp sau đều dừng mà không tự tải thêm tệp.
+- [x] Đã đọc clipboard và giải mã QR để đối chiếu đường dẫn Live và Relay. Mở lời mời trong phiên Chrome thứ hai, xác nhận Live vào phòng và Relay hoàn tất lượt chụp. Đã kiểm tra đóng bằng Escape và trả tiêu điểm về nút QR.
+- [ ] Nghiệm thu trên thiết bị thật với Safari iPhone và Chrome Android, gồm hộp thoại tải xuống, chia sẻ hệ thống và quét QR bằng camera.

@@ -25,7 +25,7 @@ export default function Join() {
         st.setLayout(d.layoutId)
         st.setFrameId(d.frameId || 'solid-white')
         st.setFilter(d.filterId || 'none')
-        st.setCountdown(d.countdown || 3)
+        st.setCountdown(d.countdown)
       })
       .catch(() => setMissing(true))
   }, [id])

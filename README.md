@@ -7,9 +7,9 @@ Live Demo: https://cham-photobooth-online.vercel.app
 ## Features
 
 - **Capture Modes**
-  - **Solo**: Local camera capture with automatic sequence or manual per-cell shutter, configurable 3s / 5s / 10s countdown, front/rear camera toggle, and cell retakes.
-  - **Live**: Real-time WebRTC peer-to-peer video and audio call paired with Socket.IO synchronized shooting, shareable room codes/links, host/guest/shared turn and editor permissions, and real-time collaborative draft syncing.
-  - **Relay**: Asynchronous two-person strips where the first participant shoots selected cells and shares a 7-day link so a friend can complete the remaining cells (with atomic fork handling if multiple completions occur).
+  - **Solo**: Local camera capture with automatic sequence or manual per-cell shutter, optional 3s / 5s / 10s countdown, front/rear camera toggle, and cell retakes.
+  - **Live**: WebRTC video and audio with synchronized shooting, invitations by room code, link or QR, shared turn and editor permissions, and collaborative draft syncing.
+  - **Relay**: Asynchronous two-person strips where the first participant shoots selected cells and shares a 7-day invitation by link or QR so a friend can complete the remaining cells.
 - **Layouts & Frames**
   - **9 Strip Layouts**: `1x4`, `1x3`, `1p3`, `2x1`, `1p2`, `2p4`, `2x2`, `2x3`, and `3x3`.
   - **11 Solid Color Frames**: Customizable bottom captions, automatic date stamp, and randomized decorative elements.
@@ -21,7 +21,7 @@ Live Demo: https://cham-photobooth-online.vercel.app
 - **Export & Local Gallery**
   - Interactive Konva strip editor with drag-and-drop photo swapping between cells.
   - Animated dispenser reveal modal with shutter, room, and printing sound effects.
-  - Full-strip PNG export bundled with individual cell photo downloads, clipboard copy, and Web Share API support.
+  - Single strip PNG download, one ZIP with all images, clipboard copy, and multi-image sharing on compatible devices.
   - IndexedDB-backed local gallery (`/history`) with zoomed photo inspection and configurable auto-save or manual save modes.
 - **Responsive Design**
   - Adaptive layouts tailored for mobile, tablet, and desktop viewports.

@@ -10,7 +10,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { PhotoDownloads } from '../components/PhotoDownloads'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
+import { cellCount, getLayout } from '../lib/layouts'
 import {
   clearSavedStrips,
   deleteSavedStrip,
@@ -32,6 +34,15 @@ interface ZoomedPhotoView {
   filename: string
 }
 
+function SavedPhotoDownloads({ record }: { record: SavedStripRecord }) {
+  return <PhotoDownloads
+    base={`cham-${record.createdAt}`}
+    stripBlob={record.stripBlob}
+    cellBlobs={record.cellBlobs}
+    expectedCells={cellCount(getLayout(record.layoutId))}
+  />
+}
+
 function formatSavedTime(ts: number): string {
   return new Date(ts).toLocaleString('vi-VN', {
     day: '2-digit',
@@ -50,7 +61,6 @@ export default function History() {
   const [zoomedPhoto, setZoomedPhoto] = useState<ZoomedPhotoView | null>(null)
   const [confirmClearAll, setConfirmClearAll] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -62,12 +72,13 @@ export default function History() {
         const mapped = records.map((record) => {
           const stripUrl = URL.createObjectURL(record.stripBlob)
           createdUrls.push(stripUrl)
-          const cellUrls = record.cellBlobs.map((b) => {
+          const cellBlobs = (record.cellBlobs ?? []).filter((blob) => blob instanceof Blob && blob.size > 0)
+          const cellUrls = cellBlobs.map((b) => {
             const url = URL.createObjectURL(b)
             createdUrls.push(url)
             return url
           })
-          return { record, stripUrl, cellUrls }
+          return { record: { ...record, cellBlobs }, stripUrl, cellUrls }
         })
         setItems(mapped)
         setLoading(false)
@@ -118,21 +129,6 @@ export default function History() {
     setZoomedPhoto(null)
     setSelectedId(null)
     setConfirmClearAll(false)
-  }
-
-  const downloadStripAndCells = async (item: SavedStripView) => {
-    if (downloadingId) return
-    setDownloadingId(item.record.id)
-    const base = `cham-${item.record.createdAt}`
-    try {
-      triggerBlobDownload(item.record.stripBlob, `${base}.png`)
-      for (let i = 0; i < item.record.cellBlobs.length; i++) {
-        await new Promise((r) => window.setTimeout(r, 200))
-        triggerBlobDownload(item.record.cellBlobs[i], `${base}-anh-${i + 1}.png`)
-      }
-    } finally {
-      setDownloadingId(null)
-    }
   }
 
   const copyStrip = async (item: SavedStripView) => {
@@ -269,16 +265,8 @@ export default function History() {
                   </button>
                 </div>
 
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={downloadingId === item.record.id}
-                    onClick={() => void downloadStripAndCells(item)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
-                  >
-                    <Download className="h-3.5 w-3.5 shrink-0" />
-                    {downloadingId === item.record.id ? 'Đang tải...' : 'Tải PNG'}
-                  </button>
+                <div className="flex items-start justify-between gap-2">
+                  <SavedPhotoDownloads record={item.record} />
                   <button
                     type="button"
                     onClick={() => setSelectedId(item.record.id)}
@@ -348,17 +336,8 @@ export default function History() {
               </button>
 
               <div className="space-y-4">
+                <SavedPhotoDownloads key={selected.record.id} record={selected.record} />
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={downloadingId === selected.record.id}
-                    onClick={() => void downloadStripAndCells(selected)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#171514] disabled:opacity-65"
-                  >
-                    <Download className="h-3.5 w-3.5 shrink-0" />
-                    {downloadingId === selected.record.id ? 'Đang tải...' : 'Tải ảnh PNG'}
-                  </button>
-
                   <button
                     type="button"
                     onClick={() => void copyStrip(selected)}

@@ -1,3 +1,4 @@
+import { CountdownPicker } from '../../components/CountdownPicker'
 import {
   AlertTriangle,
   ArrowRight,
@@ -272,23 +273,7 @@ export function BoothSession({
             {/* Countdown Timer */}
             <div className="space-y-2">
               <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
-              <div className="grid grid-cols-3 rounded-full bg-[#c4bdb4] p-1">
-                {[3, 5, 10].map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    disabled={shooting}
-                    onClick={() => setCountdown(sec)}
-                    className={`rounded-full py-1.5 text-xs font-bold tabular-nums transition disabled:opacity-50 ${
-                      countdown === sec
-                        ? 'bg-white text-[#171514] shadow-xs'
-                        : 'text-[#332e2a] hover:text-[#171514]'
-                    }`}
-                  >
-                    {sec} giây
-                  </button>
-                ))}
-              </div>
+              <CountdownPicker value={countdown} onChange={setCountdown} disabled={shooting} />
             </div>
 
             <AutoSaveToggle />
