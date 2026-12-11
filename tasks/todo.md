@@ -70,9 +70,11 @@ Phụ thuộc mục 5. Phạm vi nhỏ, gồm `src/pages/Share.tsx` và kiểm t
 
 ## 7. Chuyển cách xem trong phòng chụp trên điện thoại
 
-Mở rộng mục 4. Phạm vi vừa, gồm thanh chuyển dùng chung, `BoothSession.tsx` và `LiveCallStage.tsx`.
+Mở rộng mục 4. Phạm vi vừa, gồm thanh chuyển dùng chung, `BoothSession.tsx`, `LiveCallStage.tsx` và `LiveBooth.tsx`.
 
 - [ ] Thử ở chiều rộng 320, 390 và 430 px. Thấy rõ hai nhãn **Cam lớn** và **Theo khung**, trạng thái lựa chọn và vùng chạm cao ít nhất 44 px. Phân biệt được nút đổi camera trước/sau.
+- [ ] Kiểm tra **Đổi cam** ở góc trên bên phải khung chụp trong cả hai cách xem của Solo, Relay và Live. Nút giữ nguyên vị trí khi chuyển ô, không còn lặp ở hàng dưới. Đổi camera trước/sau vẫn giữ ô và cách xem, không che nút chụp lại và không in biểu tượng lên ảnh.
+- [ ] Trong Live, thử bạn vào rồi rời phòng. Cả **1/2 · Chờ bạn** và **2/2 · Đã vào phòng** đều nằm bên trái cùng hàng với tiêu đề **Live**. Kiểm tra tiêu đề vẫn ở giữa khi có nút bật loa, các nút bên phải không chồng lấn và hàng mã phòng bên dưới vẫn dùng được.
 - [ ] Chụp một tấm, đổi qua lại hai lần rồi kiểm tra ô đang chọn, ảnh cũ, bộ đếm và camera. Thử khi đang đếm. Không xin lại quyền, chụp thêm ảnh hoặc khởi động lại luồng video.
 
 ## 8. Xem camera trong ô của Solo và Relay

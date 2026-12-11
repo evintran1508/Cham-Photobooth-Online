@@ -37,6 +37,11 @@ Thêm **Tắt · 3 giây · 5 giây · 10 giây** tại mục “Đếm ngược
 
 Trong phòng chụp, đặt một thanh hai lựa chọn **Cam lớn | Theo khung** ngay phía trên vùng xem. Hiện cả biểu tượng và chữ ở cả hai chế độ, đánh dấu lựa chọn đang bật và dành ít nhất 44 px chiều cao để chạm. Giữ **Cam lớn** làm mặc định khi vào phòng. Mỗi máy tự chọn cách xem trong phiên, kể cả khi hai người trong phòng Live chọn khác nhau. Giữ giao diện máy tính như hiện tại.
 
+**Vị trí các nút và trạng thái trên điện thoại**
+
+- Trong Solo, Relay và Live, chuyển nút **Đổi cam** (trước/sau) từ hàng điều khiển dưới khung lên góc trên bên phải, ngay trên khung chụp. Giữ nút tại vị trí này trong cả hai cách xem, kể cả khi camera chuyển ô. Dành vùng chạm ít nhất 44 × 44 px, tránh che số đếm và nút chụp lại. Nút chỉ hiện trên màn hình xem trước, không xuất hiện trong ảnh lưu.
+- Trên [hàng tiêu đề phòng Live](../src/pages/LiveBooth.tsx), đặt **1/2 · Chờ bạn** bên trái, **Live** ở giữa và các nút điều khiển phòng bên phải. Khi bạn vào phòng, cập nhật thành **2/2 · Đã vào phòng** ngay tại vị trí đó. Trên màn hình hẹp, cho phần chữ trạng thái xuống dòng trong cột trái để giữ tiêu đề ở giữa. Hàng bên dưới giữ mã phòng, nút sao chép mã và nút QR khi đang chờ.
+
 | Thao tác | Kết quả mong đợi |
 | --- | --- |
 | Chọn **Cam lớn** | Camera chính và dãy ảnh thu nhỏ như hiện tại. Trong Live vẫn thấy người còn lại ở góc. |
