@@ -56,16 +56,8 @@ test('bundled G\'MIC Color Presets PNG files exist and have 512x512 PNG headers'
   const files = [
     'gmic-kodak-portra-400.png',
     'gmic-fuji-classic-chrome.png',
-    'gmic-fuji-provia.png',
-    'gmic-fuji-velvia.png',
     'gmic-polaroid-px70.png',
-    'gmic-fuji-fp100c.png',
     'gmic-soft-warming.png',
-    'gmic-crisp-warm.png',
-    'gmic-teal-orange.png',
-    'gmic-sweet-gelato.png',
-    'gmic-faded-look.png',
-    'gmic-memories.png',
   ]
 
   for (const file of files) {

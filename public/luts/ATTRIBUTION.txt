@@ -5,13 +5,5 @@ G'MIC framework by David Tschumperlé / GREYC (CNRS / ENSICAEN / UNICAEN), licen
 Included presets:
 - gmic-kodak-portra-400.png (Negative New / RawTherapee Film Simulation)
 - gmic-fuji-classic-chrome.png (Fuji X-Trans III / Stuart Sowerby)
-- gmic-fuji-provia.png (Fuji X-Trans III / Stuart Sowerby)
-- gmic-fuji-velvia.png (Fuji X-Trans III / Stuart Sowerby)
 - gmic-polaroid-px70.png (Instant Consumer / Pat David / RawTherapee)
-- gmic-fuji-fp100c.png (Instant Pro / Pat David / RawTherapee)
 - gmic-soft-warming.png (Creative Color Presets)
-- gmic-crisp-warm.png (Creative Color Presets)
-- gmic-teal-orange.png (Creative Color Presets)
-- gmic-sweet-gelato.png (PIXLS.US Community LUTs)
-- gmic-faded-look.png (PIXLS.US Community LUTs)
-- gmic-memories.png (Alex Jordan / FreshLUTs CC0)

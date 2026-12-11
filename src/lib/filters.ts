@@ -24,64 +24,16 @@ export const FILTERS: PhotoFilter[] = [
     lutUrl: '/luts/gmic-fuji-classic-chrome.png',
   },
   {
-    id: 'gmic-fuji-provia',
-    label: 'Fuji Provia',
-    css: 'none',
-    lutUrl: '/luts/gmic-fuji-provia.png',
-  },
-  {
-    id: 'gmic-fuji-velvia',
-    label: 'Fuji Velvia',
-    css: 'none',
-    lutUrl: '/luts/gmic-fuji-velvia.png',
-  },
-  {
     id: 'gmic-polaroid-px70',
     label: 'Polaroid PX-70',
     css: 'none',
     lutUrl: '/luts/gmic-polaroid-px70.png',
   },
   {
-    id: 'gmic-fuji-fp100c',
-    label: 'Fuji FP-100c',
-    css: 'none',
-    lutUrl: '/luts/gmic-fuji-fp100c.png',
-  },
-  {
     id: 'gmic-soft-warming',
     label: 'Soft Warming',
     css: 'none',
     lutUrl: '/luts/gmic-soft-warming.png',
-  },
-  {
-    id: 'gmic-crisp-warm',
-    label: 'Crisp Warm',
-    css: 'none',
-    lutUrl: '/luts/gmic-crisp-warm.png',
-  },
-  {
-    id: 'gmic-teal-orange',
-    label: 'Teal & Orange',
-    css: 'none',
-    lutUrl: '/luts/gmic-teal-orange.png',
-  },
-  {
-    id: 'gmic-sweet-gelato',
-    label: 'Sweet Gelato',
-    css: 'none',
-    lutUrl: '/luts/gmic-sweet-gelato.png',
-  },
-  {
-    id: 'gmic-faded-look',
-    label: 'Faded Look',
-    css: 'none',
-    lutUrl: '/luts/gmic-faded-look.png',
-  },
-  {
-    id: 'gmic-memories',
-    label: 'Memories',
-    css: 'none',
-    lutUrl: '/luts/gmic-memories.png',
   },
 ]
 
