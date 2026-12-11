@@ -3,9 +3,14 @@ import { useBooth } from '../store'
 interface AutoSaveToggleProps {
   compact?: boolean
   variant?: 'panel' | 'dark'
+  noDivider?: boolean
 }
 
-export function AutoSaveToggle({ compact = false, variant = 'panel' }: AutoSaveToggleProps) {
+export function AutoSaveToggle({
+  compact = false,
+  variant = 'panel',
+  noDivider = false,
+}: AutoSaveToggleProps) {
   const autoSave = useBooth((s) => s.autoSave)
   const setAutoSave = useBooth((s) => s.setAutoSave)
 
@@ -55,7 +60,7 @@ export function AutoSaveToggle({ compact = false, variant = 'panel' }: AutoSaveT
   }
 
   return (
-    <div className="space-y-2 border-t border-black/10 pt-4">
+    <div className={noDivider ? 'space-y-2' : 'space-y-2 border-t border-black/10 pt-4'}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-[#171514]">Lưu vào kho ảnh</span>
         <span className="text-[11px] text-[#4a433d]">

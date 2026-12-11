@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AutoSaveToggle } from '../components/AutoSaveToggle'
+import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import {
   clearSavedStrips,
   deleteSavedStrip,
@@ -138,50 +138,44 @@ export default function History() {
             <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Trang chủ
           </button>
 
-          {items.length > 0 && (
-            <div className="flex items-center gap-2">
-              {!confirmClearAll ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearAll(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/24"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Xóa tất cả
-                </button>
-              ) : (
-                <>
+          <div className="flex items-center gap-2">
+            {items.length > 0 && (
+              <>
+                {!confirmClearAll ? (
                   <button
                     type="button"
-                    onClick={() => void handleClearAll()}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-xs font-bold text-white ring-1 ring-white/30 transition hover:bg-black"
+                    onClick={() => setConfirmClearAll(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-4 py-2 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/24"
                   >
-                    Xác nhận xóa hết
+                    <Trash2 className="h-3.5 w-3.5" /> Xóa tất cả
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearAll(false)}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25"
-                  >
-                    Hủy
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
-              Kho ảnh
-            </h1>
-            <p className="text-sm text-[#f4ccd0]">
-              Chỉ lưu cục bộ trong bộ nhớ trình duyệt trên thiết bị này.
-            </p>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleClearAll()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-xs font-bold text-white ring-1 ring-white/30 transition hover:bg-black"
+                    >
+                      Xác nhận xóa hết
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClearAll(false)}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/25"
+                    >
+                      Hủy
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            <SaveSettingsButton />
           </div>
-
-          <AutoSaveToggle compact variant="dark" />
         </div>
+
+        <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+          Kho ảnh
+        </h1>
       </div>
 
       {loading ? (

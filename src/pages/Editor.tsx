@@ -3,7 +3,7 @@ import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { AutoSaveToggle } from '../components/AutoSaveToggle'
+import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import { DispenserRevealModal } from '../features/export-reveal/DispenserRevealModal'
 import { FilterPickerSection } from '../features/frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../features/frames-filters/FramePickerSections'
@@ -176,13 +176,16 @@ export default function Editor() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => nav('/')}
-            className="silver-panel inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Chụp bộ mới
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <SaveSettingsButton />
+            <button
+              type="button"
+              onClick={() => nav('/')}
+              className="silver-panel inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition hover:brightness-105"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#9e1a22]" /> Chụp bộ mới
+            </button>
+          </div>
         </div>
       </div>
 
@@ -315,8 +318,7 @@ export default function Editor() {
           )}
 
           {/* Complete & Reveal in Dispenser */}
-          <div className="space-y-3 border-t border-black/10 pt-5">
-            <AutoSaveToggle compact />
+          <div className="border-t border-black/10 pt-5">
             <button
               type="button"
               onClick={() => setRevealOpen(true)}
