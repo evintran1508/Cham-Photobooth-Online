@@ -1,6 +1,7 @@
 import { Images } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { Footer } from './components/Footer'
 import { countSavedStrips, HISTORY_CHANGED_EVENT } from './lib/savedHistory'
 import Booth from './pages/Booth'
 import Editor from './pages/Editor'
@@ -94,21 +95,25 @@ function TopBar() {
 export default function App() {
   return (
     <BrowserRouter>
-      <TopBar />
+      <div className="flex min-h-screen flex-col">
+        <TopBar />
 
-      <main className="mx-auto max-w-5xl px-3.5 py-3.5 sm:px-6 md:py-8">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/setup" element={<Setup />} />
-          <Route path="/booth" element={<Booth />} />
-          <Route path="/live" element={<LiveBooth />} />
-          <Route path="/live/:roomId" element={<LiveBooth />} />
-          <Route path="/edit" element={<Editor />} />
-          <Route path="/history" element={<History />} />
-          <Route path="/share/:id" element={<Share />} />
-          <Route path="/join/:id" element={<Join />} />
-        </Routes>
-      </main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 sm:px-6 md:py-8">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/setup" element={<Setup />} />
+            <Route path="/booth" element={<Booth />} />
+            <Route path="/live" element={<LiveBooth />} />
+            <Route path="/live/:roomId" element={<LiveBooth />} />
+            <Route path="/edit" element={<Editor />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/share/:id" element={<Share />} />
+            <Route path="/join/:id" element={<Join />} />
+          </Routes>
+        </main>
+
+        <Footer />
+      </div>
     </BrowserRouter>
   )
 }
