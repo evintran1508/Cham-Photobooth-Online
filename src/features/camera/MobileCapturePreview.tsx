@@ -13,6 +13,7 @@ interface MobileCapturePreviewProps {
   status: string
   countVal: number
   flash: boolean
+  reorderable?: boolean
   feed: ReactNode
   largeOverlay?: ReactNode
   children: ReactNode
@@ -29,6 +30,7 @@ export function MobileCapturePreview({
   status,
   countVal,
   flash,
+  reorderable,
   feed,
   largeOverlay,
   children,
@@ -90,6 +92,7 @@ export function MobileCapturePreview({
         </div>
         <div
           ref={viewportRef}
+          data-turn-scroll={reorderable && showStrip ? '' : undefined}
           className={`mx-auto min-h-0 w-full ${showStrip ? 'overflow-y-auto' : 'overflow-hidden'}`}
           style={showStrip ? { maxWidth: stripWidth } : undefined}
         >

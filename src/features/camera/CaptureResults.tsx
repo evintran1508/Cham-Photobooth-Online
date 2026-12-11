@@ -8,10 +8,11 @@ export interface CaptureResult {
   ownerLabel?: string
 }
 
-export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
+export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSelect }: {
   cells: CaptureResult[]
   activeCell: number | null
-  selectedCell?: number | null
+  reorderable?: boolean
+  turnDrag?: { from: number; to: number | null } | null
   onSelect: (index: number) => void
 }) {
   const railRef = useRef<HTMLDivElement>(null)
@@ -28,10 +29,11 @@ export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
   }, [activeCell])
 
   return (
-    <div ref={railRef} role="group" aria-label="Ảnh trong khung" className="capture-result-rail flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1">
+    <div ref={railRef} role="group" aria-label="Ảnh trong khung" data-turn-scroll={reorderable ? '' : undefined} className="capture-result-rail flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1">
       {cells.map(({ photo, mine, enabled, label, ownerLabel }, index) => {
         const active = index === activeCell
-        const selected = index === selectedCell
+        const source = index === turnDrag?.from
+        const target = index === turnDrag?.to && !source
 
         return (
           <button
@@ -40,14 +42,15 @@ export function CaptureResults({ cells, activeCell, selectedCell, onSelect }: {
             type="button"
             aria-label={label}
             aria-current={active ? 'step' : undefined}
-            aria-pressed={selectedCell !== undefined ? selected : undefined}
-            disabled={!enabled}
-            onClick={() => onSelect(index)}
+            data-turn-cell={reorderable ? index : undefined}
+            disabled={!enabled && !reorderable}
+            tabIndex={!enabled && reorderable ? -1 : undefined}
+            onClick={() => { if (enabled) onSelect(index) }}
             className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border-2 text-xs font-bold tabular-nums min-[375px]:size-12 ${
-              selected ? 'border-[#ffd575]' : active ? 'border-[#ff8990]' : 'border-white/20'
-            } ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`}
+              target ? 'border-[#ffd575]' : active ? 'border-[#ff8990]' : 'border-white/20'
+            } ${source ? 'opacity-50' : ''} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`}
           >
-            {photo && <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {photo && <img src={photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
             <span className={ownerLabel
               ? 'absolute right-0 bottom-0 left-0 flex flex-col items-center bg-black/80 px-0.5 py-0.5 leading-tight'
               : photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>

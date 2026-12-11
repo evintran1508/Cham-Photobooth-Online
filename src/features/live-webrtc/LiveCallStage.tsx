@@ -15,6 +15,7 @@ import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/l
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
 import { MobileTurnOrder } from './MobileTurnOrder'
+import { useMobileTurnDrag } from './useMobileTurnDrag'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
 
@@ -218,6 +219,8 @@ export function LiveCallStage({
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
   const [turnOrderOpen, setTurnOrderOpen] = useState(false)
+  const reorderable = isMobile && canArrangeTurns && !shooting && !turnOrderOpen
+  const { rootRef, ghostRef, drag } = useMobileTurnDrag(reorderable, layout.id + ':' + showFullStripMobile, onSwapCells)
 
   if (shooting && turnOrderOpen) setTurnOrderOpen(false)
 
@@ -261,7 +264,7 @@ export function LiveCallStage({
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
-    <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+    <div ref={rootRef} className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
       {isMobile ? (
         <div className="mobile-capture-visual w-full">
           <MobileCapturePreview
@@ -275,6 +278,7 @@ export function LiveCallStage({
             status={allDone ? `Đã chụp ${takenCount}/${total}` : `Ô ${nextCell + 1} · ${turnLabel}`}
             countVal={countVal}
             flash={flash}
+            reorderable={reorderable}
             feed={
               <>
                 <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
@@ -337,15 +341,18 @@ export function LiveCallStage({
               const mine = editableIndices.includes(i)
               const shot = shots[i]
               const owner = turnCells[i].owner
+              const dragSource = drag?.from === i
+              const dropTarget = drag?.to === i && !dragSource
               return (
                 <div
                   key={i}
-                  className="absolute overflow-hidden rounded bg-[#23201e] select-none"
+                  data-turn-cell={reorderable ? i : undefined}
+                  className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${dropTarget ? 'z-30 ring-2 ring-[#ffd575]' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
                   {shot ? (
                     <>
-                      <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
+                      <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />
                       <span
                         className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
                           mine ? 'text-white' : 'text-[#ffd84d]'
@@ -356,6 +363,7 @@ export function LiveCallStage({
                       {mine && (
                         <button
                           type="button"
+                          data-turn-retake
                           disabled={shooting}
                           onClick={() => onRetakeOwnCell(i)}
                           aria-label={`Chụp lại ô ${i + 1}`}
@@ -483,11 +491,16 @@ export function LiveCallStage({
                     : `Ô ${index + 1} · ${owner}`,
                 }))}
                 activeCell={previewCell}
+                reorderable={reorderable}
+                turnDrag={drag}
                 onSelect={(index) => {
                   if (shots[index]) onRetakeOwnCell(index)
                   else if (!instantCapture) onCaptureCell(index)
                 }}
               />
+            )}
+            {canArrangeTurns && (
+              <p className="text-[11px] leading-tight font-semibold text-[#f4ccd0]">Giữ ô rồi kéo thả để đổi lượt.</p>
             )}
             <div className="flex flex-wrap items-center gap-x-2">
               <span className="text-[11px] leading-tight font-medium">
@@ -506,6 +519,16 @@ export function LiveCallStage({
             </div>
           </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
+        </div>
+      )}
+
+      {reorderable && drag && (
+        <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50">
+          <div className="grid size-12 -translate-x-1/2 -translate-y-[115%] place-items-center overflow-hidden rounded-lg border-2 border-[#ffd575] bg-[#281517] text-xs font-bold text-white shadow-lg">
+            {shots[drag.from]
+              ? <img src={shots[drag.from]} alt="" className="size-full object-cover" />
+              : `Ô ${drag.from + 1}`}
+          </div>
         </div>
       )}
 

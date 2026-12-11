@@ -177,6 +177,11 @@ main > section:has(> .mobile-capture-room) {
   font-weight: 700;
 }
 
+[data-turn-cell] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
 .capture-desktop-pose .capture-pose-preview {
   max-width: clamp(7rem, 15vw, 12rem);
   max-height: clamp(4.75rem, 11dvh, 7.5rem);
