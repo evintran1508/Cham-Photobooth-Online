@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
+import { ShutterButton } from '../../components/ShutterButton'
 import { cellCount, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
@@ -70,7 +71,7 @@ export function BoothSession({
 
   const [rounds, setRounds] = useState(() => sharedPoses ?? buildPoseRounds(total, relayFirstCells))
   const [facing, setFacing] = useState<FacingMode>('user')
-  const { error: cameraError, attachVideo } = useCamera(facing)
+  const { error: cameraError, ready: cameraReady, attachVideo } = useCamera(facing)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const cancelRef = useRef(false)
 
@@ -86,6 +87,8 @@ export function BoothSession({
   const takenCount = indices.filter((idx) => Boolean(shots[idx])).length
   const totalTakenCount = allIndices.filter((idx) => Boolean(shots[idx])).length
   const allDone = takenCount === indices.length
+  const instantCapture = countdown === 0
+  const showShutter = instantCapture && (!allDone || shooting)
   const nextPendingCell = indices.find((idx) => !shots[idx]) ?? null
 
   const activeCell = shooting
@@ -599,13 +602,25 @@ export function BoothSession({
           </div>
 
           <div
-            className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 ${
-              !shooting && allDone
-                ? 'justify-end md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
-                : 'md:col-start-1 md:self-start'
+            className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 ${
+              showShutter
+                ? 'justify-center py-1'
+                : !shooting && allDone
+                  ? 'justify-end md:col-span-1 md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
+                  : 'md:col-span-1 md:col-start-1 md:self-start'
             }`}
           >
-            {!shooting && !allDone && (
+            {showShutter && (
+              <ShutterButton
+                disabled={!cameraReady || Boolean(cameraError) || shooting}
+                onClick={() => {
+                  unlockAudio()
+                  void runSequence([targetCell])
+                }}
+              />
+            )}
+
+            {!instantCapture && !shooting && !allDone && (
               <>
                 <button
                   type="button"
@@ -634,7 +649,7 @@ export function BoothSession({
               </>
             )}
 
-            {shooting && (
+            {!instantCapture && shooting && (
               <button
                 type="button"
                 onClick={handleCancel}
@@ -670,7 +685,7 @@ export function BoothSession({
           </div>
 
           {!allDone && (
-            <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
+            <div className={`col-start-2 row-start-1 min-w-0 justify-self-end ${showShutter ? '' : 'md:row-span-2'}`}>
               <PoseGuide
                 rounds={rounds}
                 cell={activeCell}

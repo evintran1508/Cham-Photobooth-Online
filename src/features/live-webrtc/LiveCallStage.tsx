@@ -10,6 +10,7 @@ import {
   SwitchCamera,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ShutterButton } from '../../components/ShutterButton'
 import { cellCount, FOOTER, type Layout } from '../../lib/layouts'
 import type { LiveRole } from './useLiveRoom'
 
@@ -30,6 +31,7 @@ interface LiveCallStageProps {
   activeCell: number | null
   shots: Record<number, string>
   shooting: boolean
+  countdown: number
   countVal: number
   flash: boolean
   editableIndices: number[]
@@ -182,6 +184,7 @@ export function LiveCallStage({
   activeCell,
   shots,
   shooting,
+  countdown,
   countVal,
   flash,
   editableIndices,
@@ -207,6 +210,8 @@ export function LiveCallStage({
   const allIndices = Array.from({ length: total }, (_, i) => i)
   const takenCount = allIndices.filter((i) => Boolean(shots[i])).length
   const allDone = takenCount === total
+  const instantCapture = countdown === 0
+  const showShutter = instantCapture && (!allDone || shooting)
   const nextCell = activeCell ?? allIndices.find((i) => !shots[i]) ?? 0
   const isMyTurn = editableIndices.includes(nextCell)
   const footerPct = (FOOTER / layout.height) * 100
@@ -344,6 +349,7 @@ export function LiveCallStage({
                       <button
                         key={i}
                         type="button"
+                        disabled={instantCapture && !thumb && !mobileSwapMode}
                         onClick={() => {
                           if (shooting) return
                           if (mobileSwapMode && canArrangeTurns) {
@@ -360,7 +366,7 @@ export function LiveCallStage({
                           }
                           if (mine) {
                             if (thumb) onRetakeOwnCell(i)
-                            else onCaptureCell(i)
+                            else if (!instantCapture) onCaptureCell(i)
                           }
                         }}
                         className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
@@ -676,13 +682,17 @@ export function LiveCallStage({
         </div>
 
         <div
-          className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 md:col-span-1 ${
-            allDone
-              ? 'justify-end md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
-              : 'md:col-start-1 md:self-start'
+          className={`col-span-2 row-start-2 flex flex-wrap items-center gap-2 ${
+            showShutter
+              ? 'justify-center py-1'
+              : allDone
+                ? 'justify-end md:col-span-1 md:col-start-2 md:row-span-2 md:self-center md:justify-self-end'
+                : 'md:col-span-1 md:col-start-1 md:self-start'
           }`}
         >
-          {!allDone ? (
+          {showShutter ? (
+            <ShutterButton disabled={shooting} onClick={() => onCaptureCell(nextCell)} />
+          ) : !allDone ? (
             <>
               <button
                 type="button"
@@ -718,7 +728,7 @@ export function LiveCallStage({
         </div>
 
         {!allDone && (
-          <div className="col-start-2 row-start-1 min-w-0 justify-self-end md:row-span-2">
+          <div className={`col-start-2 row-start-1 min-w-0 justify-self-end ${showShutter ? '' : 'md:row-span-2'}`}>
             {poseGuide}
           </div>
         )}
@@ -812,24 +822,24 @@ export function LiveCallStage({
                         </>
                       ) : (
                         <div
-                          role="button"
-                          tabIndex={shooting ? -1 : 0}
+                          role={instantCapture ? undefined : 'button'}
+                          tabIndex={instantCapture || shooting ? undefined : 0}
                           onClick={() => {
-                            if (!shooting) onCaptureCell(i)
+                            if (!instantCapture && !shooting) onCaptureCell(i)
                           }}
                           onKeyDown={(e) => {
-                            if ((e.key === 'Enter' || e.key === ' ') && !shooting) {
+                            if (!instantCapture && !shooting && (e.key === 'Enter' || e.key === ' ')) {
                               e.preventDefault()
                               onCaptureCell(i)
                             }
                           }}
-                          className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition hover:bg-[#2f2b28] ${
+                          className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${instantCapture ? '' : 'hover:bg-[#2f2b28]'} ${
                             mine ? 'text-white' : 'text-[#ffd84d]'
                           }`}
                         >
                           <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
                           <span className="text-[10px] font-semibold">
-                            {mine ? 'Lượt bạn · Bấm chụp' : 'Lượt bạn kia'}
+                            {mine ? (instantCapture ? 'Lượt bạn' : 'Lượt bạn · Bấm chụp') : 'Lượt bạn kia'}
                           </span>
                         </div>
                       )}

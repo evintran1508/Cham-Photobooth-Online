@@ -598,6 +598,7 @@ export default function LiveBooth() {
           activeCell={live.activeCell}
           shots={live.shots}
           shooting={live.shooting}
+          countdown={countdown}
           countVal={live.countVal}
           flash={live.flash}
           editableIndices={editableIndices}
