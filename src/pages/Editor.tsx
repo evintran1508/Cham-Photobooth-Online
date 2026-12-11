@@ -296,7 +296,6 @@ export default function Editor() {
           <FilterPickerSection
             activeFilterId={filterId}
             onSelectFilter={setFilter}
-            allowCustomUpload
           />
 
           {theme.kind === 'solid' && (

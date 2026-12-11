@@ -26,6 +26,43 @@ function parseTriplet(parts: string[]): [number, number, number] | null {
 }
 
 /**
+ * Parses a HaldCLUT RGBA pixel buffer (e.g. 512x512 Level 8 = 64x64x64 3D LUT)
+ * where Red varies fastest, then Green, then Blue across row-major pixels.
+ */
+export function parseHaldClutPixels(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+): ParsedCubeLut {
+  const totalPixels = width * height
+  const size = Math.round(Math.cbrt(totalPixels))
+  if (
+    width !== height ||
+    size < 2 ||
+    size * size * size !== totalPixels ||
+    rgba.length < totalPixels * 4
+  ) {
+    throw new Error(`Invalid HaldCLUT dimensions: ${width}x${height}`)
+  }
+
+  const data = new Float32Array(totalPixels * 3)
+  for (let i = 0, j = 0; i < totalPixels; i++, j += 4) {
+    const k = i * 3
+    data[k] = rgba[j] / 255
+    data[k + 1] = rgba[j + 1] / 255
+    data[k + 2] = rgba[j + 2] / 255
+  }
+
+  return {
+    kind: '3d',
+    size,
+    domainMin: [0, 0, 0],
+    domainMax: [1, 1, 1],
+    data,
+  }
+}
+
+/**
  * Parses an Adobe/Iridas .cube LUT file (3D or 1D) into a typed array.
  * Standard 3D .cube entries vary Red fastest, then Green, then Blue.
  */
@@ -243,28 +280,50 @@ export function applyCubeLutToImageData(
   }
 }
 
-export function registerCubeLut(key: string, cubeText: string): ParsedCubeLut {
-  const parsed = parseCubeLut(cubeText)
-  lutCache.set(key, parsed)
-  return parsed
-}
-
 export function getCachedCubeLut(key: string): ParsedCubeLut | undefined {
   return lutCache.get(key)
 }
 
-export async function loadCubeLutFromUrl(url: string): Promise<ParsedCubeLut> {
+function loadHaldClutImage(url: string): Promise<ParsedCubeLut> {
+  return new Promise((resolve, reject) => {
+    const img = new window.Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth
+        const h = img.naturalHeight
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('Canvas 2D context unavailable')
+        ctx.drawImage(img, 0, 0, w, h)
+        const imgData = ctx.getImageData(0, 0, w, h)
+        resolve(parseHaldClutPixels(imgData.data, w, h))
+      } catch (err) {
+        reject(err)
+      }
+    }
+    img.onerror = () => reject(new Error(`Failed to load HaldCLUT image: ${url}`))
+    img.src = url
+  })
+}
+
+export async function loadLutFromUrl(url: string): Promise<ParsedCubeLut> {
   const cached = lutCache.get(url)
   if (cached) return cached
 
   const existing = inflightLoads.get(url)
   if (existing) return existing
 
-  const promise = fetch(url)
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`Failed to fetch LUT: ${url} (${res.status})`)
-      const text = await res.text()
-      const parsed = parseCubeLut(text)
+  const promise = (/\.png(\?|$)/i.test(url)
+    ? loadHaldClutImage(url)
+    : fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error(`Failed to fetch LUT: ${url} (${res.status})`)
+        return parseCubeLut(await res.text())
+      })
+  )
+    .then((parsed) => {
       lutCache.set(url, parsed)
       return parsed
     })

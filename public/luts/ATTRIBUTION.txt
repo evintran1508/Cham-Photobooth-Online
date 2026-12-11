@@ -1,13 +1,17 @@
-LUTs in this folder are sourced from slaycamera/luts:
-https://github.com/slaycamera/luts
+G'MIC Color Presets (HaldCLUT PNGs)
+Source: https://gmic.eu/color_presets/
+G'MIC framework by David Tschumperlé / GREYC (CNRS / ENSICAEN / UNICAEN), licensed under CeCILL.
 
-Attribution:
-LUTs: slay (https://www.slaycamera.com) — Licensed under CC BY 4.0
-https://creativecommons.org/licenses/by/4.0/
-
-Files:
-- slay-01-amber.cube
-- slay-02-fade.cube
-- slay-03-neon.cube
-- slay-04-film.cube
-- slay-05-portrait.cube
+Included presets:
+- gmic-kodak-portra-400.png (Negative New / RawTherapee Film Simulation)
+- gmic-fuji-classic-chrome.png (Fuji X-Trans III / Stuart Sowerby)
+- gmic-fuji-provia.png (Fuji X-Trans III / Stuart Sowerby)
+- gmic-fuji-velvia.png (Fuji X-Trans III / Stuart Sowerby)
+- gmic-polaroid-px70.png (Instant Consumer / Pat David / RawTherapee)
+- gmic-fuji-fp100c.png (Instant Pro / Pat David / RawTherapee)
+- gmic-soft-warming.png (Creative Color Presets)
+- gmic-crisp-warm.png (Creative Color Presets)
+- gmic-teal-orange.png (Creative Color Presets)
+- gmic-sweet-gelato.png (PIXLS.US Community LUTs)
+- gmic-faded-look.png (PIXLS.US Community LUTs)
+- gmic-memories.png (Alex Jordan / FreshLUTs CC0)
