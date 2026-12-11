@@ -470,7 +470,7 @@ export function LiveCallStage({
       )}
 
       {isMobile && (
-        <div className="capture-reference capture-turns-reference">
+        <div className="capture-reference">
           <div className="space-y-0.5">
             {!showFullStripMobile && (
               <CaptureResults

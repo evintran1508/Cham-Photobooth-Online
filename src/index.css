@@ -171,15 +171,11 @@ main > section:has(> .mobile-capture-room) {
   font-weight: 700;
 }
 
-.capture-result-rail button {
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.capture-turns-reference .capture-result-rail button {
-  width: clamp(4rem, 18vw, 4.5rem);
-  height: clamp(4rem, 18vw, 4.5rem);
+.capture-reference .capture-result-rail button {
+  width: clamp(4.25rem, 19vw, 4.75rem);
+  height: clamp(4.25rem, 19vw, 4.75rem);
   font-size: 0.875rem;
+  font-weight: 700;
 }
 
 [data-turn-cell] {
@@ -193,8 +189,8 @@ main > section:has(> .mobile-capture-room) {
 }
 
 .capture-reference .capture-pose-preview {
-  max-width: clamp(5.25rem, 28vw, 7rem);
-  max-height: clamp(4.25rem, 20vw, 5rem);
+  max-width: clamp(6rem, 30vw, 8rem);
+  max-height: clamp(4.75rem, 23vw, 5.75rem);
 }
 
 .capture-room-header button:focus-visible {
@@ -225,9 +221,11 @@ main > section:has(> .mobile-capture-room) {
 
   .mobile-capture-room .capture-reference {
     grid-area: 1 / 2;
+    min-height: 0;
     flex-direction: column;
     align-items: stretch;
-    justify-content: end;
+    justify-content: safe end;
+    overflow-y: auto;
   }
 
   .mobile-capture-room .capture-reference > :not(.capture-reference-pose) {
@@ -235,15 +233,9 @@ main > section:has(> .mobile-capture-room) {
     flex: none;
   }
 
-  .mobile-capture-room .capture-turns-reference {
-    min-height: 0;
-    justify-content: safe end;
-    overflow-y: auto;
-  }
-
-  .capture-turns-reference .capture-result-rail button {
-    width: 3.5rem;
-    height: 3.5rem;
+  .capture-reference .capture-result-rail button {
+    width: 3.75rem;
+    height: 3.75rem;
   }
 
   .mobile-capture-room .capture-viewfinder-large {
@@ -251,8 +243,8 @@ main > section:has(> .mobile-capture-room) {
   }
 
   .capture-reference .capture-pose-preview {
-    max-width: 7rem;
-    max-height: min(4.25rem, 18dvh);
+    max-width: 7.5rem;
+    max-height: min(4.5rem, 20dvh);
   }
 }
 
