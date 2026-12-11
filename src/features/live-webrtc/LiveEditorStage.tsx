@@ -17,6 +17,7 @@ import {
 import { cellCount, FOOTER, type Layout, PAD } from '../../lib/layouts'
 import { unlockAudio } from '../../lib/sound'
 import { loadImageSafe } from '../../lib/stripRenderer'
+import { computePreviewScale, useViewportSize } from '../../lib/useViewportSize'
 import { useBooth } from '../../store'
 import type { EditorDraft, EditorRole, FinalExportPayload, LiveRole } from './useLiveRoom'
 
@@ -198,7 +199,8 @@ export function LiveEditorStage({
   const stageRef = useRef<Konva.Stage>(null)
   const imgs = useFilteredCanvases(photos, filter)
   const overlayImg = useOverlayImage(theme.kind === 'special' ? theme.overlayUrl : undefined)
-  const scale = Math.min(340 / width, 520 / height)
+  const viewport = useViewportSize()
+  const scale = computePreviewScale(width, height, viewport, 340)
 
   const setLocalVideoNode = useCallback(
     (el: HTMLVideoElement | null) => {
@@ -313,11 +315,11 @@ export function LiveEditorStage({
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-start lg:gap-8">
         {/* Left: Live Konva Photostrip */}
-        <div className="flex flex-col items-center lg:sticky lg:top-20">
-          <div className="silver-bezel rounded-2xl p-3">
-            <div className="rounded-xl bg-[#1b1817] p-3.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)]">
+        <div className="flex flex-col items-center md:sticky md:top-20">
+          <div className="silver-bezel rounded-2xl p-2 sm:p-3">
+            <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
               <div
                 className="relative overflow-hidden rounded-sm shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
                 style={{ width: width * scale, height: height * scale }}
@@ -414,7 +416,7 @@ export function LiveEditorStage({
 
         {/* Right: Inspector (for Editor) or Live Synced Waiting Status (for Viewer) */}
         {canEdit ? (
-          <aside className="silver-panel min-w-0 space-y-6 rounded-2xl p-5 sm:p-6">
+          <aside className="silver-panel min-w-0 space-y-6 rounded-2xl p-4 sm:p-5 lg:p-6">
             <FramePickerSections
               layout={layout}
               selectedTheme={theme}

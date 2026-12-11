@@ -109,7 +109,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, onC
               alt={couple ? 'Mẫu tạo dáng cho hai người' : 'Mẫu tạo dáng một người'}
               className={
                 embedded
-                  ? 'block h-[clamp(4.25rem,13dvh,6rem)] w-[min(24vw,7rem)] max-w-full object-contain md:h-[clamp(7rem,18dvh,10rem)] md:w-[clamp(8rem,16vw,13rem)]'
+                  ? 'block h-[clamp(4rem,12dvh,5.5rem)] w-[min(24vw,6.5rem)] max-w-full object-contain md:h-[clamp(5.25rem,13dvh,7.5rem)] md:w-[clamp(6rem,11vw,9rem)] lg:h-[clamp(6.25rem,15dvh,8.75rem)] lg:w-[clamp(7.5rem,13vw,11rem)]'
                   : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
               }
             />

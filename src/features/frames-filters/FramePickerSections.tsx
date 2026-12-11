@@ -112,7 +112,7 @@ export function FramePickerSections({
 
         <div
           ref={solidScrollRef}
-          className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2"
+          className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2 touch-pan-x"
         >
           {solidFrames.map((t) => {
             const active = t.id === selectedTheme.id
@@ -122,7 +122,7 @@ export function FramePickerSections({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectFrame(t.id)}
-                className={`flex w-[112px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2.5 text-center transition ${
+                className={`flex w-[100px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2 text-center transition sm:w-[112px] sm:p-2.5 ${
                   active
                     ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
                     : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
@@ -172,7 +172,7 @@ export function FramePickerSections({
 
           <div
             ref={specialScrollRef}
-            className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2"
+            className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2 touch-pan-x"
           >
             {specialFrames.map((t) => {
               const active = t.id === selectedTheme.id
@@ -182,7 +182,7 @@ export function FramePickerSections({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSelectFrame(t.id)}
-                  className={`flex w-[112px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2.5 text-center transition ${
+                  className={`flex w-[100px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2 text-center transition sm:w-[112px] sm:p-2.5 ${
                     active
                       ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
                       : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'

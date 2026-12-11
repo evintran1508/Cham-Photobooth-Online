@@ -25,6 +25,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: clip;
   background: radial-gradient(circle at 50% 15%, #9e1a22 0%, #761016 58%, #4d080d 100%);
   background-attachment: fixed;
   color: var(--on-crimson);
@@ -50,6 +51,11 @@ select {
 
 button {
   cursor: pointer;
+}
+
+button,
+a {
+  touch-action: manipulation;
 }
 
 button:focus-visible,

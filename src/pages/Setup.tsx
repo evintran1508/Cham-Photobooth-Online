@@ -89,7 +89,7 @@ export default function Setup() {
       </div>
 
       {/* Logical 2-Column Studio Setup */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_260px] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
         {/* Left: Horizontal Layout Carousel + Mode Specific Settings */}
         <div className="silver-panel min-w-0 space-y-6 rounded-2xl p-5 sm:p-6">
           <div className="space-y-3">
@@ -120,7 +120,7 @@ export default function Setup() {
 
             <div
               ref={scrollRef}
-              className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-1 pb-2"
+              className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-1 pb-2 touch-pan-x"
             >
               {LAYOUTS.map((l) => {
                 const active = l.id === layoutId
@@ -133,7 +133,7 @@ export default function Setup() {
                     key={l.id}
                     type="button"
                     onClick={() => setLayout(l.id)}
-                    className={`flex w-[134px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl p-3 transition duration-150 ${
+                    className={`flex w-[118px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl p-3 transition duration-150 sm:w-[134px] ${
                       active
                         ? 'bg-white shadow-md ring-2 ring-[#9e1a22]'
                         : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'

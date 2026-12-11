@@ -294,7 +294,7 @@ export default function History() {
             if (e.target === e.currentTarget) setSelectedId(null)
           }}
         >
-          <div className="silver-panel max-h-[92dvh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-2xl p-5 shadow-2xl">
+          <div className="silver-panel max-h-[92dvh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-2xl p-4 shadow-2xl sm:p-5">
             <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-3">
               <div className="min-w-0">
                 <h2 className="truncate text-base font-bold text-[#171514]">
@@ -323,12 +323,12 @@ export default function History() {
                   })
                 }
                 aria-label="Phóng to dải ảnh photobooth"
-                className="group relative mx-auto flex max-h-[420px] justify-center p-1 transition"
+                className="group relative mx-auto flex max-h-[44dvh] justify-center p-1 transition md:max-h-[420px]"
               >
                 <img
                   src={selected.stripUrl}
                   alt={selected.record.caption || 'Dải ảnh đã lưu'}
-                  className="max-h-[390px] w-auto rounded-[2px] object-contain shadow-[0_12px_28px_rgba(0,0,0,0.22)] ring-1 ring-black/10 transition group-hover:brightness-95"
+                  className="max-h-[42dvh] w-auto rounded-[2px] object-contain shadow-[0_12px_28px_rgba(0,0,0,0.22)] ring-1 ring-black/10 transition group-hover:brightness-95 md:max-h-[390px]"
                 />
                 <span className="pointer-events-none absolute right-2.5 bottom-2.5 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white opacity-0 transition group-hover:opacity-100">
                   <ZoomIn className="h-3.5 w-3.5" />

@@ -83,7 +83,7 @@ export default function Share() {
       </h1>
 
       <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-start">
-        <div className="silver-bezel rounded-2xl p-3">
+        <div className="silver-bezel mx-auto w-full max-w-[240px] rounded-2xl p-3 md:mx-0 md:max-w-none">
           <CellPicker layout={layout} aCells={s.aCells} photos={s.cells} />
         </div>
 

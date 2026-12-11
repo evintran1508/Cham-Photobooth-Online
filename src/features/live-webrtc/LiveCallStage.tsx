@@ -226,15 +226,16 @@ export function LiveCallStage({
     Boolean(remoteFallbackFrame) || (Boolean(remoteStream) && webrtcState === 'connected')
   const showLocalPrimary = !hasRemoteVisual || isMyTurn
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
+  const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
-    <div className="grid w-full gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:grid-rows-[auto_1fr] lg:items-start">
+    <div className="grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
       {isMobile ? (
         <div className="flex w-full flex-col items-center gap-2.5">
           {!showFullStripMobile ? (
             <>
               {/* Always-On Video Theater (Primary Cam + Messenger PiP) */}
-              <div className="silver-bezel w-full max-w-md rounded-2xl p-2">
+              <div className="silver-bezel w-full max-w-[min(28rem,calc(44dvh*4/3))] rounded-2xl p-2">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
                   {/* Main View: Local when posing / solo-waiting, or Remote stream/fallback */}
                   {showLocalPrimary ? (
@@ -258,7 +259,7 @@ export function LiveCallStage({
 
                   {/* PiP Floating Thumbnail for the other person */}
                   {(peerConnected || remoteStream || remoteFallbackFrame) && (
-                    <div className="absolute right-2.5 bottom-2.5 z-20 w-24 overflow-hidden rounded-xl bg-black/80 shadow-lg ring-2 ring-white/85">
+                    <div className="absolute right-2.5 bottom-2.5 z-20 w-20 overflow-hidden rounded-xl bg-black/80 shadow-lg ring-2 ring-white/85 sm:w-24">
                       <div className="aspect-[3/4] w-full">
                         {showLocalPrimary ? (
                           <RemotePeerFeed
@@ -327,72 +328,74 @@ export function LiveCallStage({
 
 
               {/* Live Printing Strip Row + Touch Turn Swap */}
-              <div className="flex w-full items-center justify-center gap-2 overflow-x-auto py-0.5">
-                {allIndices.map((i) => {
-                  const mine = editableIndices.includes(i)
-                  const isNext = !allDone && nextCell === i
-                  const thumb = shots[i]
-                  const isSwapPicked = mobileSwapSource === i
+              <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
+                <div className="mx-auto flex w-max items-center gap-2 px-1">
+                  {allIndices.map((i) => {
+                    const mine = editableIndices.includes(i)
+                    const isNext = !allDone && nextCell === i
+                    const thumb = shots[i]
+                    const isSwapPicked = mobileSwapSource === i
 
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => {
-                        if (shooting) return
-                        if (mobileSwapMode && canArrangeTurns) {
-                          if (mobileSwapSource === null) {
-                            setMobileSwapSource(i)
-                          } else if (mobileSwapSource === i) {
-                            setMobileSwapSource(null)
-                          } else {
-                            onSwapCells(mobileSwapSource, i)
-                            setMobileSwapSource(null)
-                            setMobileSwapMode(false)
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          if (shooting) return
+                          if (mobileSwapMode && canArrangeTurns) {
+                            if (mobileSwapSource === null) {
+                              setMobileSwapSource(i)
+                            } else if (mobileSwapSource === i) {
+                              setMobileSwapSource(null)
+                            } else {
+                              onSwapCells(mobileSwapSource, i)
+                              setMobileSwapSource(null)
+                              setMobileSwapMode(false)
+                            }
+                            return
                           }
-                          return
-                        }
-                        if (mine) {
-                          if (thumb) onRetakeOwnCell(i)
-                          else onCaptureCell(i)
-                        }
-                      }}
-                      className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                        isSwapPicked
-                          ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
-                          : isNext
-                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-white/18 ring-1 ring-white/30'
-                                : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
-                      }`}
-                    >
-                      {thumb ? (
-                        <>
-                          <img src={thumb} alt="" className="h-full w-full object-cover" />
-                          <span
-                            className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                          if (mine) {
+                            if (thumb) onRetakeOwnCell(i)
+                            else onCaptureCell(i)
+                          }
+                        }}
+                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                          isSwapPicked
+                            ? 'bg-[#ffd84d]/25 text-[#ffd84d] ring-2 ring-[#ffd84d]'
+                            : isNext
+                              ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                              : thumb
+                                ? 'bg-[#1a1817] ring-1 ring-white/45'
+                                : mine
+                                  ? 'bg-white/18 ring-1 ring-white/30'
+                                  : 'bg-black/35 ring-1 ring-[#ffd84d]/40'
+                        }`}
+                      >
+                        {thumb ? (
+                          <>
+                            <img src={thumb} alt="" className="h-full w-full object-cover" />
+                            <span
+                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                                mine ? 'text-white' : 'text-[#ffd84d]'
+                              }`}
+                            >
+                              #{i + 1}
+                            </span>
+                          </>
+                        ) : (
+                          <div
+                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
                               mine ? 'text-white' : 'text-[#ffd84d]'
                             }`}
                           >
-                            #{i + 1}
-                          </span>
-                        </>
-                      ) : (
-                        <div
-                          className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                            mine ? 'text-white' : 'text-[#ffd84d]'
-                          }`}
-                        >
-                          <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                          <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
-                        </div>
-                      )}
-                    </button>
-                  )
-                })}
+                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
+                          </div>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               {canArrangeTurns && !shooting && (
@@ -558,8 +561,8 @@ export function LiveCallStage({
           )}
         </div>
       ) : (
-        <div className="silver-bezel rounded-2xl p-3">
-          <div className="grid gap-3 rounded-xl bg-[#161413] p-3 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2">
+        <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
+          <div className="grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
               className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-[#23201e] transition ${
@@ -635,7 +638,7 @@ export function LiveCallStage({
       <div
         role="region"
         aria-label="Điều khiển chụp"
-        className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3.5 lg:col-start-1 lg:row-start-2"
+        className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3 lg:p-3.5"
       >
         <div
           className={`col-start-1 row-start-1 flex items-center gap-2 ${
@@ -715,9 +718,12 @@ export function LiveCallStage({
       </div>
 
       {!isMobile && (
-        <div className="flex flex-col items-center gap-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="silver-bezel w-full max-w-[310px] rounded-2xl p-2.5">
-            <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
+        <div className="flex flex-col items-center gap-4 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+          <div
+            className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
+            style={{ maxWidth: maxStripWidth }}
+          >
+            <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
               <div
                 className="relative w-full overflow-hidden rounded-sm bg-white"
                 style={{ aspectRatio: `${layout.width} / ${layout.height}` }}

@@ -98,7 +98,7 @@ export default function App() {
       <div className="flex min-h-screen flex-col">
         <TopBar />
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 sm:px-6 md:py-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 sm:px-5 md:px-6 md:py-5 lg:py-6">
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/setup" element={<Setup />} />

@@ -226,7 +226,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
       {/* Brushed Metal Plaque */}
       <div
-        className="relative mt-10 mb-4 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)]"
+        className="relative mt-11 mb-3 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)] sm:mt-10 sm:mb-4"
         style={{
           background: 'linear-gradient(180deg, #ded9d3 0%, #c0b8af 55%, #a89f96 100%)',
         }}
@@ -247,7 +247,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       >
         {/* Inner Deep Metallic Cavity */}
         <div
-          className="relative flex h-[360px] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[400px]"
+          className="relative flex h-[min(360px,45dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(400px,50dvh)]"
           style={{
             background:
               'linear-gradient(180deg, #12100f 0%, #2a2623 14%, #4f4944 52%, #6d665f 86%, #23201e 100%)',
@@ -283,12 +283,12 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 y: { duration: 3.55, ease: [0.24, 0.08, 0.32, 1] },
                 rotate: { duration: 0.45, ease: 'easeOut' },
               }}
-              className="relative z-20 flex max-h-[340px] justify-center px-6 sm:max-h-[380px]"
+              className="relative z-20 flex max-h-[min(340px,42dvh)] justify-center px-6 sm:max-h-[min(380px,47dvh)]"
             >
               <img
                 src={previewUrl}
                 alt="Dải ảnh hoàn chỉnh"
-                className="max-h-[330px] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[365px]"
+                className="max-h-[min(330px,40dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(365px,45dvh)]"
               />
             </motion.div>
           )}

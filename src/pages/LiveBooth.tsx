@@ -301,13 +301,13 @@ export default function LiveBooth() {
 
   // Connected Live Call & Editor View
   return (
-    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
+    <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Compact Single-Row Top Room Bar */}
-      <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-4 sm:py-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-self-start">
-          <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#171514] p-1 pl-4">
-            <span className="font-mono text-base font-extrabold tracking-[0.14em] text-white sm:text-xl">
+      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="col-span-3 row-start-2 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:justify-start lg:border-t-0 lg:pt-0">
+          <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#171514] p-1 pl-3 sm:pl-4">
+            <span className="font-mono text-sm font-extrabold tracking-[0.14em] text-white sm:text-base lg:text-lg">
               {live.roomId}
             </span>
             <button
@@ -315,7 +315,7 @@ export default function LiveBooth() {
               onClick={copyLink}
               aria-label={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
               title={copied ? 'Đã sao chép link mời' : 'Sao chép link mời'}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#9e1a22] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-[#9e1a22] px-3 py-1 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514] sm:min-h-9 sm:px-3.5 sm:py-1.5"
             >
               {copied ? (
                 <Check className="size-3.5 shrink-0" />
@@ -338,11 +338,11 @@ export default function LiveBooth() {
           </span>
         </div>
 
-        <span className="font-editorial order-first w-full text-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:order-none sm:w-auto sm:justify-self-center sm:text-3xl">
+        <span className="font-editorial col-start-2 row-start-1 justify-self-center text-2xl leading-none font-bold tracking-[0.04em] text-[#171514] sm:text-3xl">
           Live
         </span>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:justify-self-end">
+        <div className="col-start-3 row-start-1 flex shrink-0 items-center gap-1.5 justify-self-end">
           {speakerBlocked && live.remoteStream && (
             <button
               type="button"

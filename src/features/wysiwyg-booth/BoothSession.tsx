@@ -191,9 +191,10 @@ export function BoothSession({
   }
 
   const mirrorLocal = facing === 'user'
+  const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
+    <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8">
       {/* Compact Single-Row Top Bar matching LiveBooth */}
       <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="flex min-w-0 items-center justify-self-start">
@@ -340,12 +341,12 @@ export function BoothSession({
       )}
 
       {/* Main Capture Grid matching LiveCallStage */}
-      <div className="grid w-full gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_310px] lg:grid-rows-[auto_1fr] lg:items-start">
+      <div className="grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_1fr] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
         {isMobile ? (
           <div className="flex w-full flex-col items-center gap-2.5">
             {!showFullStrip ? (
               <>
-                <div className="silver-bezel w-full max-w-md rounded-2xl p-2">
+                <div className="silver-bezel w-full max-w-[min(28rem,calc(44dvh*4/3))] rounded-2xl p-2">
                   <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
                     <video
                       ref={setLocalVideoNode}
@@ -383,56 +384,58 @@ export function BoothSession({
                 </div>
 
                 {/* Live Printing Strip Row */}
-                <div className="flex w-full items-center justify-center gap-2 overflow-x-auto py-0.5">
-                  {allIndices.map((i) => {
-                    const mine = indices.includes(i)
-                    const isNext = !allDone && targetCell === i
-                    const thumb = shots[i]
+                <div className="w-full overflow-x-auto py-0.5 touch-pan-x">
+                  <div className="mx-auto flex w-max items-center gap-2 px-1">
+                    {allIndices.map((i) => {
+                      const mine = indices.includes(i)
+                      const isNext = !allDone && targetCell === i
+                      const thumb = shots[i]
 
-                    return (
-                      <button
-                        key={i}
-                        type="button"
-                        disabled={!mine || shooting}
-                        onClick={() => {
-                          if (!mine || shooting) return
-                          if (thumb) handleRetakeCell(i)
-                          else setSelectedCell(i)
-                        }}
-                        className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
-                          isNext
-                            ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
-                            : thumb
-                              ? 'bg-[#1a1817] ring-1 ring-white/45'
-                              : mine
-                                ? 'bg-white/18 ring-1 ring-white/30'
-                                : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
-                        }`}
-                      >
-                        {thumb ? (
-                          <>
-                            <img src={thumb} alt="" className="h-full w-full object-cover" />
-                            <span
-                              className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          disabled={!mine || shooting}
+                          onClick={() => {
+                            if (!mine || shooting) return
+                            if (thumb) handleRetakeCell(i)
+                            else setSelectedCell(i)
+                          }}
+                          className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
+                            isNext
+                              ? 'bg-[#9e1a22] ring-2 ring-white shadow-sm'
+                              : thumb
+                                ? 'bg-[#1a1817] ring-1 ring-white/45'
+                                : mine
+                                  ? 'bg-white/18 ring-1 ring-white/30'
+                                  : 'cursor-default bg-black/35 ring-1 ring-[#ffd84d]/40'
+                          }`}
+                        >
+                          {thumb ? (
+                            <>
+                              <img src={thumb} alt="" className="h-full w-full object-cover" />
+                              <span
+                                className={`absolute right-1 bottom-1 rounded bg-black/80 px-1 text-[10px] font-bold tabular-nums ${
+                                  mine ? 'text-white' : 'text-[#ffd84d]'
+                                }`}
+                              >
+                                #{i + 1}
+                              </span>
+                            </>
+                          ) : (
+                            <div
+                              className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
                                 mine ? 'text-white' : 'text-[#ffd84d]'
                               }`}
                             >
-                              #{i + 1}
-                            </span>
-                          </>
-                        ) : (
-                          <div
-                            className={`flex h-full w-full flex-col items-center justify-center leading-tight ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
-                            }`}
-                          >
-                            <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
-                            <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
+                              <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                              <span className="text-[9px] font-semibold">{mine ? 'Bạn' : 'Bạn kia'}</span>
+                            </div>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </>
             ) : (
@@ -541,10 +544,10 @@ export function BoothSession({
             )}
           </div>
         ) : (
-          <div className="silver-bezel rounded-2xl p-3">
-            <div className="rounded-xl bg-[#161413] p-3 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)]">
+          <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
+            <div className="rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
-                className={`relative mx-auto aspect-[4/3] w-full max-w-[560px] overflow-hidden rounded-xl bg-[#23201e] transition ${
+                className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#23201e] transition ${
                   !allDone
                     ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]'
                     : 'ring-1 ring-white/12'
@@ -583,7 +586,7 @@ export function BoothSession({
         <div
           role="region"
           aria-label="Điều khiển chụp"
-          className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3.5 lg:col-start-1 lg:row-start-2"
+          className="silver-panel fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2.5 rounded-t-2xl border-t border-black/15 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:z-auto md:col-start-1 md:row-start-2 md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-4 md:rounded-2xl md:border-none md:p-3 lg:p-3.5"
         >
           <div
             className={`col-start-1 row-start-1 flex items-center gap-2 ${
@@ -689,9 +692,12 @@ export function BoothSession({
 
         {/* Desktop Right Sticky Strip */}
         {!isMobile && (
-          <div className="flex flex-col items-center gap-4 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-            <div className="silver-bezel w-full max-w-[310px] rounded-2xl p-2.5">
-              <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]">
+          <div className="flex flex-col items-center gap-4 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+            <div
+              className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
+              style={{ maxWidth: maxStripWidth }}
+            >
+              <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
                 <div
                   className="relative w-full overflow-hidden rounded-sm bg-white"
                   style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
