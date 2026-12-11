@@ -14,7 +14,6 @@ import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
-import { MobileTurnOrder } from './MobileTurnOrder'
 import { useMobileTurnDrag } from './useMobileTurnDrag'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import type { LiveRole } from './useLiveRoom'
@@ -43,7 +42,6 @@ interface LiveCallStageProps {
   flash: boolean
   editableIndices: number[]
   canArrangeTurns: boolean
-  arrangeOwner: string
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
   onRetakeOwnCell: (cellIndex: number) => void
@@ -203,7 +201,6 @@ export function LiveCallStage({
   flash,
   editableIndices,
   canArrangeTurns,
-  arrangeOwner,
   onCaptureCell,
   onCaptureRemaining,
   onRetakeOwnCell,
@@ -218,11 +215,8 @@ export function LiveCallStage({
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
-  const [turnOrderOpen, setTurnOrderOpen] = useState(false)
-  const reorderable = isMobile && canArrangeTurns && !shooting && !turnOrderOpen
+  const reorderable = isMobile && canArrangeTurns && !shooting
   const { rootRef, ghostRef, drag } = useMobileTurnDrag(reorderable, layout.id + ':' + showFullStripMobile, onSwapCells)
-
-  if (shooting && turnOrderOpen) setTurnOrderOpen(false)
 
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
@@ -264,7 +258,22 @@ export function LiveCallStage({
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   return (
-    <div ref={rootRef} className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+    <div
+      ref={rootRef}
+      className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
+      onKeyDown={(event) => {
+        if (!reorderable || !event.altKey || !(event.target instanceof HTMLElement)) return
+        const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+        const cell = event.target.dataset.turnCell
+        if (!direction || cell === undefined) return
+        event.preventDefault()
+        const from = Number(cell)
+        const to = from + direction
+        if (to < 0 || to >= total) return
+        onSwapCells(from, to)
+        event.target.parentElement?.querySelector<HTMLElement>(`[data-turn-cell="${to}"]`)?.focus()
+      }}
+    >
       {isMobile ? (
         <div className="mobile-capture-visual w-full">
           <MobileCapturePreview
@@ -347,6 +356,10 @@ export function LiveCallStage({
                 <div
                   key={i}
                   data-turn-cell={reorderable ? i : undefined}
+                  tabIndex={reorderable ? 0 : undefined}
+                  role={reorderable ? 'group' : undefined}
+                  aria-label={reorderable ? `Ô ${i + 1} · ${owner}` : undefined}
+                  aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
                   className={`absolute overflow-hidden rounded bg-[#23201e] select-none ${dropTarget ? 'z-30 ring-2 ring-[#ffd575]' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
@@ -502,21 +515,9 @@ export function LiveCallStage({
             {canArrangeTurns && (
               <p className="text-[11px] leading-tight font-semibold text-[#f4ccd0]">Giữ ô rồi kéo thả để đổi lượt.</p>
             )}
-            <div className="flex flex-wrap items-center gap-x-2">
-              <span className="text-[11px] leading-tight font-medium">
-                {split ? 'Cả hai chụp cùng nhau' : <>Chữ trắng là bạn, <span className="text-[#ffd84d]">chữ vàng là bạn kia.</span></>}
-              </span>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={turnOrderOpen}
-                disabled={shooting}
-                onClick={() => setTurnOrderOpen(true)}
-                className="capture-swap inline-flex min-h-11 items-center rounded-lg bg-[#40171a] px-2.5 font-bold text-white hover:bg-[#57252a] disabled:opacity-60"
-              >
-                {canArrangeTurns ? 'Đổi vị trí lượt chụp' : 'Xem lượt chụp'}
-              </button>
-            </div>
+            <p className="text-[11px] leading-tight font-medium">
+              {split ? 'Cả hai chụp cùng nhau' : <>Chữ trắng là bạn, <span className="text-[#ffd84d]">chữ vàng là bạn kia.</span></>}
+            </p>
           </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
         </div>
@@ -530,17 +531,6 @@ export function LiveCallStage({
               : `Ô ${drag.from + 1}`}
           </div>
         </div>
-      )}
-
-      {isMobile && turnOrderOpen && !shooting && (
-        <MobileTurnOrder
-          key={`${layout.id}:${canArrangeTurns}`}
-          cells={turnCells}
-          canArrange={canArrangeTurns}
-          arrangeOwner={arrangeOwner}
-          onSwap={onSwapCells}
-          onClose={() => setTurnOrderOpen(false)}
-        />
       )}
 
       <CaptureDock

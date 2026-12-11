@@ -44,7 +44,7 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSel
             aria-current={active ? 'step' : undefined}
             data-turn-cell={reorderable ? index : undefined}
             disabled={!enabled && !reorderable}
-            tabIndex={!enabled && reorderable ? -1 : undefined}
+            aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
             onClick={() => { if (enabled) onSelect(index) }}
             className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md border-2 text-xs font-bold tabular-nums min-[375px]:size-12 ${
               target ? 'border-[#ffd575]' : active ? 'border-[#ff8990]' : 'border-white/20'
