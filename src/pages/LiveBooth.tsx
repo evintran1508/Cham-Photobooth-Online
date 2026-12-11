@@ -304,8 +304,8 @@ export default function LiveBooth() {
     <section className="mx-auto flex max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Compact Single-Row Top Room Bar */}
-      <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-self-start">
           <div className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#171514] p-1 pl-4">
             <span className="font-mono text-base font-extrabold tracking-[0.14em] text-white sm:text-xl">
               {live.roomId}
@@ -338,7 +338,11 @@ export default function LiveBooth() {
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <span className="order-first w-full text-center text-sm font-extrabold tracking-wide text-[#171514] sm:order-none sm:w-auto sm:justify-self-center sm:text-base">
+          Live
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5 sm:justify-self-end">
           {speakerBlocked && live.remoteStream && (
             <button
               type="button"

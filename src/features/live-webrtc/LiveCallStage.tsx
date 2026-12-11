@@ -287,15 +287,15 @@ export function LiveCallStage({
                   )}
 
                   {/* Live Turn & Progress Pill */}
-                  <span
-                    className={`pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold backdrop-blur-sm ${
-                      allDone || isMyTurn ? 'text-white' : 'text-[#ffd84d]'
-                    }`}
-                  >
-                    {allDone
-                      ? `Đủ ${total}/${total} ô`
-                      : `Ô #${nextCell + 1}/${total} · ${isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'}`}
-                  </span>
+                  {!allDone && (
+                    <span
+                      className={`pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold backdrop-blur-sm ${
+                        isMyTurn ? 'text-white' : 'text-[#ffd84d]'
+                      }`}
+                    >
+                      #{nextCell + 1}/{total} · {isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'}
+                    </span>
+                  )}
 
                   {/* View Full Strip Toggle */}
                   <button

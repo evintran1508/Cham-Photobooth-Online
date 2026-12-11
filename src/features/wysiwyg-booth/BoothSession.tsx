@@ -194,29 +194,26 @@ export function BoothSession({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] max-md:has-[aside]:pb-[calc(12rem+env(safe-area-inset-bottom))] md:gap-4 md:pb-10">
-      {/* Mode Silver Card centered below header */}
-      <div className="flex justify-center">
-        <span className="silver-panel inline-flex items-center rounded-full px-5 py-1.5 text-sm font-extrabold tracking-wide text-[#171514]">
-          {modeLabel}
-        </span>
-      </div>
-
       {/* Compact Single-Row Top Bar matching LiveBooth */}
-      <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="silver-panel grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center justify-self-start">
           {allDone ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 px-1 text-sm font-bold text-emerald-700 tabular-nums">
               <CheckCircle2 className="size-4.5 shrink-0" />
-              <span>Đủ {indices.length}/{indices.length} ô</span>
+              <span>Đủ {indices.length}/{indices.length}</span>
             </span>
           ) : (
             <span className="inline-flex shrink-0 items-center rounded-full bg-white/85 px-3 py-1 text-xs font-bold tabular-nums text-[#4a433d]">
-              {takenCount}/{indices.length} ô
+              {takenCount}/{indices.length}
             </span>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <span className="justify-self-center text-sm font-extrabold tracking-wide text-[#171514] sm:text-base">
+          {modeLabel}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
