@@ -14,7 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { saveStripRecord } from '../../lib/savedHistory'
-import { playPrintStrip } from '../../lib/sound'
+import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
   canvasToBlob,
   exportStripDataUrl,
@@ -55,8 +55,9 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   }, [soundEnabled])
 
   useEffect(() => {
-    if (phase !== 'dispensing') return
-    return playPrintStrip(soundRef.current)
+    if (phase === 'dispensing') return playPrintStrip(soundRef.current)
+    if (phase === 'ready') return playPrintDone(soundRef.current)
+    return undefined
   }, [phase, replayKey])
 
   useEffect(() => {

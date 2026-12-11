@@ -1,9 +1,11 @@
 let audioCtx: AudioContext | null = null
-let shutterAudio: HTMLAudioElement | null = null
-let shutterBuffer: AudioBuffer | null = null
-let printAudio: HTMLAudioElement | null = null
-let printBuffer: AudioBuffer | null = null
+const audioElements = new Map<string, HTMLAudioElement>()
+const decodedBuffers = new Map<string, AudioBuffer>()
 let preloadStarted = false
+
+const SHUTTER_URL = '/sounds/shutter.mp3'
+const PRINT_URL = '/sounds/print.mp3'
+const PRINT_DONE_URL = '/sounds/print-done.mp3'
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -19,22 +21,15 @@ function getAudioContext(): AudioContext | null {
   return audioCtx
 }
 
-function getShutterAudio(): HTMLAudioElement | null {
+function getAudioElement(url: string): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null
-  if (!shutterAudio) {
-    shutterAudio = new Audio('/sounds/shutter.mp3')
-    shutterAudio.preload = 'auto'
+  let el = audioElements.get(url)
+  if (!el) {
+    el = new Audio(url)
+    el.preload = 'auto'
+    audioElements.set(url, el)
   }
-  return shutterAudio
-}
-
-function getPrintAudio(): HTMLAudioElement | null {
-  if (typeof window === 'undefined') return null
-  if (!printAudio) {
-    printAudio = new Audio('/sounds/print.mp3')
-    printAudio.preload = 'auto'
-  }
-  return printAudio
+  return el
 }
 
 function playTone(
@@ -59,16 +54,59 @@ function playTone(
   osc.stop(start + duration + 0.02)
 }
 
-function preloadSoundBuffer(
-  ctx: AudioContext,
-  url: string,
-  onDecoded: (decoded: AudioBuffer) => void,
-) {
+function preloadSoundBuffer(ctx: AudioContext, url: string) {
   fetch(url)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('fetch failed'))))
     .then((buf) => ctx.decodeAudioData(buf))
-    .then(onDecoded)
+    .then((decoded) => {
+      decodedBuffers.set(url, decoded)
+    })
     .catch(() => {})
+}
+
+function playUrlSound(url: string, enabled = true, onFallback?: () => void): () => void {
+  if (!enabled) return () => {}
+  const ctx = getAudioContext()
+  const buf = decodedBuffers.get(url)
+  if (ctx && buf) {
+    try {
+      const src = ctx.createBufferSource()
+      src.buffer = buf
+      src.connect(ctx.destination)
+      src.start()
+      return () => {
+        try {
+          src.stop()
+        } catch {
+          // already stopped
+        }
+      }
+    } catch {
+      // fall through to HTMLAudio
+    }
+  }
+
+  const base = getAudioElement(url)
+  if (!base) {
+    onFallback?.()
+    return () => {}
+  }
+  try {
+    const instance = base.cloneNode(true) as HTMLAudioElement
+    instance.volume = 1
+    instance.play().catch(() => onFallback?.())
+    return () => {
+      try {
+        instance.pause()
+        instance.currentTime = 0
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  } catch {
+    onFallback?.()
+    return () => {}
+  }
 }
 
 /**
@@ -78,12 +116,9 @@ export function unlockAudio() {
   const ctx = getAudioContext()
   if (!ctx || preloadStarted) return
   preloadStarted = true
-  preloadSoundBuffer(ctx, '/sounds/shutter.mp3', (decoded) => {
-    shutterBuffer = decoded
-  })
-  preloadSoundBuffer(ctx, '/sounds/print.mp3', (decoded) => {
-    printBuffer = decoded
-  })
+  preloadSoundBuffer(ctx, SHUTTER_URL)
+  preloadSoundBuffer(ctx, PRINT_URL)
+  preloadSoundBuffer(ctx, PRINT_DONE_URL)
 }
 
 export function playBeep(high = false, enabled = true) {
@@ -126,31 +161,7 @@ export function playShutter(enabled = true) {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
     navigator.vibrate?.(25)
   }
-  if (!enabled) return
-  const ctx = getAudioContext()
-  if (ctx && shutterBuffer) {
-    try {
-      const src = ctx.createBufferSource()
-      src.buffer = shutterBuffer
-      src.connect(ctx.destination)
-      src.start()
-      return
-    } catch {
-      // fall through to HTMLAudio
-    }
-  }
-  const base = getShutterAudio()
-  if (!base) {
-    playFallbackClick()
-    return
-  }
-  try {
-    const instance = base.cloneNode(true) as HTMLAudioElement
-    instance.volume = 1
-    instance.play().catch(() => playFallbackClick())
-  } catch {
-    playFallbackClick()
-  }
+  playUrlSound(SHUTTER_URL, enabled, playFallbackClick)
 }
 
 /**
@@ -177,45 +188,15 @@ export function playRoomLeave(enabled = true) {
 }
 
 /**
- * Plays the slowed dispenser print sound (/sounds/print.mp3) synced with the strip animation.
- * Returns a cleanup callback to stop audio early if the modal closes.
+ * Plays the dispenser print sound (/sounds/print.mp3) synced with the strip animation.
  */
 export function playPrintStrip(enabled = true): () => void {
-  if (!enabled) return () => {}
-  const ctx = getAudioContext()
-  if (ctx && printBuffer) {
-    try {
-      const src = ctx.createBufferSource()
-      src.buffer = printBuffer
-      src.connect(ctx.destination)
-      src.start()
-      return () => {
-        try {
-          src.stop()
-        } catch {
-          // already stopped
-        }
-      }
-    } catch {
-      // fall through to HTMLAudio
-    }
-  }
+  return playUrlSound(PRINT_URL, enabled)
+}
 
-  const base = getPrintAudio()
-  if (!base) return () => {}
-  try {
-    const instance = base.cloneNode(true) as HTMLAudioElement
-    instance.volume = 1
-    instance.play().catch(() => {})
-    return () => {
-      try {
-        instance.pause()
-        instance.currentTime = 0
-      } catch {
-        // ignore cleanup error
-      }
-    }
-  } catch {
-    return () => {}
-  }
+/**
+ * Plays the completion chime (/sounds/print-done.mp3) once the strip finishes printing.
+ */
+export function playPrintDone(enabled = true): () => void {
+  return playUrlSound(PRINT_DONE_URL, enabled)
 }
