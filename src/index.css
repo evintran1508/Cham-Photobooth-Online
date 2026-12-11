@@ -178,17 +178,13 @@ main > section:has(> .mobile-capture-room) {
 }
 
 .capture-desktop-pose .capture-pose-preview {
-  width: clamp(7rem, 15vw, 12rem);
-  height: clamp(4.75rem, 11dvh, 7.5rem);
-}
-
-.capture-desktop-pose .capture-pose-caption {
-  display: none;
+  max-width: clamp(7rem, 15vw, 12rem);
+  max-height: clamp(4.75rem, 11dvh, 7.5rem);
 }
 
 .capture-reference .capture-pose-preview {
-  width: clamp(5.25rem, 24vw, 7rem);
-  height: clamp(4.25rem, 20vw, 5rem);
+  max-width: clamp(5.25rem, 28vw, 7rem);
+  max-height: clamp(4.25rem, 20vw, 5rem);
 }
 
 .capture-room-header button:focus-visible {
@@ -233,22 +229,9 @@ main > section:has(> .mobile-capture-room) {
     max-width: calc(100cqh * 1.7);
   }
 
-  .mobile-capture-room .capture-pose {
-    width: max-content;
-  }
-
-  .mobile-capture-room .capture-pose-action {
-    width: 2.75rem;
-    padding-inline: 0;
-  }
-
-  .mobile-capture-room .capture-pose-action span {
-    display: none;
-  }
-
   .capture-reference .capture-pose-preview {
-    width: 5.25rem;
-    height: min(4.25rem, 18dvh);
+    max-width: 7rem;
+    max-height: min(4.25rem, 18dvh);
   }
 }
 

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Images, X } from 'lucide-react'
+import { Eye, EyeOff, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { COUPLE_IDS, poseImage, shuffled, SOLO_IDS, type PoseRound } from './presets'
 import { PosePromptModal } from './PosePromptModal'
@@ -97,56 +97,27 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
         onDecline={() => setEnabled(false)}
       />
       {enabled ? (
-        <aside
-          aria-label="Gợi ý tạo dáng"
-          className={
-            embedded
-              ? 'capture-pose flex shrink-0 items-center justify-end gap-1 rounded-lg bg-[#281517] p-1 text-white'
-              : 'sticky top-[4.25rem] z-20 flex w-full max-w-3xl items-start justify-center gap-2 sm:top-[4.75rem]'
-          }
-        >
+        <aside aria-label="Gợi ý tạo dáng" className={embedded ? 'flex shrink-0' : 'flex justify-center'}>
           <button
             type="button"
-            aria-label="Xem ảnh mẫu lớn"
-            className="relative min-w-0"
+            aria-label="Mở menu ảnh tạo dáng"
+            aria-haspopup="dialog"
+            disabled={shooting}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md"
             onClick={() => {
-              setPreviewId(null)
-              enlarged.current?.showModal()
+              setCoupleTab(isSharedCouple || isCouplePose)
+              setError('')
+              dialog.current?.showModal()
             }}
           >
             <img
               src={poseImage(current)}
-              alt={
-                isSharedCouple || isCouplePose
-                  ? 'Mẫu tạo dáng cho hai người'
-                  : 'Mẫu tạo dáng một người'
-              }
-              className={
-                embedded
-                  ? 'capture-pose-preview block h-12 w-14 rounded-md object-contain'
-                  : 'block h-auto max-h-[30dvh] w-auto max-w-full sm:max-h-[40dvh]'
-              }
+              alt={isSharedCouple || isCouplePose ? 'Mẫu tạo dáng cho hai người' : 'Mẫu tạo dáng một người'}
+              className={embedded
+                ? 'capture-pose-preview block h-auto max-h-20 w-auto max-w-28 rounded-md'
+                : 'block h-auto max-h-[30dvh] w-auto max-w-full rounded-md sm:max-h-[40dvh]'}
             />
-            {embedded && <span className="capture-pose-caption absolute inset-x-0 bottom-0 rounded-b-md bg-black/75 px-1 py-0.5 text-[9px] leading-none font-bold text-white">Tạo dáng</span>}
           </button>
-          <div className="flex shrink-0 flex-col gap-1.5">
-            {!shooting && (
-              <button
-                type="button"
-                aria-label={canEdit ? 'Đổi pose' : 'Xem pose'}
-                title={canEdit ? 'Đổi pose' : 'Xem pose'}
-                className="capture-pose-action inline-flex size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-bold text-white hover:bg-white/15 md:w-auto md:px-2.5"
-                onClick={() => {
-                  setCoupleTab(isSharedCouple || isCouplePose)
-                  setError('')
-                  dialog.current?.showModal()
-                }}
-              >
-                <Images className="size-3.5 shrink-0" />
-                <span className="hidden md:inline">{canEdit ? 'Đổi pose' : 'Xem pose'}</span>
-              </button>
-            )}
-          </div>
         </aside>
       ) : (
         <button
@@ -155,13 +126,12 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           title="Bật gợi ý tạo dáng"
           className={
             embedded
-              ? 'inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-lg bg-[#281517] px-1.5 text-[11px] font-bold text-white hover:bg-[#482427]'
+              ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-[#281517] text-white hover:bg-[#482427]'
               : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
           }
           onClick={() => setEnabled(true)}
         >
           <Eye className="size-4 shrink-0 sm:size-3.5" />
-          <span>Tạo dáng</span>
         </button>
       )}
       <dialog
@@ -175,19 +145,11 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           alt="Ảnh mẫu tạo dáng phóng lớn"
           className="block h-auto max-h-[84dvh] w-auto max-w-full"
         />
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <button type="button" onClick={() => {
-            enlarged.current?.close()
-            dialog.current?.close()
-            setEnabled(false)
-          }} className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-bold hover:bg-white/15">
-            <EyeOff className="size-4" /> Ẩn gợi ý
-          </button>
         <button
           type="button"
           aria-label="Đóng"
           title="Đóng"
-          className="ml-auto inline-flex min-h-11 size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+          className="mt-2 ml-auto inline-flex min-h-11 size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           onClick={() => {
             setPreviewId(null)
             enlarged.current?.close()
@@ -196,7 +158,6 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           <X className="size-3.5 shrink-0" />
           <span className="hidden sm:inline">Đóng</span>
         </button>
-        </div>
       </dialog>
       <dialog
         ref={dialog}
@@ -283,6 +244,16 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
             Bấm vào từng mẫu để phóng to xem chi tiết.
           </p>
         )}
+        <button
+          type="button"
+          onClick={() => {
+            dialog.current?.close()
+            setEnabled(false)
+          }}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-bold hover:bg-white"
+        >
+          <EyeOff className="size-4" /> Ẩn gợi ý
+        </button>
         {error && <p role="alert">{error}</p>}
       </dialog>
     </>
