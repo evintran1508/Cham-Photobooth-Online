@@ -378,7 +378,7 @@ export function LiveCallStage({
                   role={reorderable ? 'group' : undefined}
                   aria-label={reorderable ? `Ô ${i + 1} · ${owner}` : undefined}
                   aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                  className={`absolute overflow-hidden rounded select-none ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
+                  className={`absolute overflow-hidden rounded bg-[#24211f] select-none ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
                   {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}

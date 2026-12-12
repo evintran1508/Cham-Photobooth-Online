@@ -49,7 +49,7 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSel
             onClick={() => { if (enabled) onSelect(index) }}
             className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md text-xs font-bold tabular-nums min-[375px]:size-12 ${
               turnOwner
-                ? 'bg-transparent'
+                ? 'bg-[#24211f]'
                 : `border-2 ${active ? 'border-[#ff8990]' : 'border-white/20'} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`
             } ${source ? 'opacity-50' : ''}`}
           >
