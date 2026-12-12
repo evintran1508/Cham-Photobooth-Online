@@ -95,8 +95,6 @@ export function useLiveCapture({
   const [flashCell, setFlashCell] = useState<number | null>(null)
   const [status, setStatus] = useState('')
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(null)
-  const [reviewCell, setReviewCell] = useState<number | null>(null)
-  const reviewTimer = useRef<number>(0)
   const frames = useRef<{ key: string; parts: Partial<Record<LiveRole, { url: string; exact: boolean }>> }>({ key: '', parts: {} })
   const [busy, setBusy] = useState(false)
   const actionRef = useRef<symbol | null>(null)
@@ -129,8 +127,6 @@ export function useLiveCapture({
     actionRef.current = null
     localShot.current = null
     window.clearTimeout(flashTimer.current)
-    window.clearTimeout(reviewTimer.current)
-    setReviewCell(null)
     setState(emptyState)
     setCountVal(0)
     setBusy(false)
@@ -145,12 +141,6 @@ export function useLiveCapture({
     if (snapshot || update.reset) photos = update.photos
     else if (Object.keys(update.photos).length) photos = { ...photos, ...update.photos }
     const next = { ...update, photos }
-    window.clearTimeout(reviewTimer.current)
-    const completed = previous.step?.cellIndex
-    if (!snapshot && !next.step && completed !== undefined && update.photos[completed]) {
-      setReviewCell(completed)
-      reviewTimer.current = window.setTimeout(() => setReviewCell(null), 500)
-    } else setReviewCell(null)
     if (update.reset || (previous.step && !next.photos[previous.step.cellIndex] &&
         previous.step.id !== next.step?.id)) {
       window.clearTimeout(flashTimer.current)
@@ -235,7 +225,6 @@ export function useLiveCapture({
     const photographer = role.current
     let lastCount = 0
     let shutter = false
-    let waiting = false
     let sending = false
     let lastSend = 0
     let jpeg: ArrayBuffer | null = null
@@ -274,14 +263,8 @@ export function useLiveCapture({
         }
       }
 
-      if (!waiting && elapsed > 700) {
-        waiting = true
-        setStatus('Đang đồng bộ ảnh…')
-      }
-      if (elapsed > 8000) {
-        setStatus(ownsStep && !jpeg && photographer && !step.received.includes(photographer)
-          ? 'Camera chưa có ảnh. Hãy hủy lượt và thử lại.'
-          : 'Đang chờ đồng bộ ảnh…')
+      if (elapsed > 8000 && ownsStep && !jpeg && photographer && !step.received.includes(photographer)) {
+        setStatus('Camera chưa có ảnh. Hãy hủy lượt và thử lại.')
       }
 
       if (!ownsStep || !photographer || accepted || step.received.includes(photographer)) return
@@ -334,7 +317,6 @@ export function useLiveCapture({
 
   useEffect(() => () => {
     window.clearTimeout(flashTimer.current)
-    window.clearTimeout(reviewTimer.current)
   }, [])
 
   useEffect(() => {
@@ -379,7 +361,6 @@ export function useLiveCapture({
     showFrame, receiveOwn,
     revision: state.revision,
     activeCell: activeCell < 0 ? null : activeCell,
-    review: reviewCell !== null && shots[reviewCell] ? { cell: reviewCell, url: shots[reviewCell] } : null,
     preview: preview && preview.key === key ? preview.url : null,
     triggerCapture, cancelCapture, retakeCell,
   }

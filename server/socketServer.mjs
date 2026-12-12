@@ -53,7 +53,7 @@ export function attachSocketServer(httpServer, options = {}) {
         pending = pending.then(() => handler(...args)).catch((error) => {
           console.error(`Live ${event} failed:`, error.name)
           const ack = args.at(-1)
-          if (typeof ack === 'function') ack({ ok: false, error: 'Thao tác chưa hoàn tất. Hãy thử lại.' })
+          if (typeof ack === 'function') ack({ ok: false, retryable: true, error: 'Thao tác chưa hoàn tất. Hãy thử lại.' })
         })
       })
     }
@@ -75,6 +75,7 @@ export function attachSocketServer(httpServer, options = {}) {
       const room = {
         id: generateRoomCode(6),
         hostId: socket.id,
+        mediaSessions: { host: socket.handshake.auth?.mediaSession },
         binaryPhotos: { host: socket.handshake.auth?.binaryLivePhotos === true },
         guestId: null,
         tokens: { host: randomBytes(32).toString('hex'), guest: null },
@@ -126,6 +127,8 @@ export function attachSocketServer(httpServer, options = {}) {
           return null
         }
         room[role + 'Id'] = socket.id
+        room.mediaSessions ??= {}
+        room.mediaSessions[role] = socket.handshake.auth?.mediaSession
         room.binaryPhotos ??= {}
         room.binaryPhotos[role] = socket.handshake.auth?.binaryLivePhotos === true
         room.tokens[role] ??= randomBytes(32).toString('hex')
@@ -147,10 +150,11 @@ export function attachSocketServer(httpServer, options = {}) {
       if (typeof ack === 'function') {
         ack({ ok: true, roomId, role, resumeToken: room.tokens[role], settings: room.settings,
           capture: liveCaptureSnapshot(room),
+          peerMediaSession: room.mediaSessions[role === 'host' ? 'guest' : 'host'],
           hasPeer: Boolean(role === 'host' ? room.guestId : room.hostId), hasHost: Boolean(room.hostId) })
       }
       if (previousId !== socket.id) {
-        socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id, role })
+        socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id, role, mediaSession: room.mediaSessions[role] })
       }
     })
 

@@ -215,6 +215,14 @@ export function useLiveRoom({
   const roleRef = useRef(role)
   const roomIdRef = useRef(roomId)
   const resumeTokenRef = useRef<string | null>(null)
+  const peerMediaSession = useRef<string | undefined>(undefined)
+  const joinAttempt = useRef(0)
+  const retryTimer = useRef<number>(0)
+  const presenceTimer = useRef(0)
+  const cancelJoin = useCallback(() => {
+    joinAttempt.current++
+    window.clearTimeout(retryTimer.current)
+  }, [])
   const editorRoleRef = useRef(editorRole)
   const cellOwnersRef = useRef(cellOwners)
   const soundRef = useRef(soundEnabled)
@@ -223,7 +231,7 @@ export function useLiveRoom({
 
   const {
     reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, receiveOwn, sync: syncCapture, shots, shooting,
-    busy: captureBusy, status: captureStatus, preview: capturePreview, review: captureReview, showFrame,
+    busy: captureBusy, status: captureStatus, preview: capturePreview, showFrame,
     revision: captureRevision, activeCell, flashCell, countVal,
     cancelCapture, retakeCell, triggerCapture: triggerSyncCapture,
   } = useLiveCapture({
@@ -342,7 +350,7 @@ export function useLiveRoom({
     }
 
     pc.onicecandidate = (ev) => {
-      if (ev.candidate) {
+      if (ev.candidate && pcRef.current === pc && socketRef.current?.connected) {
         socketRef.current?.emit('live:signal', {
           roomId: code,
           payload: {
@@ -354,6 +362,7 @@ export function useLiveRoom({
     }
 
     const syncConnectionState = () => {
+      if (pcRef.current !== pc) return
       const ic = pc.iceConnectionState
       const cs = pc.connectionState
       if (ic === 'connected' || ic === 'completed' || cs === 'connected') {
@@ -436,10 +445,11 @@ export function useLiveRoom({
     const graceId = window.setTimeout(() => {
       intervalId = window.setInterval(() => {
         const vid = localVideoRef.current
-        if (!vid) return
+        const socket = socketRef.current
+        if (!vid || !socket?.connected) return
         const frame = captureTinyPreview(vid, mirrorLocalRef.current)
         if (frame) {
-          socketRef.current?.emit('live:preview-frame', { roomId, frame })
+          socket.volatile.emit('live:preview-frame', { roomId, frame })
         }
       }, 450)
     }, graceMs)
@@ -452,28 +462,44 @@ export function useLiveRoom({
 
   const joinRoom = useCallback(
     (input: string) => {
+      const socket = socketRef.current
+      if (!socket?.connected) return
+      cancelJoin()
+      const attempt = joinAttempt.current
       const code = input.trim().toUpperCase()
       const continuing = roomIdRef.current === code
       const resumeToken = continuing ? resumeTokenRef.current : storedRoomToken(code)
       unlockAudio()
       setRoomError('')
-      socketRef.current?.emit(
+      let backoff = 500
+      const sendJoin = () => socket.timeout(6000).emit(
         'live:join',
         { roomId: code, resumeToken },
-        (res: {
+        (timeout: Error | null, res?: {
           ok: boolean
+          retryable?: boolean
           error?: string
           roomId?: string
           role?: LiveRole
           settings?: LiveSettings
           resumeToken?: string
           hasPeer?: boolean
+          peerMediaSession?: string
           capture?: CaptureUpdate
         }) => {
+          if (joinAttempt.current !== attempt || !socket.connected) return
+          if (timeout || res?.retryable) {
+            retryTimer.current = window.setTimeout(sendJoin, backoff)
+            backoff = Math.min(backoff * 2, 4000)
+            return
+          }
+          setSocketConnected(true)
+          window.clearTimeout(presenceTimer.current)
           if (!res?.ok) {
             storedRoomToken(code, null)
             if (continuing && roomIdRef.current === code) {
               cleanupPeer()
+              peerMediaSession.current = undefined
               roomIdRef.current = ''
               roleRef.current = null
               resetCapture()
@@ -499,8 +525,7 @@ export function useLiveRoom({
             }
             if (res.capture) applyCapture(res.capture, true)
             syncCapture()
-            if (resumeToken) toast.success('Đã kết nối lại phòng Live.', { id: 'live-presence' })
-            playRoomJoin(soundRef.current)
+            if (!continuing) playRoomJoin(soundRef.current)
             if (res.settings) {
               setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
               setLayout(res.settings.layoutId)
@@ -516,22 +541,29 @@ export function useLiveRoom({
               setCellOwners(nextOwners)
             }
             if (res.hasPeer) {
+              if (peerMediaSession.current && peerMediaSession.current !== res.peerMediaSession) cleanupPeer()
+              peerMediaSession.current = res.peerMediaSession
               ensurePeerConnection(res.roomId)
             }
           }
         },
       )
+      sendJoin()
     },
-    [applyCapture, cleanupPeer, ensurePeerConnection, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
+    [applyCapture, cancelJoin, cleanupPeer, ensurePeerConnection, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
   )
 
   // Setup Socket.io connection
   useEffect(() => {
     const socket = createSocket()
     socketRef.current = socket
+    let connectRetry = 0
+    let connectDelay = 1000
 
     socket.on('connect', () => {
-      setSocketConnected(true)
+      window.clearTimeout(connectRetry)
+      connectDelay = 1000
+      setSocketConnected(!roomIdRef.current)
       setRoomError('')
       if (roomIdRef.current) joinRoom(roomIdRef.current)
       const t0 = Date.now()
@@ -545,16 +577,26 @@ export function useLiveRoom({
 
     socket.on('connect_error', () => {
       setSocketConnected(false)
+      // A temporary failure in the server's room-store middleware stops Socket.IO's automatic retries.
+      if (!socket.active) {
+        window.clearTimeout(connectRetry)
+        connectRetry = window.setTimeout(() => socket.connect(), connectDelay)
+        connectDelay = Math.min(connectDelay * 2, 8000)
+      }
+      if (roomIdRef.current) return
       setRoomError(
         'Không kết nối được máy chủ phòng. Nếu đang chạy máy cá nhân, hãy khởi chạy bằng npm run dev.',
       )
     })
 
     socket.on('disconnect', (reason) => {
+      window.clearTimeout(presenceTimer.current)
+      cancelJoin()
       setSocketConnected(false)
-      setPeerConnected(false)
-      cleanupPeer()
       if (reason === 'io server disconnect' && roomIdRef.current) {
+        cleanupPeer()
+        setPeerConnected(false)
+        peerMediaSession.current = undefined
         storedRoomToken(roomIdRef.current, null)
         resumeTokenRef.current = null
         roomIdRef.current = ''
@@ -566,21 +608,28 @@ export function useLiveRoom({
       }
     })
 
-    socket.on('live:peer-joined', () => {
+    socket.on('live:peer-joined', ({ mediaSession }: { mediaSession?: string }) => {
+      window.clearTimeout(presenceTimer.current)
       setPeerConnected(true)
-      setPeerMicEnabled(true)
-      setMirrorPeer(true)
-      playRoomJoin(soundRef.current)
-      toast.success('Bạn của bạn vừa vào phòng.', { id: 'live-presence' })
+      const samePeer = Boolean(mediaSession && mediaSession === peerMediaSession.current)
+      peerMediaSession.current = mediaSession
       const code = roomIdRef.current
       if (!code) return
+      if (samePeer && pcRef.current?.connectionState === 'connected') return
+      if (!samePeer) {
+        setPeerMicEnabled(true)
+        setMirrorPeer(true)
+        playRoomJoin(soundRef.current)
+        toast.success('Bạn của bạn vừa vào phòng.', { id: 'live-presence' })
+      }
       cleanupPeer()
+      if (samePeer) socket.emit('live:signal', { roomId: code, payload: { type: 'reset-peer' } })
       ensurePeerConnection(code)
     })
 
     socket.on('live:signal', async ({ roomId: msgRoomId, payload }) => {
       const code = roomIdRef.current || msgRoomId
-      if (!code || !payload) return
+      if (!code || code !== msgRoomId || !payload) return
 
       if (payload.type === 'reset-peer') {
         cleanupPeer()
@@ -698,17 +747,30 @@ export function useLiveRoom({
     )
 
     socket.on('live:peer-left', ({ temporary }: { temporary?: boolean }) => {
+      window.clearTimeout(presenceTimer.current)
+      if (temporary) {
+        presenceTimer.current = window.setTimeout(() => {
+          setPeerConnected(false)
+        }, 2500)
+        return
+      }
+      peerMediaSession.current = undefined
       setPeerConnected(false)
       cleanupPeer()
-      if (!temporary) playRoomLeave(soundRef.current)
-      toast.warning(temporary ? 'Bạn của bạn tạm mất kết nối.' : 'Bạn của bạn vừa rời phòng.', { id: 'live-presence' })
+      playRoomLeave(soundRef.current)
+      toast.warning('Bạn của bạn vừa rời phòng.', { id: 'live-presence' })
     })
 
     return () => {
+      window.clearTimeout(connectRetry)
+      window.clearTimeout(presenceTimer.current)
+      cancelJoin()
+      socket.removeAllListeners()
       cleanupPeer()
       socket.disconnect()
     }
   }, [
+    cancelJoin,
     cleanupPeer,
     ensurePeerConnection,
     flushPendingCandidates,
@@ -764,6 +826,10 @@ export function useLiveRoom({
   )
 
   const leaveRoom = useCallback(() => {
+    cancelJoin()
+    setSocketConnected(Boolean(socketRef.current?.connected))
+    window.clearTimeout(presenceTimer.current)
+    peerMediaSession.current = undefined
     playRoomLeave(soundRef.current)
     storedRoomToken(roomIdRef.current, null)
     resumeTokenRef.current = null
@@ -784,7 +850,7 @@ export function useLiveRoom({
     toast.dismiss('live-presence')
     toast.dismiss('live-editor-role')
     setRoomError('')
-  }, [cleanupPeer, resetCapture])
+  }, [cancelJoin, cleanupPeer, resetCapture])
 
   const reconnectPeer = useCallback(() => {
     const code = roomIdRef.current
@@ -926,7 +992,6 @@ export function useLiveRoom({
     shooting,
     captureBusy: captureBusy || Boolean(optimisticSwap),
     capturePreview,
-    captureReview,
     captureStatus,
     countVal,
     flashCell,

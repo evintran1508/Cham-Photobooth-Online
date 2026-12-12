@@ -1,6 +1,6 @@
 import { createRedisRecords } from './redis.mjs'
 
-const REJOIN_MS = 120_000
+const REJOIN_MS = 10 * 60_000
 const CONNECTED_MS = 180_000
 const roles = ['host', 'guest']
 

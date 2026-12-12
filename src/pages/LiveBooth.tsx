@@ -102,10 +102,7 @@ export default function LiveBooth() {
   }, [usingFallback])
 
   useEffect(() => {
-    if (captureStatus) {
-      if (captureStatus.startsWith('Đang ')) toast.loading(captureStatus, { id: 'live-capture' })
-      else toast.error(captureStatus, { id: 'live-capture' })
-    }
+    if (captureStatus) toast.error(captureStatus, { id: 'live-capture' })
     return () => { toast.dismiss('live-capture') }
   }, [captureStatus])
 
@@ -542,7 +539,6 @@ export default function LiveBooth() {
           captureBusy={live.captureBusy}
           captureReady={live.socketConnected}
           capturePreview={live.capturePreview}
-          captureReview={live.captureReview}
           countdown={countdown}
           countVal={live.countVal}
           flashCell={live.flashCell}

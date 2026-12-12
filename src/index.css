@@ -149,6 +149,12 @@ main > section:has(> .mobile-capture-room) {
   padding-inline: 0.5rem;
 }
 
+.live-call-visual .capture-viewfinder-large > :last-child {
+  width: min(100%, max(0px, calc(100cqh - 44px)));
+  aspect-ratio: 1;
+  align-self: center;
+}
+
 .capture-reference {
   display: flex;
   min-width: 0;

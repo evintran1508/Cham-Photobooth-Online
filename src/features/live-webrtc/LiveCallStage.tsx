@@ -43,7 +43,6 @@ interface LiveCallStageProps {
   captureBusy: boolean
   captureReady: boolean
   capturePreview: string | null
-  captureReview: { cell: number; url: string } | null
   countdown: number
   countVal: number
   flashCell: number | null
@@ -210,7 +209,6 @@ export function LiveCallStage({
   captureBusy,
   captureReady,
   capturePreview,
-  captureReview,
   countdown,
   countVal,
   flashCell,
@@ -253,9 +251,6 @@ export function LiveCallStage({
   const cellPreview = (index: number) => index === activeCell ? capturePreview : null
   const captureDisabled = !captureReady || !peerConnected || captureBusy
   const isMyTurn = turnCells[nextCell]?.mine ?? false
-  const viewfinderPhoto = captureReview?.url ?? capturePreview
-  const mobilePhoto = showFullStripMobile ? capturePreview : viewfinderPhoto
-  const reviewMine = captureReview ? turnCells[captureReview.cell]?.mine : isMyTurn
   const flashMine = flashCell !== null && turnCells[flashCell]?.mine
   const footerPct = (FOOTER / layout.height) * 100
 
@@ -270,9 +265,6 @@ export function LiveCallStage({
   const localRoleLabel = role === 'host' ? 'Bạn (Chủ phòng)' : 'Bạn (Khách)'
   const peerRoleLabel = role === 'host' ? 'Bạn mời' : 'Chủ phòng'
 
-  const hasRemoteVisual =
-    Boolean(remoteFallbackFrame) || (Boolean(remoteStream) && webrtcState === 'connected')
-  const showLocalPrimary = !hasRemoteVisual || isMyTurn
   const showLocalInStrip = split || isMyTurn
   const splitLocalSide = role === 'host' ? 'left-0' : 'right-0'
   const splitRemoteSide = role === 'host' ? 'right-0' : 'left-0'
@@ -317,7 +309,7 @@ export function LiveCallStage({
       }}
     >
       {isMobile ? (
-        <div className="mobile-capture-visual w-full">
+        <div className="live-call-visual mobile-capture-visual w-full">
           <MobileCapturePreview
             layout={layout}
             showStrip={showFullStripMobile}
@@ -325,12 +317,12 @@ export function LiveCallStage({
             onSwitchCamera={onSwitchCamera}
             shooting={shooting}
             activeCell={previewCell}
-            hasShot={previewCell !== null && Boolean(shots[previewCell])}
+            hasShot={previewCell !== null && Boolean(shots[previewCell] || cellPreview(previewCell))}
             status={allDone ? `Đã chụp ${takenCount}/${total}` : `Lượt ${nextCell + 1} · ${turnLabel}`}
             visuallyHideStatus
             showActiveOutline={false}
             countVal={countVal}
-            flash={flashCell !== null && (!showFullStripMobile || flashCell === previewCell)}
+            flash={showFullStripMobile ? flashCell !== null && flashCell === previewCell : flashMine}
             reorderable={reorderable}
             feed={
               <>
@@ -338,9 +330,7 @@ export function LiveCallStage({
                   ? split
                     ? `inset-y-0 w-1/2 ${splitLocalSide}`
                     : 'inset-0'
-                  : showLocalPrimary
-                    ? 'inset-0'
-                    : 'right-2.5 bottom-2.5 z-10 aspect-[3/4] w-20 rounded-xl ring-2 ring-white/85'}`}>
+                  : 'inset-0'}`}>
                   <video
                     ref={setLocalVideoNode}
                     autoPlay
@@ -349,19 +339,14 @@ export function LiveCallStage({
                     className="h-full w-full object-cover"
                     style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                   />
-                  {!showFullStripMobile && !showLocalPrimary && (
-                    <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">Bạn</span>
-                  )}
                 </div>
                 <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
                   ? split
                     ? `inset-y-0 w-1/2 ${splitRemoteSide}`
                     : showLocalInStrip ? 'hidden' : 'inset-0'
-                  : showLocalPrimary
-                    ? (peerConnected || remoteStream || remoteFallbackFrame)
-                      ? 'right-2.5 bottom-2.5 z-10 aspect-[3/4] w-20 rounded-xl ring-2 ring-white/85'
-                      : 'hidden'
-                    : 'inset-0'}`}>
+                  : (peerConnected || remoteStream || remoteFallbackFrame)
+                    ? 'right-2.5 bottom-2.5 z-10 aspect-square w-20 rounded-xl ring-2 ring-white/85'
+                    : 'hidden'}`}>
                   <RemotePeerFeed
                     peerConnected={peerConnected}
                     webrtcState={webrtcState}
@@ -370,17 +355,17 @@ export function LiveCallStage({
                     remoteFallbackFrame={remoteFallbackFrame}
                     mirror={mirrorPeer}
                     onReconnectPeer={onReconnectPeer}
-                    compact={showFullStripMobile || showLocalPrimary}
+                    compact
                   />
-                  {!showFullStripMobile && showLocalPrimary && (
+                  {!showFullStripMobile && (
                     <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">{peerRoleLabel}</span>
+                  )}
+                  {!showFullStripMobile && flashCell !== null && !flashMine && (
+                    <div className="pointer-events-none absolute inset-0 bg-white" />
                   )}
                 </div>
                 {showFullStripMobile && split && (
                   <div className="absolute inset-y-0 left-1/2 w-px bg-white/65" />
-                )}
-                {mobilePhoto && (
-                  <img src={mobilePhoto} alt="Ảnh vừa chụp" className="absolute inset-0 z-20 size-full object-cover" />
                 )}
               </>
             }
@@ -396,6 +381,7 @@ export function LiveCallStage({
           >
             {layout.cells.map((cell, i) => {
               const { mine, owner, turnOwner, photo: shot } = turnCells[i]
+              const displayShot = shot ?? cellPreview(i)
               const dragSource = drag?.from === i
               const dropTarget = drag?.to === i && !dragSource
               return (
@@ -409,7 +395,7 @@ export function LiveCallStage({
                   className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition-opacity duration-150 ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
-                  {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
+                  {displayShot && <img src={displayShot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
                   <CaptureTurnIndicator number={i + 1} owner={turnOwner} light active={previewCell === i} target={dropTarget} />
                   {shot && mine && (
                     <button
@@ -441,7 +427,7 @@ export function LiveCallStage({
           <div className="relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
-              className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-[#23201e] transition ${
+              className={`relative aspect-square overflow-hidden rounded-xl bg-[#23201e] transition ${
                 !allDone && isMyTurn ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]' : 'ring-1 ring-white/12'
               }`}
             >
@@ -453,9 +439,6 @@ export function LiveCallStage({
                 className="h-full w-full object-cover"
                 style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
               />
-              {viewfinderPhoto && reviewMine && !split && (
-                <img src={viewfinderPhoto} alt="Ảnh vừa chụp" className="absolute inset-0 size-full object-cover" />
-              )}
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
                 <span>{localRoleLabel}</span>
                 {!micEnabled && <MicOff className="h-3 w-3 text-[#f4ccd0]" />}
@@ -477,7 +460,7 @@ export function LiveCallStage({
 
             {/* Remote Friend Video / Waiting Invite Card */}
             <div
-              className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-[#23201e] transition ${
+              className={`relative aspect-square overflow-hidden rounded-xl bg-[#23201e] transition ${
                 !allDone && !isMyTurn ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]' : 'ring-1 ring-white/12'
               }`}
             >
@@ -490,9 +473,6 @@ export function LiveCallStage({
                 mirror={mirrorPeer}
                 onReconnectPeer={onReconnectPeer}
               />
-              {viewfinderPhoto && !reviewMine && !split && (
-                <img src={viewfinderPhoto} alt="Ảnh bạn vừa chụp" className="absolute inset-0 size-full object-cover" />
-              )}
 
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#ffd84d] backdrop-blur-sm">
                 <span>{peerRoleLabel}</span>
@@ -514,9 +494,6 @@ export function LiveCallStage({
               )}
               {flashCell !== null && (!flashMine || split) && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
             </div>
-            {split && viewfinderPhoto && (
-              <img src={viewfinderPhoto} alt="Ảnh chụp chung" className="absolute inset-0 size-full rounded-xl bg-[#161413] object-contain" />
-            )}
           </div>
         </div>
 
