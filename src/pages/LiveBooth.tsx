@@ -5,7 +5,6 @@ import {
   Mic,
   MicOff,
   RefreshCw,
-  SwitchCamera,
   Users,
   Video,
   Volume2,
@@ -451,16 +450,6 @@ export default function LiveBooth() {
           Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
         </button>
 
-        {!compactCapture && (
-          <button
-            type="button"
-            onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
-          >
-            <SwitchCamera className="h-3.5 w-3.5" /> Đổi cam
-          </button>
-        )}
-
         {live.peerConnected && (
           <button
             type="button"
@@ -478,9 +467,9 @@ export default function LiveBooth() {
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22]/12 px-4 py-2 text-xs font-bold text-[#9e1a22] ring-1 ring-[#9e1a22]/25 transition hover:bg-[#9e1a22] hover:text-white"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#7d131a]"
           >
-            <LogOut className="h-3.5 w-3.5" /> Thoát phòng hiện tại
+            <LogOut className="h-3.5 w-3.5" /> Thoát khỏi phòng
           </button>
         )}
       </div>
