@@ -130,7 +130,7 @@ main > section:has(> .mobile-capture-room) {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-.mobile-capture-room .mobile-capture-stage {
+.mobile-capture-room .capture-stage {
   display: grid;
   grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
   align-items: stretch;
@@ -147,6 +147,64 @@ main > section:has(> .mobile-capture-room) {
 .mobile-capture-visual {
   min-height: 0;
   padding-inline: 0.5rem;
+}
+
+.capture-result-card {
+  max-width: min(100%, max(160px, calc((100dvh - 11rem) * var(--capture-result-ratio) + 2.5rem)));
+}
+
+.capture-result-strip {
+  aspect-ratio: var(--capture-result-ratio);
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .app-shell > main:has(.wide-capture-room),
+  .wide-capture-room {
+    max-width: 72rem;
+  }
+
+  .wide-capture-room .capture-stage {
+    --capture-result-column: clamp(20rem, 34vw, 24rem);
+    grid-template-columns: minmax(0, 1fr) var(--capture-result-column);
+  }
+
+  .wide-capture-room .capture-camera-card {
+    display: grid;
+    min-height: min(
+      clamp(24rem, calc(100dvh - 8rem), 48rem),
+      calc((var(--capture-result-column) - 2.5rem) / var(--capture-result-ratio) + 2.5rem)
+    );
+  }
+
+  .wide-capture-room .capture-camera-card > :first-child {
+    display: grid;
+    align-content: center;
+  }
+
+  .wide-capture-room .capture-result-column {
+    position: static;
+    display: grid;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+    align-items: start;
+    row-gap: inherit;
+  }
+
+  .wide-capture-room .capture-result-card {
+    container-type: size;
+    align-self: stretch;
+    max-width: none;
+  }
+
+  .wide-capture-room .capture-result-screen {
+    display: grid;
+    height: 100%;
+    place-items: center;
+  }
+
+  .wide-capture-room .capture-result-strip {
+    width: min(100%, calc((100cqh - 1.25rem) * var(--capture-result-ratio)));
+  }
 }
 
 .live-call-visual .capture-viewfinder-large > :last-child {
@@ -217,7 +275,7 @@ main > section:has(> .mobile-capture-room) {
     border-radius: 0 0 0.75rem 0;
   }
 
-  .mobile-capture-room .mobile-capture-stage {
+  .mobile-capture-room .capture-stage {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 9rem;
   }
 

@@ -478,7 +478,7 @@ export default function LiveBooth() {
 
   // Connected Live Call & Editor View
   return (
-    <section className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'}`}>
+    <section className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'} ${!isMobile && live.phase === 'calling' ? 'wide-capture-room' : ''}`}>
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <CaptureRoomHeader
         mode="Live"

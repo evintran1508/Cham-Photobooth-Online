@@ -11,7 +11,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
@@ -197,7 +197,6 @@ export function BoothSession({
 
   const mirrorLocal = facing === 'user'
   const switchCamera = () => setFacing((f) => (f === 'user' ? 'environment' : 'user'))
-  const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
   const settings = (
     <>
@@ -241,7 +240,7 @@ export function BoothSession({
   )
 
   return (
-    <div className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : ''}`}>
+    <div className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : 'wide-capture-room'}`}>
       <CaptureRoomHeader
         mode={modeLabel}
         status={`${takenCount}/${indices.length}${allDone ? ' · Đã chụp đủ' : ' · Đã chụp'}`}
@@ -272,7 +271,10 @@ export function BoothSession({
       )}
 
       {/* Main Capture Grid matching LiveCallStage */}
-      <div className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4">
+      <div
+        className="capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
+        style={{ '--capture-result-ratio': layout.width / layout.height } as CSSProperties}
+      >
         {isMobile ? (
           <div className="mobile-capture-visual w-full">
             <MobileCapturePreview
@@ -358,7 +360,7 @@ export function BoothSession({
 
           </div>
         ) : (
-          <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
+          <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
             <div className="rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
                 className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#23201e] transition ${
@@ -507,18 +509,11 @@ export function BoothSession({
           )}
         </CaptureDock>
 
-        {/* Desktop Right Sticky Strip */}
         {!isMobile && (
-          <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
-            <div
-              className="silver-bezel w-full rounded-2xl p-2 lg:p-2.5"
-              style={{ maxWidth: maxStripWidth }}
-            >
-              <div className="rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
-                <div
-                  className="relative w-full overflow-hidden rounded-sm bg-white"
-                  style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
-                >
+          <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+            <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
+              <div className="capture-result-screen rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
+                <div className="capture-result-strip relative w-full overflow-hidden rounded-sm bg-white">
                   {layout.cells.map((cell, i) => {
                     const mine = indices.includes(i)
                     const shot = shots[i]
