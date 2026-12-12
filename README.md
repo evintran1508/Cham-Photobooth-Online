@@ -13,7 +13,7 @@ Live Demo: https://cham-photobooth-online.vercel.app
 - **Layouts & Frames**
   - **9 Strip Layouts**: `1x4`, `1x3`, `1p3`, `2x1`, `1p2`, `2p4`, `2x2`, `2x3`, and `3x3`.
   - **11 Solid Color Frames**: Customizable bottom captions, automatic date stamp, and randomized decorative elements.
-  - **18 Special Theme Overlays**: Custom illustrated overlays aligned to layout geometry (`1x4`, `1x3`, `2x2`, `2x3`).
+  - **25 Special Theme Overlays**: Custom illustrated overlays aligned to layout geometry (`1x4`, `1x3`, `2x2`, `2x3`).
 - **Color Filters**
   - 7 curated presets powered by CSS filters and G'MIC Color Presets HaldCLUT LUTs: `Original`, `Black & White`, `Film 35mm`, `Kodak Portra 400`, `Fuji Classic Chrome`, `Polaroid PX-70`, and `Soft Warming`.
 - **Pose Guides**
