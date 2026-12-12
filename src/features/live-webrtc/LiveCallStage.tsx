@@ -423,8 +423,8 @@ export function LiveCallStage({
 
         </div>
       ) : (
-        <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
-          <div className="relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
+        <div className="capture-camera-card capture-camera-live silver-bezel rounded-2xl p-2.5 lg:p-3">
+          <div className="capture-camera-screen relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
               className={`relative aspect-square overflow-hidden rounded-xl bg-[#23201e] transition ${

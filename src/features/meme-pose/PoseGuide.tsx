@@ -48,6 +48,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
 
   if (!round || !current || cell === null) return null
 
+  const toggleLabel = enabled ? 'Tắt gợi ý tạo dáng' : 'Bật gợi ý tạo dáng'
   const choices = (asCouple: boolean) => [
     ...(asCouple ? COUPLE_IDS : SOLO_IDS),
     ...custom.filter((p) => p.couple === asCouple).map((p) => p.id),
@@ -96,14 +97,14 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
         onAccept={() => setEnabled(true)}
         onDecline={() => setEnabled(false)}
       />
-      {enabled ? (
-        <aside aria-label="Gợi ý tạo dáng" className={embedded ? 'flex shrink-0' : 'flex justify-center'}>
+      <aside aria-label="Gợi ý tạo dáng" className="flex min-w-0 items-center justify-center gap-2">
+        {enabled && (
           <button
             type="button"
             aria-label="Mở menu ảnh tạo dáng"
             aria-haspopup="dialog"
             disabled={shooting}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md"
+            className="flex min-h-11 min-w-11 max-w-[calc(100%_-_3.25rem)] items-center justify-center rounded-md"
             onClick={() => {
               setCoupleTab(isSharedCouple || isCouplePose)
               setError('')
@@ -118,22 +119,21 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
                 : 'block h-auto max-h-[30dvh] w-auto max-w-full rounded-md sm:max-h-[40dvh]'}
             />
           </button>
-        </aside>
-      ) : (
+        )}
         <button
           type="button"
-          aria-label="Bật gợi ý tạo dáng"
-          title="Bật gợi ý tạo dáng"
+          aria-label={toggleLabel}
+          title={toggleLabel}
           className={
             embedded
-              ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-[#281517] text-white hover:bg-[#482427]'
-              : 'self-start rounded-full bg-white/90 px-4 py-2 text-xs font-bold text-[#4e090d]'
+              ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-[#281517] text-white transition-colors hover:bg-[#482427]'
+              : 'grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#4e090d] hover:bg-white'
           }
-          onClick={() => setEnabled(true)}
+          onClick={() => setEnabled(!enabled)}
         >
-          <Eye className="size-4 shrink-0 sm:size-3.5" />
+          {enabled ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </button>
-      )}
+      </aside>
       <dialog
         ref={enlarged}
         aria-label="Ảnh mẫu tạo dáng"

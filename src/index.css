@@ -164,11 +164,44 @@ main > section:has(> .mobile-capture-room) {
   }
 
   .wide-capture-room .capture-stage {
-    grid-template-columns: minmax(0, 1fr) clamp(20rem, 34vw, 24rem);
+    --capture-result-column: clamp(20rem, 34vw, 24rem);
+    --capture-result-height: min(
+      calc(var(--capture-result-column) / var(--capture-result-ratio)),
+      max(24rem, 100dvh - 8rem)
+    );
+    --capture-bezel-padding: 0.75rem;
+    --capture-camera-height: calc(var(--capture-result-height) - 2 * var(--capture-bezel-padding));
+    grid-template-columns: minmax(0, 1fr) var(--capture-result-column);
+  }
+
+  .wide-capture-room .capture-camera-card {
+    width: 100%;
+    max-width: calc(var(--capture-camera-width) + 2 * var(--capture-bezel-padding));
+    justify-self: center;
+    padding: var(--capture-bezel-padding);
+  }
+
+  .wide-capture-room .capture-camera-solo {
+    --capture-camera-width: min(560px, calc(52dvh * 4 / 3), calc(var(--capture-camera-height) * 4 / 3));
+  }
+
+  .wide-capture-room .capture-camera-live {
+    --capture-camera-gap: 0.75rem;
+    --capture-camera-width: calc(2 * var(--capture-camera-height) + var(--capture-camera-gap));
+  }
+
+  .wide-capture-room .capture-camera-screen {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .wide-capture-room .capture-camera-live .capture-camera-screen {
+    gap: var(--capture-camera-gap);
   }
 
   .wide-capture-room .capture-result-card {
-    max-width: calc(max(24rem, 100dvh - 8rem) * var(--capture-result-ratio));
+    max-width: calc(var(--capture-result-height) * var(--capture-result-ratio));
     padding: 0;
     background: none;
     box-shadow: none;
@@ -225,7 +258,7 @@ main > section:has(> .mobile-capture-room) {
 }
 
 .capture-reference .capture-pose-preview {
-  max-width: clamp(6rem, 30vw, 8rem);
+  max-width: min(100%, clamp(6rem, 30vw, 8rem));
   max-height: clamp(4.75rem, 23vw, 5.75rem);
 }
 
@@ -279,7 +312,7 @@ main > section:has(> .mobile-capture-room) {
   }
 
   .capture-reference .capture-pose-preview {
-    max-width: 7.5rem;
+    max-width: min(100%, 7.5rem);
     max-height: min(4.5rem, 20dvh);
   }
 }

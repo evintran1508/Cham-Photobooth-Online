@@ -360,8 +360,8 @@ export function BoothSession({
 
           </div>
         ) : (
-          <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
-            <div className="rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
+          <div className="capture-camera-card capture-camera-solo silver-bezel rounded-2xl p-2.5 lg:p-3">
+            <div className="capture-camera-screen rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
                 className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#23201e] transition ${
                   !allDone
