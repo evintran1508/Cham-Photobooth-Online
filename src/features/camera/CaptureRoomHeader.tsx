@@ -23,7 +23,6 @@ export function CaptureRoomHeader({
       : 'rounded-2xl px-4 py-2'}`}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          {!compact && detail && <div className="hidden lg:block">{detail}</div>}
           <span role="status" className={`text-[11px] leading-tight font-bold tabular-nums ${complete ? 'text-emerald-900' : ''}`}>
             {status}
           </span>
@@ -44,9 +43,9 @@ export function CaptureRoomHeader({
         </div>
       </div>
       {detail && (
-        <div className={`capture-live-invite py-1 ${compact
-          ? '-mx-2 rounded-b-xl border-t border-white/10 bg-[#171514] px-3'
-          : 'mt-1 border-t border-black/10 px-1 lg:hidden'}`}>
+        <div className={`capture-live-invite border-t border-white/10 bg-[#171514] py-1 ${compact
+          ? '-mx-2 rounded-b-xl px-3'
+          : '-mx-4 -mb-2 mt-1 rounded-b-2xl px-4'}`}>
           {detail}
         </div>
       )}

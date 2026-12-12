@@ -184,7 +184,7 @@ main > section:has(> .mobile-capture-room) {
 }
 
 .capture-desktop-pose .capture-pose-preview {
-  max-width: clamp(7rem, 15vw, 12rem);
+  max-width: min(100%, clamp(7rem, 15vw, 12rem));
   max-height: clamp(4.75rem, 11dvh, 7.5rem);
 }
 

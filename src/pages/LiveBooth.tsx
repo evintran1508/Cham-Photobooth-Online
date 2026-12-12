@@ -292,14 +292,10 @@ export default function LiveBooth() {
   const orderedPhotos = allIndices.map((i) => live.shots[i]).filter(Boolean)
 
   const roomCode = (
-    <div className={`flex max-w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#171514] p-1 pl-3 text-white ${
-      compactCapture ? 'w-full [&>[role=status]]:order-last [&>[role=status]]:basis-full' : 'w-fit'
-    }`}>
-      <div className={compactCapture ? 'min-w-0 flex-1' : 'min-w-0'}>
-        {compactCapture && <span className="block text-[10px] font-semibold text-white/75">Mã phòng</span>}
-        <span className={`select-all whitespace-nowrap font-mono font-extrabold ${
-          compactCapture ? 'text-2xl leading-none tracking-[0.12em] sm:text-xl' : 'text-sm tracking-[0.14em] sm:text-base'
-        }`}>
+    <div className="flex w-full flex-wrap items-center gap-1.5 p-1 pl-3 text-white [&>[role=status]]:order-last [&>[role=status]]:basis-full">
+      <div className="min-w-0 flex-1">
+        <span className="block text-[10px] font-semibold text-white/75">Mã phòng</span>
+        <span className={`select-all whitespace-nowrap font-mono text-2xl leading-none font-extrabold tracking-[0.12em] ${compactCapture ? 'sm:text-xl' : ''}`}>
           {live.roomId}
         </span>
       </div>
@@ -313,10 +309,8 @@ export default function LiveBooth() {
         key={inviteUrl}
         url={inviteUrl}
         mode="live"
-        preview={compactCapture}
-        className={compactCapture
-          ? 'grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/15'
-          : 'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold hover:bg-white/15'}
+        preview
+        className="grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/15"
       />
     </div>
   )
