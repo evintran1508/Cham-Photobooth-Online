@@ -635,7 +635,7 @@ export function LiveCallStage({
                         setDragFromCell(null)
                         setDragOverCell(null)
                       }}
-                      className={`absolute overflow-hidden rounded select-none ${canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                      className={`absolute overflow-hidden rounded bg-[#24211f] select-none ${canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''}`}
                       style={cellPositionPercent(layout, cell)}
                     >
                       {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
