@@ -164,46 +164,18 @@ main > section:has(> .mobile-capture-room) {
   }
 
   .wide-capture-room .capture-stage {
-    --capture-result-column: clamp(20rem, 34vw, 24rem);
-    grid-template-columns: minmax(0, 1fr) var(--capture-result-column);
-  }
-
-  .wide-capture-room .capture-camera-card {
-    display: grid;
-    min-height: min(
-      clamp(24rem, calc(100dvh - 8rem), 48rem),
-      calc((var(--capture-result-column) - 2.5rem) / var(--capture-result-ratio) + 2.5rem)
-    );
-  }
-
-  .wide-capture-room .capture-camera-card > :first-child {
-    display: grid;
-    align-content: center;
-  }
-
-  .wide-capture-room .capture-result-column {
-    position: static;
-    display: grid;
-    grid-template-rows: subgrid;
-    align-self: stretch;
-    align-items: start;
-    row-gap: inherit;
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 34vw, 24rem);
   }
 
   .wide-capture-room .capture-result-card {
-    container-type: size;
-    align-self: stretch;
-    max-width: none;
+    max-width: calc(max(24rem, 100dvh - 8rem) * var(--capture-result-ratio));
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .wide-capture-room .capture-result-screen {
-    display: grid;
-    height: 100%;
-    place-items: center;
-  }
-
-  .wide-capture-room .capture-result-strip {
-    width: min(100%, calc((100cqh - 1.25rem) * var(--capture-result-ratio)));
+    display: contents;
   }
 }
 
