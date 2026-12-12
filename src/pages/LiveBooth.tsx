@@ -545,6 +545,7 @@ export default function LiveBooth() {
           mirrorLocal={facing === 'user'}
           mirrorPeer={live.mirrorPeer}
           remoteStream={live.remoteStream}
+          remoteVideoRef={live.remoteVideoRef}
           remoteFallbackFrame={live.remoteFallbackFrame}
           onReconnectPeer={live.reconnectPeer}
           hasAudio={hasAudio}
@@ -553,9 +554,14 @@ export default function LiveBooth() {
           activeCell={live.activeCell}
           shots={live.shots}
           shooting={live.shooting}
+          captureBusy={live.captureBusy}
+          captureRevision={live.captureRevision}
+          captureReady={live.socketConnected}
+          capturePreview={live.capturePreview}
+          captureStatus={live.captureStatus}
           countdown={countdown}
           countVal={live.countVal}
-          flash={live.flash}
+          flashCell={live.flashCell}
           cellOwners={live.cellOwners}
           canArrangeTurns={canArrangeTurns}
           onCaptureCell={(cellIdx) => {
@@ -569,6 +575,8 @@ export default function LiveBooth() {
             live.triggerSyncCapture(null)
           }}
           onRetakeOwnCell={(idx) => live.retakeCell(idx)}
+          onRetakeAll={() => live.retakeCell()}
+          onCancelCapture={live.cancelCapture}
           onSwapCells={live.swapCells}
           onToggleMic={handleToggleMic}
           onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}

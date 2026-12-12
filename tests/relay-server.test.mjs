@@ -243,12 +243,6 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     guest.emit('live:media-state', { roomId: created.roomId, micEnabled: false, mirrorVideo: false })
     assert.equal((await rearCameraPromise).mirrorVideo, false)
 
-    // Own-cell retake broadcast
-    const peerRetakePromise = new Promise((resolve) => guest.on('live:peer-retake', resolve))
-    host.emit('live:retake', { roomId: created.roomId, cellIndex: 0 })
-    const retaken = await peerRetakePromise
-    assert.equal(retaken.cellIndex, 0)
-
     // Editor start + sync + complete broadcast
     const hostEditStart = new Promise((resolve) => host.on('live:editor-started', resolve))
     const guestEditStart = new Promise((resolve) => guest.on('live:editor-started', resolve))
@@ -312,14 +306,24 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     assert.deepEqual((await swappedPoses).posePlan[0], { cells: [1, 0], images: ['pose-24'] })
 
     // Capture trigger sync
-    const hostTrig = new Promise((resolve) => host.on('live:capture-triggered', resolve))
-    const guestTrig = new Promise((resolve) => guest.on('live:capture-triggered', resolve))
-    const startAt = Date.now() + 500
-    host.emit('live:start-capture', { roomId: created.roomId, startAt, cellIndex: 0 })
+    const hostTrig = new Promise((resolve) => host.once('live:capture-state', resolve))
+    const guestTrig = new Promise((resolve) => guest.once('live:capture-state', resolve))
+    const { roomId } = created
+    const previous = await host.emitWithAck('live:get-capture', { roomId })
+    assert.equal((await host.emitWithAck('live:start-capture', { roomId, cellIndex: 0, revision: previous.revision })).ok, true)
     const [hData, gData] = await Promise.all([hostTrig, guestTrig])
-    assert.equal(hData.startAt, startAt)
-    assert.equal(hData.cellIndex, 0)
-    assert.equal(gData.startAt, startAt)
+    assert.equal(hData.step.cellIndex, 0)
+    assert.equal(hData.step.countdown, 10)
+    assert.deepEqual(hData.step.roles, ['guest'])
+    assert.deepEqual(hData, gData)
+    const shot = { roomId, cellIndex: 0, captureId: hData.step.id, dataUrl: 'data:image/jpeg;base64,abc' }
+    assert.equal((await host.emitWithAck('live:shot-ready', shot)).ok, false)
+    const committed = new Promise(resolve => host.once('live:capture-state', resolve))
+    assert.equal((await guest.emitWithAck('live:shot-ready', shot)).ok, true)
+    assert.equal((await committed).photos[0], shot.dataUrl)
+    const retaken = new Promise(resolve => host.once('live:capture-state', resolve))
+    assert.equal((await guest.emitWithAck('live:retake', { roomId, cellIndex: 0, revision: hData.revision + 1 })).ok, true)
+    assert.equal((await retaken).photos[0], null)
 
     // ICE server discovery endpoint
     const iceRes = await fetch(`${srv.baseUrl}/api/ice-servers`)
@@ -338,6 +342,78 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
   } finally {
     host.disconnect()
     guest.disconnect()
+    await srv.close()
+  }
+})
+
+test('Live split capture restores late photos and rejects uploads from canceled or reset takes', { timeout: 15000 }, async () => {
+  const srv = await startTestServer()
+  const clients = []
+  const connect = async () => {
+    const socket = clientIo(srv.baseUrl, { transports: ['websocket'], forceNew: true })
+    clients.push(socket)
+    await new Promise(resolve => socket.once('connect', resolve))
+    return socket
+  }
+  try {
+    const host = await connect()
+    let guest = await connect()
+    const { roomId } = await host.emitWithAck('live:create', { layoutId: '2x1', liveStyle: 'split', countdown: 0 })
+    const { resumeToken } = await guest.emitWithAck('live:join', { roomId })
+    const snapshot = () => host.emitWithAck('live:get-capture', { roomId })
+    const start = async () => {
+      const { revision } = await snapshot()
+      assert.equal((await host.emitWithAck('live:start-capture', { roomId, revision })).ok, true)
+      return (await snapshot()).step
+    }
+    const photo = (step, suffix) => ({
+      roomId, captureId: step.id, cellIndex: step.cellIndex, dataUrl: `data:image/jpeg;base64,${suffix}`,
+    })
+    const resumeGuest = async () => {
+      guest = await connect()
+      return guest.emitWithAck('live:join', { roomId, resumeToken })
+    }
+    const disconnectGuest = async () => {
+      const left = new Promise(resolve => host.once('live:peer-left', resolve))
+      guest.disconnect()
+      await left
+    }
+
+    const aborted = await start()
+    assert.equal((await guest.emitWithAck('live:cancel-capture', { roomId, captureId: aborted.id })).ok, true)
+    assert.equal((await snapshot()).step, null)
+    assert.equal((await host.emitWithAck('live:shot-ready', photo(aborted, 'old'))).ok, false)
+
+    const first = await start()
+    assert.equal(first.cellIndex, 0)
+    assert.notEqual(first.id, aborted.id)
+    const firstHostPhoto = photo(first, 'host')
+    assert.equal((await host.emitWithAck('live:shot-ready', firstHostPhoto)).ok, true)
+    assert.deepEqual((await snapshot()).photos, {})
+    await disconnectGuest()
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    const rejoined = await resumeGuest()
+    assert.deepEqual(rejoined.capture.step.received, ['host'])
+    const firstGuestPhoto = photo(first, 'guest')
+    assert.equal((await guest.emitWithAck('live:shot-ready', firstGuestPhoto)).ok, true)
+    const continued = await snapshot()
+    assert.equal(continued.step.cellIndex, 1)
+    assert.deepEqual(continued.photos[0], { host: firstHostPhoto.dataUrl, guest: firstGuestPhoto.dataUrl })
+
+    assert.equal((await host.emitWithAck('live:shot-ready', photo(continued.step, 'half'))).ok, true)
+    await disconnectGuest()
+    assert.equal((await host.emitWithAck('live:cancel-capture', { roomId, captureId: continued.step.id })).ok, true)
+    const canceled = await snapshot()
+    assert.equal(canceled.step, null)
+    assert.deepEqual(canceled.photos, continued.photos)
+    assert.equal((await host.emitWithAck('live:retake', { roomId, revision: canceled.revision })).ok, true)
+    assert.deepEqual((await resumeGuest()).capture.photos, {})
+    assert.equal((await guest.emitWithAck('live:shot-ready', photo(continued.step, 'late'))).ok, false)
+    const restarted = await start()
+    assert.equal(restarted.cellIndex, 0)
+    assert.notEqual(restarted.id, continued.step.id)
+  } finally {
+    for (const socket of clients) socket.disconnect()
     await srv.close()
   }
 })

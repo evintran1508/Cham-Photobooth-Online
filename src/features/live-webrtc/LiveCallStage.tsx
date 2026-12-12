@@ -7,13 +7,15 @@ import {
   RefreshCw,
   RotateCcw,
   SwitchCamera,
+  X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
+import { CaptureSettingsDialog } from '../camera/CaptureSettingsDialog'
 import { CaptureTurnIndicator } from '../camera/CaptureTurnIndicator'
 import { useMobileTurnDrag } from './useMobileTurnDrag'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
@@ -30,6 +32,7 @@ interface LiveCallStageProps {
   mirrorLocal: boolean
   mirrorPeer: boolean
   remoteStream: MediaStream | null
+  remoteVideoRef: RefObject<HTMLVideoElement | null>
   remoteFallbackFrame: string | null
   onReconnectPeer: () => void
   hasAudio: boolean
@@ -38,14 +41,21 @@ interface LiveCallStageProps {
   activeCell: number | null
   shots: Record<number, string>
   shooting: boolean
+  captureBusy: boolean
+  captureRevision: number
+  captureReady: boolean
+  captureStatus: string
+  capturePreview: string | null
   countdown: number
   countVal: number
-  flash: boolean
+  flashCell: number | null
   cellOwners: LiveRole[]
   canArrangeTurns: boolean
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
   onRetakeOwnCell: (cellIndex: number) => void
+  onRetakeAll: () => void
+  onCancelCapture: () => void
   onSwapCells: (from: number, to: number) => void
   onToggleMic: () => void
   onSwitchCamera: () => void
@@ -57,16 +67,16 @@ interface LiveCallStageProps {
 function RemoteCallVideo({
   stream,
   mirror,
+  videoRef,
   className = 'h-full w-full object-cover',
 }: {
   stream: MediaStream
   mirror: boolean
+  videoRef: RefObject<HTMLVideoElement | null>
   className?: string
 }) {
-  const ref = useRef<HTMLVideoElement>(null)
-
   useEffect(() => {
-    const el = ref.current
+    const el = videoRef.current
     if (!el) return
     el.playsInline = true
     el.setAttribute('playsinline', 'true')
@@ -75,16 +85,16 @@ function RemoteCallVideo({
       el.srcObject = stream
     }
     el.play().catch(() => {})
-  }, [stream])
+  }, [stream, videoRef])
 
   return (
     <video
-      ref={ref}
+      ref={videoRef}
       autoPlay
       playsInline
       muted
-      onLoadedMetadata={() => ref.current?.play().catch(() => {})}
-      onCanPlay={() => ref.current?.play().catch(() => {})}
+      onLoadedMetadata={() => videoRef.current?.play().catch(() => {})}
+      onCanPlay={() => videoRef.current?.play().catch(() => {})}
       className={className}
       style={{ transform: mirror ? 'scaleX(-1)' : undefined }}
     />
@@ -95,6 +105,7 @@ function RemotePeerFeed({
   peerConnected,
   webrtcState,
   remoteStream,
+  remoteVideoRef,
   remoteFallbackFrame,
   mirror,
   onReconnectPeer,
@@ -103,13 +114,14 @@ function RemotePeerFeed({
   peerConnected: boolean
   webrtcState: 'idle' | 'connecting' | 'connected' | 'failed'
   remoteStream: MediaStream | null
+  remoteVideoRef: RefObject<HTMLVideoElement | null>
   remoteFallbackFrame: string | null
   mirror: boolean
   onReconnectPeer: () => void
   compact?: boolean
 }) {
   if (remoteStream && webrtcState === 'connected') {
-    return <RemoteCallVideo stream={remoteStream} mirror={mirror} />
+    return <RemoteCallVideo stream={remoteStream} mirror={mirror} videoRef={remoteVideoRef} />
   }
 
   if (remoteFallbackFrame) {
@@ -137,7 +149,7 @@ function RemotePeerFeed({
   if (remoteStream && webrtcState === 'connecting') {
     return (
       <div className="relative h-full w-full">
-        <RemoteCallVideo stream={remoteStream} mirror={mirror} />
+        <RemoteCallVideo stream={remoteStream} mirror={mirror} videoRef={remoteVideoRef} />
         {!compact && (
           <span className="pointer-events-none absolute right-2.5 bottom-2.5 z-20 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-amber-200">
             Đang kết nối video...
@@ -188,6 +200,7 @@ export function LiveCallStage({
   mirrorLocal,
   mirrorPeer,
   remoteStream,
+  remoteVideoRef,
   remoteFallbackFrame,
   onReconnectPeer,
   hasAudio,
@@ -196,14 +209,21 @@ export function LiveCallStage({
   activeCell,
   shots,
   shooting,
+  captureBusy,
+  captureRevision,
+  captureReady,
+  captureStatus,
+  capturePreview,
   countdown,
   countVal,
-  flash,
+  flashCell,
   cellOwners,
   canArrangeTurns,
   onCaptureCell,
   onCaptureRemaining,
   onRetakeOwnCell,
+  onRetakeAll,
+  onCancelCapture,
   onSwapCells,
   onToggleMic,
   onSwitchCamera,
@@ -212,9 +232,10 @@ export function LiveCallStage({
   poseGuide,
 }: LiveCallStageProps) {
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
+  const [confirmRevision, setConfirmRevision] = useState<number | null>(null)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
-  const reorderable = isMobile && canArrangeTurns && !shooting
+  const reorderable = isMobile && canArrangeTurns && !shooting && !captureBusy
   const { rootRef, ghostRef, drag } = useMobileTurnDrag(reorderable, layout.id + ':' + showFullStripMobile, onSwapCells)
 
   const total = cellCount(layout)
@@ -222,7 +243,7 @@ export function LiveCallStage({
   const takenCount = allIndices.filter((i) => Boolean(shots[i])).length
   const allDone = takenCount === total
   const instantCapture = countdown === 0
-  const showShutter = instantCapture && (!allDone || shooting)
+  const showShutter = instantCapture && !allDone
   const pendingCell = allIndices.find((i) => !shots[i]) ?? null
   const previewCell = activeCell !== null && (shooting || !shots[activeCell]) ? activeCell : pendingCell
   const nextCell = previewCell ?? 0
@@ -232,7 +253,10 @@ export function LiveCallStage({
     const owner = turnOwner === 'both' ? 'Cả hai' : turnOwner === 'host' ? 'Chủ phòng' : 'Khách'
     return { mine, owner: `${owner}${mine && !split ? ' (bạn)' : ''}`, turnOwner, photo: shots[index] } as const
   })
+  const cellPreview = (index: number) => index === activeCell ? capturePreview : null
+  const captureDisabled = !captureReady || !peerConnected || captureBusy
   const isMyTurn = turnCells[nextCell]?.mine ?? false
+  const flashMine = flashCell !== null && turnCells[flashCell]?.mine
   const footerPct = (FOOTER / layout.height) * 100
 
   const setLocalVideoNode = useCallback(
@@ -306,7 +330,7 @@ export function LiveCallStage({
             visuallyHideStatus
             showActiveOutline={false}
             countVal={countVal}
-            flash={flash}
+            flash={flashCell !== null && (!showFullStripMobile || flashCell === previewCell)}
             reorderable={reorderable}
             feed={
               <>
@@ -342,6 +366,7 @@ export function LiveCallStage({
                     peerConnected={peerConnected}
                     webrtcState={webrtcState}
                     remoteStream={remoteStream}
+                    remoteVideoRef={remoteVideoRef}
                     remoteFallbackFrame={remoteFallbackFrame}
                     mirror={mirrorPeer}
                     onReconnectPeer={onReconnectPeer}
@@ -353,6 +378,9 @@ export function LiveCallStage({
                 </div>
                 {showFullStripMobile && split && (
                   <div className="absolute inset-y-0 left-1/2 w-px bg-white/65" />
+                )}
+                {showFullStripMobile && capturePreview && (
+                  <img src={capturePreview} alt="" className="absolute inset-0 z-20 size-full object-cover" />
                 )}
               </>
             }
@@ -387,7 +415,7 @@ export function LiveCallStage({
                     <button
                       type="button"
                       data-turn-retake
-                      disabled={shooting}
+                      disabled={shooting || captureBusy || !captureReady}
                       onClick={() => onRetakeOwnCell(i)}
                       aria-label={`Chụp lại ô ${i + 1}`}
                       title="Chụp lại"
@@ -441,7 +469,7 @@ export function LiveCallStage({
                   </span>
                 </div>
               )}
-              {isMyTurn && flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
+              {flashMine && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
             </div>
 
             {/* Remote Friend Video / Waiting Invite Card */}
@@ -454,6 +482,7 @@ export function LiveCallStage({
                 peerConnected={peerConnected}
                 webrtcState={webrtcState}
                 remoteStream={remoteStream}
+                remoteVideoRef={remoteVideoRef}
                 remoteFallbackFrame={remoteFallbackFrame}
                 mirror={mirrorPeer}
                 onReconnectPeer={onReconnectPeer}
@@ -477,7 +506,7 @@ export function LiveCallStage({
                   </span>
                 </div>
               )}
-              {!isMyTurn && flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
+              {flashCell !== null && (!flashMine || split) && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
             </div>
           </div>
         </div>
@@ -490,10 +519,10 @@ export function LiveCallStage({
             {!showFullStripMobile && (
               <CaptureResults
                 cells={turnCells.map(({ photo, mine, owner, turnOwner }, index) => ({
-                  photo,
+                  photo: photo ?? cellPreview(index) ?? undefined,
                   mine,
                   turnOwner,
-                  enabled: !shooting && mine && (Boolean(photo) || !instantCapture),
+                  enabled: !shooting && !captureBusy && captureReady && mine && (Boolean(photo) || peerConnected && !instantCapture),
                   label: mine
                     ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1} · ${owner}`
                     : `Ô ${index + 1} · ${owner}`,
@@ -553,23 +582,28 @@ export function LiveCallStage({
           </>
         )}
       >
-        {showShutter ? (
-          <ShutterButton disabled={shooting} onClick={() => onCaptureCell(nextCell)} />
+        {shooting ? (
+          <button type="button" disabled={captureBusy || !captureReady} onClick={onCancelCapture}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#171514] px-3 text-xs font-bold text-white disabled:opacity-50">
+            <X className="size-4" /> Hủy chụp
+          </button>
+        ) : showShutter ? (
+          <ShutterButton disabled={captureDisabled} onClick={() => onCaptureCell(nextCell)} />
         ) : !allDone ? (
           <>
             <button
               type="button"
-              disabled={shooting}
+              disabled={captureDisabled}
               onClick={onCaptureRemaining}
               aria-label="Chụp tự động"
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Play className="size-3.5 shrink-0" />
-              <span>{shooting ? 'Đang chụp…' : 'Tự động'}</span>
+              <span>Tự động</span>
             </button>
             <button
               type="button"
-              disabled={shooting}
+              disabled={captureDisabled}
               onClick={() => onCaptureCell(nextCell)}
               aria-label="Chụp thủ công"
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
@@ -581,6 +615,7 @@ export function LiveCallStage({
         ) : (
           <button
             type="button"
+            disabled={captureBusy}
             onClick={onStartEditing}
             aria-label="Chỉnh sửa và xuất ảnh"
             title="Chỉnh sửa và xuất ảnh"
@@ -590,7 +625,29 @@ export function LiveCallStage({
             <ArrowRight className="size-4 shrink-0" />
           </button>
         )}
+        {!shooting && takenCount > 0 && (
+          <button type="button" disabled={captureBusy || !captureReady} onClick={() => setConfirmRevision(captureRevision)}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-white text-[#171514] ring-1 ring-black/12 disabled:opacity-50">
+            <RotateCcw className="size-3.5" /> Chụp lại tất cả
+          </button>
+        )}
+        {captureStatus && <span role="status" className="text-center text-[11px] font-semibold leading-tight">{captureStatus}</span>}
       </CaptureDock>
+
+      {confirmRevision === captureRevision && !shooting && (
+        <CaptureSettingsDialog title="Chụp lại tất cả ảnh của cả hai người?" closeLabel="Đóng xác nhận" onClose={() => setConfirmRevision(null)}>
+          <p className="text-sm">Các ô đã chụp trong phòng sẽ được xóa trên cả hai máy.</p>
+          <div className="flex flex-wrap justify-end gap-2 pb-3">
+            <button type="button" onClick={() => setConfirmRevision(null)}
+              className="rounded-full bg-white px-4 text-sm font-bold">Giữ ảnh</button>
+            <button type="button" disabled={!captureReady || captureBusy}
+              onClick={() => { setConfirmRevision(null); onRetakeAll() }}
+              className="rounded-full bg-[#9e1a22] px-4 text-sm font-bold text-white disabled:opacity-50">
+              Chụp lại tất cả
+            </button>
+          </div>
+        </CaptureSettingsDialog>
+      )}
 
       {!isMobile && (
         <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
@@ -605,6 +662,7 @@ export function LiveCallStage({
               >
                 {layout.cells.map((cell, i) => {
                   const { mine, owner, turnOwner, photo: shot } = turnCells[i]
+                  const displayShot = shot ?? cellPreview(i)
                   const isNext = !allDone && nextCell === i
                   const isDragTarget = dragOverCell === i && dragFromCell !== i
 
@@ -638,12 +696,12 @@ export function LiveCallStage({
                       className={`absolute overflow-hidden rounded bg-[#24211f] select-none ${canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''}`}
                       style={cellPositionPercent(layout, cell)}
                     >
-                      {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
+                      {displayShot && <img src={displayShot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
                       <CaptureTurnIndicator number={i + 1} owner={turnOwner} light active={isNext} target={isDragTarget} />
                       {shot && mine && (
                         <button
                           type="button"
-                          disabled={shooting}
+                          disabled={shooting || captureBusy || !captureReady}
                           onClick={() => onRetakeOwnCell(i)}
                           aria-label={`Chụp lại ô ${i + 1}`}
                           title="Chụp lại"
@@ -655,7 +713,7 @@ export function LiveCallStage({
                       {!shot && !instantCapture && (
                         <button
                           type="button"
-                          disabled={shooting}
+                          disabled={shooting || captureDisabled}
                           aria-label={`Chụp ô ${i + 1} · ${owner}`}
                           onClick={() => onCaptureCell(i)}
                           className="absolute inset-0 cursor-inherit rounded hover:bg-black/5 focus-visible:-outline-offset-4"

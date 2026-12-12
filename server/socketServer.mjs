@@ -4,6 +4,7 @@ import { createAdapter } from '@socket.io/redis-adapter'
 import { validPosePlan } from './posePlan.mjs'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { createLiveRooms } from './liveRooms.mjs'
+import { cancelLiveCapture, liveCaptureSnapshot, registerLiveCapture, resetLiveCapture, swapLiveCapture } from './liveCapture.mjs'
 import { SOCKET_REDIS_KEY } from './redis.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -96,7 +97,8 @@ export function attachSocketServer(httpServer, options = {}) {
       socket.data.liveRole = 'host'
 
       if (typeof ack === 'function') {
-        ack({ ok: true, roomId, role: 'host', resumeToken: room.tokens.host, settings: room.settings })
+        ack({ ok: true, roomId, role: 'host', resumeToken: room.tokens.host, settings: room.settings,
+          capture: liveCaptureSnapshot(room) })
       }
     })
 
@@ -141,6 +143,7 @@ export function attachSocketServer(httpServer, options = {}) {
 
       if (typeof ack === 'function') {
         ack({ ok: true, roomId, role, resumeToken: room.tokens[role], settings: room.settings,
+          capture: liveCaptureSnapshot(room),
           hasPeer: Boolean(role === 'host' ? room.guestId : room.hostId), hasHost: Boolean(room.hostId) })
       }
       if (previousId !== socket.id) {
@@ -166,6 +169,7 @@ export function attachSocketServer(httpServer, options = {}) {
       const updated = await rooms.update(code, (room) => {
         if (room[socket.data.liveRole + 'Id'] !== socket.id) return null
         if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return null
+        const changedLayout = settings.layoutId && settings.layoutId !== room.settings.layoutId
         room.settings = {
           ...room.settings,
           ...settings,
@@ -173,42 +177,24 @@ export function attachSocketServer(httpServer, options = {}) {
             ? normalizeCountdown(settings.countdown)
             : room.settings.countdown,
         }
-        return room.settings
+        return { settings: room.settings, capture: changedLayout ? resetLiveCapture(room) : null }
       })
-      if (updated) socket.to(`live:${code}`).emit('live:settings-updated', updated)
+      if (!updated) return
+      socket.to(`live:${code}`).emit('live:settings-updated', updated.settings)
+      if (updated.capture) io.to(`live:${code}`).emit('live:capture-state', updated.capture)
     })
 
     socket.on('live:sync-time', (ack) => {
       if (typeof ack === 'function') ack({ serverTime: Date.now() })
     })
 
-    socket.on('live:start-capture', ({ roomId, startAt, cellIndex, mode }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      io.to(`live:${code}`).emit('live:capture-triggered', {
-        startAt: Number(startAt) || Date.now() + 300,
-        cellIndex: typeof cellIndex === 'number' ? cellIndex : null,
-        mode: mode || 'all',
-      })
-    })
-
-    socket.on('live:shot-ready', ({ roomId, cellIndex, role, dataUrl }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      socket.to(`live:${code}`).emit('live:peer-shot-ready', { cellIndex, role, dataUrl })
-    })
-
-    socket.on('live:retake', ({ roomId, cellIndex }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      socket.to(`live:${code}`).emit('live:peer-retake', { cellIndex })
-    })
+    registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
 
     onRoomChange('live:swap-cells', async ({ roomId, from, to, cellOwners }) => {
       const code = joinedRoom(roomId)
       if (!code) return
       const updated = await rooms.update(code, (room) => {
-        if (room[socket.data.liveRole + 'Id'] !== socket.id) return null
+        if (room[socket.data.liveRole + 'Id'] !== socket.id || room.capture?.active) return null
         const total = room.settings.cellOwners?.length ?? cellOwners?.length
         if (!Number.isInteger(total) || !Number.isInteger(from) || !Number.isInteger(to) ||
             from < 0 || to < 0 || from >= total || to >= total) return null
@@ -219,15 +205,16 @@ export function attachSocketServer(httpServer, options = {}) {
             cells: round.cells.map(cell => cell === from ? to : cell === to ? from : cell),
           }))
         }
-        return room.settings
+        return { settings: room.settings, capture: swapLiveCapture(room, from, to) }
       })
       if (!updated) return
-      if (updated.posePlan) io.to(`live:${code}`).emit('live:settings-updated', { posePlan: updated.posePlan })
-      socket.to(`live:${code}`).emit('live:cells-swapped', {
+      if (updated.settings.posePlan) io.to(`live:${code}`).emit('live:settings-updated', { posePlan: updated.settings.posePlan })
+      io.to(`live:${code}`).emit('live:cells-swapped', {
         from,
         to,
-        cellOwners: updated.cellOwners,
+        cellOwners: updated.settings.cellOwners,
       })
+      io.to(`live:${code}`).emit('live:capture-state', updated.capture)
     })
 
     socket.on('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {
@@ -291,9 +278,10 @@ export function attachSocketServer(httpServer, options = {}) {
       const released = await rooms.update(roomId, (room) => {
         if (room[prevRole + 'Id'] !== socket.id) return null
         rooms.left(room, prevRole, reserve)
-        return true
+        return { capture: reserve ? null : cancelLiveCapture(room) }
       })
       if (released) socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole, temporary: reserve })
+      if (released?.capture) io.to(`live:${roomId}`).emit('live:capture-state', released.capture)
     }
 
     onRoomChange('live:leave', async (ack) => {

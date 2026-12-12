@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Socket } from 'socket.io-client'
 import { cellCount, getLayout } from '../../lib/layouts'
 import { createSocket } from '../../lib/socket'
-import { playBeep, playRoomJoin, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
+import { playRoomJoin, playRoomLeave, unlockAudio } from '../../lib/sound'
 import { useBooth } from '../../store'
-import { captureVideoFrame, composeSplitImages } from '../camera/useCamera'
+import { useLiveCapture, type CaptureUpdate } from './useLiveCapture'
 
 export type LiveStyle = 'split' | 'alternating'
 export type LiveRole = 'host' | 'guest'
@@ -140,21 +140,6 @@ function buildDefaultCellOwners(total: number): LiveRole[] {
   return Array.from({ length: total }, (_, i) => (i % 2 === 0 ? 'host' : 'guest'))
 }
 
-function swapShotRecord(
-  prev: Record<number, string>,
-  from: number,
-  to: number,
-): Record<number, string> {
-  const next = { ...prev }
-  const a = prev[from]
-  const b = prev[to]
-  if (b !== undefined) next[from] = b
-  else delete next[from]
-  if (a !== undefined) next[to] = a
-  else delete next[to]
-  return next
-}
-
 export function useLiveRoom({
   localStream,
   localVideoRef,
@@ -212,12 +197,6 @@ export function useLiveRoom({
     }
   }, [])
 
-  const [shots, setShots] = useState<Record<number, string>>({})
-  const [activeCell, setActiveCell] = useState<number | null>(0)
-  const [shooting, setShooting] = useState(false)
-  const [countVal, setCountVal] = useState(0)
-  const [flash, setFlash] = useState(false)
-
   const [editorDraft, setEditorDraft] = useState<EditorDraft | null>(null)
   const [finalExport, setFinalExport] = useState<FinalExportPayload | null>(null)
 
@@ -231,57 +210,55 @@ export function useLiveRoom({
 
   const localStreamRef = useRef<MediaStream | null>(localStream)
   const remoteStreamRef = useRef<MediaStream | null>(null)
-  const remoteFallbackFrameRef = useRef<string | null>(null)
+  const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
+  const remoteFallbackFrameRef = useRef<{ frame: string; receivedAt: number } | null>(null)
   const mirrorLocalRef = useRef(mirrorLocal)
   const mirrorPeerRef = useRef(mirrorPeer)
   const clockOffsetRef = useRef(0)
-  const peerShotsRef = useRef<Record<string, string>>({})
-  const peerWaitersRef = useRef<Record<string, (dataUrl: string) => void>>({})
   const noticeTimerRef = useRef<number | null>(null)
 
   const roleRef = useRef(role)
   const roomIdRef = useRef(roomId)
   const resumeTokenRef = useRef<string | null>(null)
-  const liveStyleRef = useRef(liveStyle)
   const editorRoleRef = useRef(editorRole)
   const cellOwnersRef = useRef(cellOwners)
   const soundRef = useRef(soundEnabled)
   const layoutRef = useRef(getLayout(layoutId))
-  const countdownRef = useRef(countdown)
-  const shotsRef = useRef(shots)
   const onFinishedRef = useRef(onFinishedPhotos)
+
+  const {
+    reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, sync: syncCapture, shots, shooting,
+    busy: captureBusy, status: captureStatus, preview: capturePreview, revision: captureRevision, activeCell, flashCell, countVal,
+    cancelCapture, retakeCell, triggerCapture: triggerSyncCapture,
+  } = useLiveCapture({
+    socket: socketRef, room: roomIdRef, role: roleRef, clockOffset: clockOffsetRef,
+    localVideo: localVideoRef, remoteVideo: remoteVideoRef, fallback: remoteFallbackFrameRef,
+    mirrorLocal: mirrorLocalRef, mirrorPeer: mirrorPeerRef, sound: soundRef, layout: getLayout(layoutId),
+  })
 
   useEffect(() => {
     localStreamRef.current = localStream
     remoteStreamRef.current = remoteStream
-    remoteFallbackFrameRef.current = remoteFallbackFrame
     mirrorLocalRef.current = mirrorLocal
     mirrorPeerRef.current = mirrorPeer
     roleRef.current = role
     roomIdRef.current = roomId
-    liveStyleRef.current = liveStyle
     editorRoleRef.current = editorRole
     cellOwnersRef.current = cellOwners
     soundRef.current = soundEnabled
     layoutRef.current = getLayout(layoutId)
-    countdownRef.current = countdown
-    shotsRef.current = shots
     onFinishedRef.current = onFinishedPhotos
   }, [
-    countdown,
     editorRole,
     cellOwners,
     layoutId,
-    liveStyle,
     localStream,
     onFinishedPhotos,
-    remoteFallbackFrame,
     mirrorLocal,
     mirrorPeer,
     remoteStream,
     role,
     roomId,
-    shots,
     soundEnabled,
   ])
 
@@ -316,6 +293,7 @@ export function useLiveRoom({
     ignoreOfferRef.current = false
     setRemoteStream(null)
     setRemoteTrackCount(0)
+    remoteFallbackFrameRef.current = null
     setRemoteFallbackFrame(null)
     setWebrtcState('idle')
   }, [])
@@ -482,146 +460,6 @@ export function useLiveRoom({
     }
   }, [localVideoRef, peerConnected, roomId, webrtcState])
 
-  const waitForPeerShot = useCallback((key: string, timeoutMs = 5000): Promise<string | null> => {
-    const existing = peerShotsRef.current[key]
-    if (existing) {
-      delete peerShotsRef.current[key]
-      return Promise.resolve(existing)
-    }
-    return new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
-        delete peerWaitersRef.current[key]
-        resolve(null)
-      }, timeoutMs)
-      peerWaitersRef.current[key] = (url) => {
-        window.clearTimeout(timer)
-        resolve(url)
-      }
-    })
-  }, [])
-
-  const captureFromRemoteVideoFallback = useCallback((aspect: number): string | null => {
-    const stream = remoteStreamRef.current
-    if (stream && stream.getVideoTracks().length > 0) {
-      const temp = document.createElement('video')
-      temp.srcObject = stream
-      temp.muted = true
-      if (temp.videoWidth > 0) {
-        return captureVideoFrame(temp, aspect, 900, mirrorPeerRef.current)
-      }
-    }
-    return remoteFallbackFrameRef.current
-  }, [])
-
-  const executeSynchronizedCapture = useCallback(
-    async (startAt: number, singleCellIndex: number | null) => {
-      const layout = layoutRef.current
-      const total = cellCount(layout)
-      const currentRole = roleRef.current
-      const style = liveStyleRef.current
-      const code = roomIdRef.current
-      if (!currentRole || !code) return
-
-      setShooting(true)
-      const delay = Math.max(0, startAt - (Date.now() + clockOffsetRef.current))
-      if (delay > 0) await new Promise((r) => setTimeout(r, delay))
-
-      const allIndices = Array.from({ length: total }, (_, i) => i)
-      const remainingEmpty = allIndices.filter((i) => !shotsRef.current[i])
-      const targetCells =
-        singleCellIndex !== null
-          ? [singleCellIndex]
-          : remainingEmpty.length > 0
-            ? remainingEmpty
-            : allIndices
-
-      const steps: Array<{ cell: number; mine: boolean; peerRole: LiveRole }> =
-        style === 'split'
-          ? targetCells.map((c) => ({
-              cell: c,
-              mine: true,
-              peerRole: currentRole === 'host' ? 'guest' : 'host',
-            }))
-          : targetCells.map((c) => {
-              const owner = cellOwnersRef.current[c] ?? (c % 2 === 0 ? 'host' : 'guest')
-              const mine = owner === currentRole
-              return { cell: c, mine, peerRole: currentRole === 'host' ? 'guest' : 'host' }
-            })
-
-      const nextShots = { ...shotsRef.current }
-
-      for (const step of steps) {
-        setActiveCell(step.cell)
-        for (let n = countdownRef.current; n > 0; n--) {
-          setCountVal(n)
-          playBeep(n === 1, soundRef.current)
-          await new Promise((r) => setTimeout(r, 1000))
-        }
-        setCountVal(0)
-        setFlash(true)
-        playShutter(soundRef.current)
-
-        const myVid = localVideoRef.current
-        const cellAspect = layout.cells[step.cell]?.aspect ?? 4 / 3
-        if (style === 'split') {
-          const myShot = myVid ? captureVideoFrame(myVid, cellAspect, 900, mirrorLocalRef.current) : ''
-          if (myShot) {
-            socketRef.current?.emit('live:shot-ready', {
-              roomId: code,
-              cellIndex: step.cell,
-              role: currentRole,
-              dataUrl: myShot,
-            })
-          }
-          const peerKey = `${step.cell}:${step.peerRole}`
-          const peerShot =
-            (await waitForPeerShot(peerKey, 5000)) ||
-            captureFromRemoteVideoFallback(cellAspect) ||
-            myShot
-          if (myShot && peerShot) {
-            const left = currentRole === 'host' ? myShot : peerShot
-            const right = currentRole === 'host' ? peerShot : myShot
-            nextShots[step.cell] = await composeSplitImages(left, right, cellAspect, 1080)
-          } else if (myShot) {
-            nextShots[step.cell] = myShot
-          }
-        } else {
-          if (step.mine && myVid) {
-            const myShot = captureVideoFrame(myVid, cellAspect, 1080, mirrorLocalRef.current)
-            nextShots[step.cell] = myShot
-            socketRef.current?.emit('live:shot-ready', {
-              roomId: code,
-              cellIndex: step.cell,
-              role: currentRole,
-              dataUrl: myShot,
-            })
-          } else {
-            const peerKey = `${step.cell}:${step.peerRole}`
-            const peerShot =
-              (await waitForPeerShot(peerKey, 5000)) || captureFromRemoteVideoFallback(cellAspect)
-            if (peerShot) nextShots[step.cell] = peerShot
-          }
-        }
-
-        shotsRef.current = { ...nextShots }
-        setShots({ ...nextShots })
-        await new Promise((r) => setTimeout(r, 240))
-        setFlash(false)
-        await new Promise((r) => setTimeout(r, 380))
-      }
-
-      const nextPending = allIndices.find((i) => !nextShots[i]) ?? null
-      setShooting(false)
-      setActiveCell(nextPending)
-    },
-    [captureFromRemoteVideoFallback, localVideoRef, waitForPeerShot],
-  )
-
-  const execCaptureRef = useRef(executeSynchronizedCapture)
-  useEffect(() => {
-    execCaptureRef.current = executeSynchronizedCapture
-  }, [executeSynchronizedCapture])
-
   const joinRoom = useCallback(
     (input: string) => {
       const code = input.trim().toUpperCase()
@@ -640,6 +478,7 @@ export function useLiveRoom({
           settings?: LiveSettings
           resumeToken?: string
           hasPeer?: boolean
+          capture?: CaptureUpdate
         }) => {
           if (!res?.ok) {
             storedRoomToken(code, null)
@@ -647,6 +486,7 @@ export function useLiveRoom({
               cleanupPeer()
               roomIdRef.current = ''
               roleRef.current = null
+              resetCapture()
               resumeTokenRef.current = null
               setRoomId('')
               setRole(null)
@@ -666,10 +506,9 @@ export function useLiveRoom({
             setPeerConnected(Boolean(res.hasPeer))
             if (!continuing) {
               setPhase('calling')
-              shotsRef.current = {}
-              setShots({})
-              setActiveCell(0)
             }
+            if (res.capture) applyCapture(res.capture, true)
+            syncCapture()
             if (resumeToken) pushNotice('Đã kết nối lại phòng Live.', 'success')
             playRoomJoin(soundRef.current)
             if (res.settings) {
@@ -693,7 +532,7 @@ export function useLiveRoom({
         },
       )
     },
-    [cleanupPeer, ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
+    [applyCapture, cleanupPeer, ensurePeerConnection, pushNotice, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
   )
 
   // Setup Socket.io connection
@@ -730,6 +569,7 @@ export function useLiveRoom({
         resumeTokenRef.current = null
         roomIdRef.current = ''
         roleRef.current = null
+        resetCapture()
         setRoomId('')
         setRole(null)
         setRoomError('Phiên Live này đang mở ở tab khác.')
@@ -796,16 +636,15 @@ export function useLiveRoom({
     })
 
     socket.on('live:peer-preview-frame', ({ frame }: { frame: string }) => {
-      if (frame) setRemoteFallbackFrame(frame)
+      if (!frame) return
+      remoteFallbackFrameRef.current = { frame, receivedAt: Date.now() }
+      setRemoteFallbackFrame(frame)
     })
 
     socket.on('live:settings-updated', (settings: Partial<LiveSettings>) => {
       if (settings.posePlan) setPosePlan(settings.posePlan)
       if (settings.layoutId && settings.layoutId !== layoutRef.current.id) {
         setLayout(settings.layoutId)
-        shotsRef.current = {}
-        setShots({})
-        setActiveCell(0)
       }
       if (settings.frameId) setFrameId(settings.frameId)
       if (settings.filterId) setFilter(settings.filterId)
@@ -823,39 +662,7 @@ export function useLiveRoom({
       }
     })
 
-    socket.on(
-      'live:capture-triggered',
-      ({ startAt, cellIndex }: { startAt: number; cellIndex: number | null }) => {
-        execCaptureRef.current(startAt, cellIndex)
-      },
-    )
-
-    socket.on(
-      'live:peer-shot-ready',
-      ({ cellIndex, role: peerRole, dataUrl }: { cellIndex: number; role: string; dataUrl: string }) => {
-        const key = `${cellIndex}:${peerRole}`
-        if (peerWaitersRef.current[key]) {
-          peerWaitersRef.current[key](dataUrl)
-          delete peerWaitersRef.current[key]
-        } else {
-          peerShotsRef.current[key] = dataUrl
-        }
-      },
-    )
-
-    socket.on('live:peer-retake', ({ cellIndex }: { cellIndex?: number }) => {
-      if (typeof cellIndex === 'number') {
-        const next = { ...shotsRef.current }
-        delete next[cellIndex]
-        shotsRef.current = next
-        setShots(next)
-        setActiveCell(cellIndex)
-      } else {
-        shotsRef.current = {}
-        setShots({})
-        setActiveCell(0)
-      }
-    })
+    socket.on('live:capture-state', receiveCapture)
 
     socket.on('live:peer-media-state', ({ micEnabled, mirrorVideo }: { micEnabled: boolean; mirrorVideo?: boolean }) => {
       setPeerMicEnabled(Boolean(micEnabled))
@@ -894,9 +701,6 @@ export function useLiveRoom({
             })()
         cellOwnersRef.current = nextOwners
         setCellOwners(nextOwners)
-        const swappedShots = swapShotRecord(shotsRef.current, from, to)
-        shotsRef.current = swappedShots
-        setShots(swappedShots)
         pushNotice(`Đã đổi vị trí lượt chụp giữa ô #${from + 1} và ô #${to + 1}.`, 'info')
       },
     )
@@ -919,6 +723,8 @@ export function useLiveRoom({
     flushPendingCandidates,
     joinRoom,
     pushNotice,
+    receiveCapture,
+    resetCapture,
     setCountdown,
     setFilter,
     setFrameId,
@@ -947,7 +753,7 @@ export function useLiveRoom({
           cellOwners: defaultOwners,
           posePlan: rounds,
         },
-        (res: { ok: boolean; roomId: string; role: LiveRole; resumeToken: string; settings: LiveSettings }) => {
+        (res: { ok: boolean; roomId: string; role: LiveRole; resumeToken: string; capture: CaptureUpdate }) => {
           if (res?.ok) {
             resumeTokenRef.current = res.resumeToken
             storedRoomToken(res.roomId, res.resumeToken)
@@ -958,14 +764,12 @@ export function useLiveRoom({
             setPosePlan(rounds)
             setPeerConnected(false)
             setPhase('calling')
-            shotsRef.current = {}
-            setShots({})
-            setActiveCell(0)
+            applyCapture(res.capture, true)
           }
         },
       )
     },
-    [countdown, filterId, frameId, layoutId],
+    [applyCapture, countdown, filterId, frameId, layoutId],
   )
 
   const leaveRoom = useCallback(() => {
@@ -976,25 +780,18 @@ export function useLiveRoom({
     cleanupPeer()
     roomIdRef.current = ''
     roleRef.current = null
-    shotsRef.current = {}
-    peerShotsRef.current = {}
-    peerWaitersRef.current = {}
+    resetCapture()
     setRoomId('')
     setRole(null)
     setPeerConnected(false)
     setPeerMicEnabled(true)
     setMirrorPeer(true)
     setPhase('calling')
-    setShots({})
-    setActiveCell(0)
-    setShooting(false)
-    setCountVal(0)
-    setFlash(false)
     setEditorDraft(null)
     setFinalExport(null)
     setPresenceNotice(null)
     setRoomError('')
-  }, [cleanupPeer])
+  }, [cleanupPeer, resetCapture])
 
   const reconnectPeer = useCallback(() => {
     const code = roomIdRef.current
@@ -1012,9 +809,6 @@ export function useLiveRoom({
       if (patch.posePlan) setPosePlan(patch.posePlan)
       if (patch.layoutId && patch.layoutId !== layoutRef.current.id) {
         setLayout(patch.layoutId)
-        shotsRef.current = {}
-        setShots({})
-        setActiveCell(0)
       }
       if (patch.frameId) setFrameId(patch.frameId)
       if (patch.filterId) setFilter(patch.filterId)
@@ -1036,37 +830,9 @@ export function useLiveRoom({
     [roomId],
   )
 
-  const triggerSyncCapture = useCallback(
-    (cellIndex: number | null = null) => {
-      if (!roomId || shooting) return
-      const startAt = Date.now() + clockOffsetRef.current + 350
-      socketRef.current?.emit('live:start-capture', { roomId, startAt, cellIndex })
-    },
-    [roomId, shooting],
-  )
-
-  const retakeCell = useCallback(
-    (cellIndex?: number) => {
-      if (shooting) return
-      if (typeof cellIndex === 'number') {
-        const next = { ...shotsRef.current }
-        delete next[cellIndex]
-        shotsRef.current = next
-        setShots(next)
-        setActiveCell(cellIndex)
-      } else {
-        shotsRef.current = {}
-        setShots({})
-        setActiveCell(0)
-      }
-      if (roomId) socketRef.current?.emit('live:retake', { roomId, cellIndex })
-    },
-    [roomId, shooting],
-  )
-
   const swapCells = useCallback(
     (from: number, to: number) => {
-      if (shooting || from === to) return
+      if (shooting || captureBusy || !socketRef.current?.connected || from === to) return
       const total = cellCount(layoutRef.current)
       if (from < 0 || from >= total || to < 0 || to >= total) return
       const base =
@@ -1074,13 +840,6 @@ export function useLiveRoom({
           ? [...cellOwnersRef.current]
           : buildDefaultCellOwners(total)
       ;[base[from], base[to]] = [base[to], base[from]]
-      cellOwnersRef.current = base
-      setCellOwners(base)
-
-      const swappedShots = swapShotRecord(shotsRef.current, from, to)
-      shotsRef.current = swappedShots
-      setShots(swappedShots)
-
       if (roomIdRef.current) {
         socketRef.current?.emit('live:swap-cells', {
           roomId: roomIdRef.current,
@@ -1090,7 +849,7 @@ export function useLiveRoom({
         })
       }
     },
-    [shooting],
+    [captureBusy, shooting],
   )
 
   const startEditing = useCallback(() => {
@@ -1156,6 +915,7 @@ export function useLiveRoom({
     remoteStream,
     remoteTrackCount,
     remoteFallbackFrame,
+    remoteVideoRef,
     peerMicEnabled,
     mirrorPeer,
     roomError,
@@ -1163,8 +923,12 @@ export function useLiveRoom({
     shots,
     activeCell,
     shooting,
+    captureBusy,
+    captureRevision,
+    capturePreview,
+    captureStatus,
     countVal,
-    flash,
+    flashCell,
     editorDraft,
     finalExport,
     createRoom,
@@ -1175,6 +939,7 @@ export function useLiveRoom({
     updateRoomSettings,
     sendMediaState,
     triggerSyncCapture,
+    cancelCapture,
     retakeCell,
     swapCells,
     startEditing,
