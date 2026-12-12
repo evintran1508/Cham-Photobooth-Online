@@ -10,7 +10,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AutoSaveToggle } from '../components/AutoSaveToggle'
@@ -478,7 +478,10 @@ export default function LiveBooth() {
 
   // Connected Live Call & Editor View
   return (
-    <section className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'} ${!isMobile && live.phase === 'calling' ? 'wide-capture-room' : ''}`}>
+    <section
+      className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${compactCapture ? 'mobile-capture-room' : 'gap-3'} ${!isMobile && live.phase === 'calling' ? 'wide-capture-room live-capture-room' : ''}`}
+      style={{ '--capture-result-ratio': layout.width / layout.height } as CSSProperties}
+    >
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <CaptureRoomHeader
         mode="Live"

@@ -240,7 +240,10 @@ export function BoothSession({
   )
 
   return (
-    <div className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : 'wide-capture-room'}`}>
+    <div
+      className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : 'wide-capture-room'}`}
+      style={{ '--capture-result-ratio': layout.width / layout.height } as CSSProperties}
+    >
       <CaptureRoomHeader
         mode={modeLabel}
         status={`${takenCount}/${indices.length}${allDone ? ' · Đã chụp đủ' : ' · Đã chụp'}`}
@@ -273,7 +276,6 @@ export function BoothSession({
       {/* Main Capture Grid matching LiveCallStage */}
       <div
         className="capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
-        style={{ '--capture-result-ratio': layout.width / layout.height } as CSSProperties}
       >
         {isMobile ? (
           <div className="mobile-capture-visual w-full">
@@ -360,7 +362,7 @@ export function BoothSession({
 
           </div>
         ) : (
-          <div className="capture-camera-card capture-camera-solo silver-bezel rounded-2xl p-2.5 lg:p-3">
+          <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
             <div className="capture-camera-screen rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
                 className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#23201e] transition ${
@@ -510,7 +512,7 @@ export function BoothSession({
         </CaptureDock>
 
         {!isMobile && (
-          <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+          <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
               <div className="capture-result-screen rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
                 <div className="capture-result-strip relative w-full overflow-hidden rounded-sm bg-white">

@@ -158,36 +158,42 @@ main > section:has(> .mobile-capture-room) {
 }
 
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .app-shell > main:has(.wide-capture-room),
-  .wide-capture-room {
+  .app-shell > main:has(.wide-capture-room) {
     max-width: 72rem;
+    container-type: inline-size;
+  }
+
+  .wide-capture-room {
+    --capture-column-gap: 1.5rem;
+    --capture-result-column-limit: clamp(20rem, 34vw, 24rem);
+    --capture-result-height: min(
+      calc(var(--capture-result-column-limit) / var(--capture-result-ratio)),
+      max(24rem, 100dvh - 8rem)
+    );
+    --capture-result-width: calc(var(--capture-result-height) * var(--capture-result-ratio));
+    --capture-bezel-padding: 0.75rem;
+    --capture-camera-height: calc(var(--capture-result-height) - 2 * var(--capture-bezel-padding));
+    --capture-camera-width: min(560px, calc(52dvh * 4 / 3), calc(var(--capture-camera-height) * 4 / 3));
+    --capture-camera-column: min(
+      calc(var(--capture-camera-width) + 2 * var(--capture-bezel-padding)),
+      calc(100cqw - var(--capture-result-column-limit) - var(--capture-column-gap))
+    );
+    max-width: calc(var(--capture-camera-column) + var(--capture-column-gap) + var(--capture-result-width));
+  }
+
+  .wide-capture-room.live-capture-room {
+    --capture-camera-gap: 0.75rem;
+    --capture-camera-width: calc(2 * var(--capture-camera-height) + var(--capture-camera-gap));
   }
 
   .wide-capture-room .capture-stage {
-    --capture-result-column: clamp(20rem, 34vw, 24rem);
-    --capture-result-height: min(
-      calc(var(--capture-result-column) / var(--capture-result-ratio)),
-      max(24rem, 100dvh - 8rem)
-    );
-    --capture-bezel-padding: 0.75rem;
-    --capture-camera-height: calc(var(--capture-result-height) - 2 * var(--capture-bezel-padding));
-    grid-template-columns: minmax(0, 1fr) var(--capture-result-column);
+    grid-template-columns: minmax(0, 1fr) var(--capture-result-width);
+    grid-template-rows: auto auto;
+    column-gap: var(--capture-column-gap);
   }
 
   .wide-capture-room .capture-camera-card {
-    width: 100%;
-    max-width: calc(var(--capture-camera-width) + 2 * var(--capture-bezel-padding));
-    justify-self: center;
     padding: var(--capture-bezel-padding);
-  }
-
-  .wide-capture-room .capture-camera-solo {
-    --capture-camera-width: min(560px, calc(52dvh * 4 / 3), calc(var(--capture-camera-height) * 4 / 3));
-  }
-
-  .wide-capture-room .capture-camera-live {
-    --capture-camera-gap: 0.75rem;
-    --capture-camera-width: calc(2 * var(--capture-camera-height) + var(--capture-camera-gap));
   }
 
   .wide-capture-room .capture-camera-screen {
@@ -196,12 +202,17 @@ main > section:has(> .mobile-capture-room) {
     box-shadow: none;
   }
 
-  .wide-capture-room .capture-camera-live .capture-camera-screen {
+  .wide-capture-room.live-capture-room .capture-camera-screen {
     gap: var(--capture-camera-gap);
   }
 
+  .wide-capture-room .capture-result-column {
+    position: static;
+    grid-row: 1;
+  }
+
   .wide-capture-room .capture-result-card {
-    max-width: calc(var(--capture-result-height) * var(--capture-result-ratio));
+    max-width: none;
     padding: 0;
     background: none;
     box-shadow: none;
@@ -209,6 +220,10 @@ main > section:has(> .mobile-capture-room) {
 
   .wide-capture-room .capture-result-screen {
     display: contents;
+  }
+
+  .wide-capture-room .capture-dock {
+    grid-column: 1 / -1;
   }
 }
 

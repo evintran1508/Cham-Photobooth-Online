@@ -9,7 +9,7 @@ import {
   SwitchCamera,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
@@ -294,7 +294,6 @@ export function LiveCallStage({
     <div
       ref={rootRef}
       className="capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
-      style={{ '--capture-result-ratio': layout.width / layout.height } as CSSProperties}
       onKeyDown={(event) => {
         if (!canDrag || !event.altKey || !(event.target instanceof HTMLElement)) return
         const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
@@ -423,7 +422,7 @@ export function LiveCallStage({
 
         </div>
       ) : (
-        <div className="capture-camera-card capture-camera-live silver-bezel rounded-2xl p-2.5 lg:p-3">
+        <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
           <div className="capture-camera-screen relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
@@ -621,7 +620,7 @@ export function LiveCallStage({
       </CaptureDock>
 
       {!isMobile && (
-        <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
+        <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
           <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
             <div className="capture-result-screen rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
               <div className="capture-result-strip relative w-full overflow-hidden rounded-sm bg-white">
