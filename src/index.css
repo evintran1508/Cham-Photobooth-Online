@@ -188,7 +188,6 @@ main > section:has(> .mobile-capture-room) {
 
   .wide-capture-room .capture-stage {
     grid-template-columns: minmax(0, 1fr) var(--capture-result-width);
-    grid-template-rows: auto auto;
     column-gap: var(--capture-column-gap);
   }
 
@@ -208,7 +207,6 @@ main > section:has(> .mobile-capture-room) {
 
   .wide-capture-room .capture-result-column {
     position: static;
-    grid-row: 1;
   }
 
   .wide-capture-room .capture-result-card {
@@ -220,10 +218,6 @@ main > section:has(> .mobile-capture-room) {
 
   .wide-capture-room .capture-result-screen {
     display: contents;
-  }
-
-  .wide-capture-room .capture-dock {
-    grid-column: 1 / -1;
   }
 }
 

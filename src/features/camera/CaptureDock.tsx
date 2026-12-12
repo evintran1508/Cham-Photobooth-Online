@@ -9,7 +9,7 @@ export function CaptureDock({ compact, quickActions, pose, children }: {
   const showPose = !compact && Boolean(pose)
   return (
     <div role="region" aria-label="Điều khiển chụp"
-      className={`capture-dock silver-panel ${compact
+      className={`silver-panel ${compact
         ? 'mobile-capture-dock rounded-t-xl'
         : `col-start-1 row-start-2 grid items-stretch rounded-2xl ${showPose ? 'grid-cols-[minmax(max-content,3fr)_minmax(0,2fr)]' : ''}`}`}>
       <div className="capture-actions flex items-center gap-2">

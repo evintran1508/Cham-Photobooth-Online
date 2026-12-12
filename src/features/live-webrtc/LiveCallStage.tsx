@@ -581,7 +581,7 @@ export function LiveCallStage({
               disabled={captureDisabled}
               onClick={onCaptureRemaining}
               aria-label="Chụp tự động"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#7d131a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Play className="size-3.5 shrink-0" />
               <span>Tự động</span>

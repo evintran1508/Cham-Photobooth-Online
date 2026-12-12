@@ -124,11 +124,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           type="button"
           aria-label={toggleLabel}
           title={toggleLabel}
-          className={
-            embedded
-              ? 'grid size-11 shrink-0 place-items-center rounded-lg bg-[#281517] text-white transition-colors hover:bg-[#482427]'
-              : 'grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#4e090d] hover:bg-white'
-          }
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition-colors hover:bg-white/80"
           onClick={() => setEnabled(!enabled)}
         >
           {enabled ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
