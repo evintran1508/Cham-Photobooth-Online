@@ -40,6 +40,18 @@ export interface FinalExportPayload extends EditorDraft {
   dateText: string
 }
 
+function storedRoomToken(code: string, token?: string | null) {
+  const key = `cham-live-seat:${code}`
+  try {
+    if (token === null) sessionStorage.removeItem(key)
+    else if (token) sessionStorage.setItem(key, token)
+    else return sessionStorage.getItem(key)
+  } catch {
+    // The active connection can still resume when browser storage is unavailable.
+  }
+  return null
+}
+
 interface UseLiveRoomOptions {
   localStream: MediaStream | null
   localVideoRef: React.RefObject<HTMLVideoElement | null>
@@ -229,6 +241,7 @@ export function useLiveRoom({
 
   const roleRef = useRef(role)
   const roomIdRef = useRef(roomId)
+  const resumeTokenRef = useRef<string | null>(null)
   const liveStyleRef = useRef(liveStyle)
   const editorRoleRef = useRef(editorRole)
   const cellOwnersRef = useRef(cellOwners)
@@ -609,6 +622,80 @@ export function useLiveRoom({
     execCaptureRef.current = executeSynchronizedCapture
   }, [executeSynchronizedCapture])
 
+  const joinRoom = useCallback(
+    (input: string) => {
+      const code = input.trim().toUpperCase()
+      const continuing = roomIdRef.current === code
+      const resumeToken = continuing ? resumeTokenRef.current : storedRoomToken(code)
+      unlockAudio()
+      setRoomError('')
+      socketRef.current?.emit(
+        'live:join',
+        { roomId: code, resumeToken },
+        (res: {
+          ok: boolean
+          error?: string
+          roomId?: string
+          role?: LiveRole
+          settings?: LiveSettings
+          resumeToken?: string
+          hasPeer?: boolean
+        }) => {
+          if (!res?.ok) {
+            storedRoomToken(code, null)
+            if (continuing && roomIdRef.current === code) {
+              cleanupPeer()
+              roomIdRef.current = ''
+              roleRef.current = null
+              resumeTokenRef.current = null
+              setRoomId('')
+              setRole(null)
+              setPeerConnected(false)
+            }
+            setRoomError(res?.error || 'Không vào được phòng.')
+            return
+          }
+          if (res.roomId && res.role) {
+            if (continuing && roomIdRef.current !== code) return
+            resumeTokenRef.current = res.resumeToken ?? null
+            storedRoomToken(code, res.resumeToken)
+            roomIdRef.current = res.roomId
+            roleRef.current = res.role
+            setRoomId(res.roomId)
+            setRole(res.role)
+            setPeerConnected(Boolean(res.hasPeer))
+            if (!continuing) {
+              setPhase('calling')
+              shotsRef.current = {}
+              setShots({})
+              setActiveCell(0)
+            }
+            if (resumeToken) pushNotice('Đã kết nối lại phòng Live.', 'success')
+            playRoomJoin(soundRef.current)
+            if (res.settings) {
+              setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
+              setLayout(res.settings.layoutId)
+              setFrameId(res.settings.frameId)
+              setFilter(res.settings.filterId)
+              setCountdown(res.settings.countdown)
+              setLiveStyle(res.settings.liveStyle)
+              setEditorRole(res.settings.editorRole || 'host')
+              const nextOwners = Array.isArray(res.settings.cellOwners)
+                ? res.settings.cellOwners
+                : buildDefaultCellOwners(cellCount(getLayout(res.settings.layoutId)))
+              cellOwnersRef.current = nextOwners
+              setCellOwners(nextOwners)
+            }
+            if (res.hasPeer) {
+              ensurePeerConnection(res.roomId)
+            }
+          }
+        },
+      )
+    },
+    [cleanupPeer, ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
+  )
+
   // Setup Socket.io connection
   useEffect(() => {
     const socket = createSocket()
@@ -617,6 +704,7 @@ export function useLiveRoom({
     socket.on('connect', () => {
       setSocketConnected(true)
       setRoomError('')
+      if (roomIdRef.current) joinRoom(roomIdRef.current)
       const t0 = Date.now()
       socket.emit('live:sync-time', (res: { serverTime: number }) => {
         if (res?.serverTime) {
@@ -633,8 +721,19 @@ export function useLiveRoom({
       )
     })
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       setSocketConnected(false)
+      setPeerConnected(false)
+      cleanupPeer()
+      if (reason === 'io server disconnect' && roomIdRef.current) {
+        storedRoomToken(roomIdRef.current, null)
+        resumeTokenRef.current = null
+        roomIdRef.current = ''
+        roleRef.current = null
+        setRoomId('')
+        setRole(null)
+        setRoomError('Phiên Live này đang mở ở tab khác.')
+      }
     })
 
     socket.on('live:peer-joined', () => {
@@ -802,11 +901,11 @@ export function useLiveRoom({
       },
     )
 
-    socket.on('live:peer-left', () => {
+    socket.on('live:peer-left', ({ temporary }: { temporary?: boolean }) => {
       setPeerConnected(false)
       cleanupPeer()
-      playRoomLeave(soundRef.current)
-      pushNotice('Bạn của bạn vừa rời phòng.', 'warn')
+      if (!temporary) playRoomLeave(soundRef.current)
+      pushNotice(temporary ? 'Bạn của bạn tạm mất kết nối.' : 'Bạn của bạn vừa rời phòng.', 'warn')
     })
 
     return () => {
@@ -818,6 +917,7 @@ export function useLiveRoom({
     cleanupPeer,
     ensurePeerConnection,
     flushPendingCandidates,
+    joinRoom,
     pushNotice,
     setCountdown,
     setFilter,
@@ -847,8 +947,10 @@ export function useLiveRoom({
           cellOwners: defaultOwners,
           posePlan: rounds,
         },
-        (res: { ok: boolean; roomId: string; role: LiveRole; settings: LiveSettings }) => {
+        (res: { ok: boolean; roomId: string; role: LiveRole; resumeToken: string; settings: LiveSettings }) => {
           if (res?.ok) {
+            resumeTokenRef.current = res.resumeToken
+            storedRoomToken(res.roomId, res.resumeToken)
             roomIdRef.current = res.roomId
             roleRef.current = res.role
             setRoomId(res.roomId)
@@ -866,66 +968,10 @@ export function useLiveRoom({
     [countdown, filterId, frameId, layoutId],
   )
 
-  const joinRoom = useCallback(
-    (code: string) => {
-      unlockAudio()
-      setRoomError('')
-      socketRef.current?.emit(
-        'live:join',
-        { roomId: code },
-        (res: {
-          ok: boolean
-          error?: string
-          roomId?: string
-          role?: LiveRole
-          settings?: LiveSettings
-          hasHost?: boolean
-        }) => {
-          if (!res?.ok) {
-            setRoomError(res?.error || 'Không vào được phòng.')
-            return
-          }
-          if (res.roomId && res.role) {
-            roomIdRef.current = res.roomId
-            roleRef.current = res.role
-            setRoomId(res.roomId)
-            setRole(res.role)
-            const hostPresent = Boolean(res.hasHost)
-            setPeerConnected(hostPresent)
-            setPhase('calling')
-            shotsRef.current = {}
-            setShots({})
-            setActiveCell(0)
-            if (hostPresent) {
-              pushNotice('Đã vào phòng và kết nối với chủ phòng!', 'success')
-            }
-            playRoomJoin(soundRef.current)
-            if (res.settings) {
-              setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
-              setLayout(res.settings.layoutId)
-              setFrameId(res.settings.frameId)
-              setFilter(res.settings.filterId)
-              setCountdown(res.settings.countdown)
-              setLiveStyle(res.settings.liveStyle)
-              setEditorRole(res.settings.editorRole || 'host')
-              const nextOwners = Array.isArray(res.settings.cellOwners)
-                ? res.settings.cellOwners
-                : buildDefaultCellOwners(cellCount(getLayout(res.settings.layoutId)))
-              cellOwnersRef.current = nextOwners
-              setCellOwners(nextOwners)
-            }
-            if (hostPresent) {
-              ensurePeerConnection(res.roomId)
-            }
-          }
-        },
-      )
-    },
-    [ensurePeerConnection, pushNotice, setCountdown, setFilter, setFrameId, setLayout],
-  )
-
   const leaveRoom = useCallback(() => {
     playRoomLeave(soundRef.current)
+    storedRoomToken(roomIdRef.current, null)
+    resumeTokenRef.current = null
     socketRef.current?.emit('live:leave')
     cleanupPeer()
     roomIdRef.current = ''

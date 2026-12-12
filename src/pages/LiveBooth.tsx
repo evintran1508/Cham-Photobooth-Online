@@ -50,7 +50,6 @@ export default function LiveBooth() {
     stream: localStream,
     error: camErr,
     audioWarning,
-    ready: camReady,
     attachVideo,
     hasAudio,
     micEnabled,
@@ -67,7 +66,7 @@ export default function LiveBooth() {
   const [remoteVolume, setRemoteVolume] = useState(1)
   const [speakerBlocked, setSpeakerBlocked] = useState(false)
   const isMobile = useIsMobile()
-  const autoJoinedRef = useRef(false)
+  const attemptedRoomRef = useRef<string | undefined>(undefined)
 
   const live = useLiveRoom({
     localStream,
@@ -115,17 +114,21 @@ export default function LiveBooth() {
   }, [live.remoteStream, remoteVolume])
 
   useEffect(() => {
+    if (live.roomId) {
+      attemptedRoomRef.current = live.roomId
+      if (paramRoomId !== live.roomId) nav(`/live/${live.roomId}`, { replace: true })
+      return
+    }
+    if (!live.socketConnected) attemptedRoomRef.current = undefined
     if (
       paramRoomId &&
       live.socketConnected &&
-      !live.roomId &&
-      !autoJoinedRef.current &&
-      (camReady || Boolean(camErr))
+      attemptedRoomRef.current !== paramRoomId
     ) {
-      autoJoinedRef.current = true
+      attemptedRoomRef.current = paramRoomId
       live.joinRoom(paramRoomId)
     }
-  }, [camErr, camReady, live, paramRoomId])
+  }, [live, nav, paramRoomId])
 
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
@@ -147,11 +150,14 @@ export default function LiveBooth() {
 
   const handleLeaveRoom = () => {
     live.leaveRoom()
-    autoJoinedRef.current = false
     setJoinCode('')
     setSettingsOpen(false)
     setSpeakerBlocked(false)
     nav('/live', { replace: true })
+  }
+
+  if (paramRoomId && !live.roomId && !live.roomError) {
+    return <p role="status" className="py-8 text-center text-white">Đang kết nối với phòng Live…</p>
   }
 
   // Lobby View

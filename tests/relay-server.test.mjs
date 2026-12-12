@@ -342,6 +342,54 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
   }
 })
 
+test('Live reload restores reserved host and guest seats until explicit leave', { timeout: 10000 }, async () => {
+  const srv = await startTestServer()
+  const clients = []
+  async function connect() {
+    const socket = clientIo(srv.baseUrl, { transports: ['websocket'], forceNew: true })
+    clients.push(socket)
+    await new Promise(resolve => socket.once('connect', resolve))
+    return socket
+  }
+  try {
+    const host = await connect()
+    const { roomId, resumeToken: hostToken } = await host.emitWithAck('live:create', { countdown: 0 })
+    host.disconnect()
+    const newHost = await connect()
+    const resumed = await newHost.emitWithAck('live:join', { roomId, resumeToken: hostToken })
+    assert.equal(resumed.role, 'host')
+    assert.equal(resumed.hasPeer, false)
+    assert.equal(resumed.settings.countdown, 0)
+
+    const guest = await connect()
+    const joined = await guest.emitWithAck('live:join', { roomId })
+    assert.equal(joined.hasPeer, true)
+    assert.notEqual(joined.resumeToken, hostToken)
+    const departed = new Promise(resolve => newHost.once('live:peer-left', resolve))
+    guest.disconnect()
+    assert.deepEqual(await departed, { role: 'guest', temporary: true })
+    const newGuest = await connect()
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId })).ok, false)
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId, resumeToken: 'invalid' })).ok, false)
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId, resumeToken: joined.resumeToken })).role, 'guest')
+
+    // A reload can reach the server before the old transport closes.
+    const latestHost = await connect()
+    const takeover = await latestHost.emitWithAck('live:join', { roomId, resumeToken: hostToken })
+    assert.equal(takeover.role, 'host')
+    assert.equal(takeover.hasPeer, true)
+    await newGuest.emitWithAck('live:leave')
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId, resumeToken: joined.resumeToken })).ok, false)
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId })).hasPeer, true)
+    await newGuest.emitWithAck('live:leave')
+    await latestHost.emitWithAck('live:leave')
+    assert.equal((await newGuest.emitWithAck('live:join', { roomId, resumeToken: hostToken })).ok, false)
+  } finally {
+    for (const socket of clients) socket.disconnect()
+    await srv.close()
+  }
+})
+
 test('validPosePlan accepts pose-25 through pose-36 and rejects pose-37', () => {
   assert.equal(
     validPosePlan(

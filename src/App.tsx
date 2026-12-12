@@ -103,8 +103,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/setup" element={<Setup />} />
             <Route path="/booth" element={<Booth />} />
-            <Route path="/live" element={<LiveBooth />} />
-            <Route path="/live/:roomId" element={<LiveBooth />} />
+            <Route path="/live/:roomId?" element={<LiveBooth />} />
             <Route path="/edit" element={<Editor />} />
             <Route path="/history" element={<History />} />
             <Route path="/share/:id" element={<Share />} />

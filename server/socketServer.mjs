@@ -4,6 +4,7 @@ import { validPosePlan } from './posePlan.mjs'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const REJOIN_WINDOW_MS = 120_000
 
 function generateRoomCode(length = 6) {
   const bytes = randomBytes(length)
@@ -37,6 +38,7 @@ export function attachSocketServer(httpServer, options = {}) {
 
     // --- Live WebRTC Room Signaling ---
     socket.on('live:create', (settings = {}, ack) => {
+      if (socket.data.liveRoomId) return
       let roomId = generateRoomCode(6)
       while (rooms.has(roomId)) roomId = generateRoomCode(6)
 
@@ -44,6 +46,8 @@ export function attachSocketServer(httpServer, options = {}) {
         id: roomId,
         hostId: socket.id,
         guestId: null,
+        tokens: { host: randomBytes(32).toString('hex'), guest: null },
+        expiry: { host: null, guest: null },
         settings: {
           layoutId: String(settings.layoutId || '1x4'),
           frameId: String(settings.frameId || 'solid-white'),
@@ -64,7 +68,7 @@ export function attachSocketServer(httpServer, options = {}) {
       socket.data.liveRole = 'host'
 
       if (typeof ack === 'function') {
-        ack({ ok: true, roomId, role: 'host', settings: room.settings })
+        ack({ ok: true, roomId, role: 'host', resumeToken: room.tokens.host, settings: room.settings })
       }
     })
 
@@ -75,19 +79,41 @@ export function attachSocketServer(httpServer, options = {}) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Không tìm thấy phòng hoặc phòng đã đóng.' })
         return
       }
-      if (room.guestId && room.guestId !== socket.id) {
+      if (socket.data.liveRoomId && socket.data.liveRoomId !== roomId) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Bạn đang ở phòng khác.' })
+        return
+      }
+      const token = payload?.resumeToken
+      const role = token
+        ? ['host', 'guest'].find(candidate => room.tokens[candidate] === token)
+        : socket.data.liveRole || 'guest'
+      if (!role) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Phiên tham gia đã hết hạn. Hãy vào lại bằng mã phòng.' })
+        return
+      }
+      if (!token && room.tokens[role] && room[role + 'Id'] !== socket.id) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Phòng đã đủ 2 người.' })
         return
       }
 
-      room.guestId = socket.id
+      clearTimeout(room.expiry[role])
+      room.expiry[role] = null
+      const previousId = room[role + 'Id']
+      room[role + 'Id'] = socket.id
+      room.tokens[role] ??= randomBytes(32).toString('hex')
+      if (previousId && previousId !== socket.id) {
+        io.sockets.sockets.get(previousId)?.disconnect(true)
+      }
       socket.join(`live:${roomId}`)
       socket.data.liveRoomId = roomId
-      socket.data.liveRole = 'guest'
+      socket.data.liveRole = role
 
-      socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id, role: 'guest' })
       if (typeof ack === 'function') {
-        ack({ ok: true, roomId, role: 'guest', settings: room.settings, hasHost: Boolean(room.hostId) })
+        ack({ ok: true, roomId, role, resumeToken: room.tokens[role], settings: room.settings,
+          hasPeer: Boolean(role === 'host' ? room.guestId : room.hostId), hasHost: Boolean(room.hostId) })
+      }
+      if (previousId !== socket.id) {
+        socket.to(`live:${roomId}`).emit('live:peer-joined', { peerId: socket.id, role })
       }
     })
 
@@ -221,7 +247,7 @@ export function attachSocketServer(httpServer, options = {}) {
       io.to(`live:${code}`).emit('live:returned-to-booth', {})
     })
 
-    const leaveCurrentRoom = () => {
+    const leaveCurrentRoom = (reserve = false) => {
       const roomId = socket.data.liveRoomId
       const prevRole = socket.data.liveRole
       if (!roomId) return
@@ -229,15 +255,16 @@ export function attachSocketServer(httpServer, options = {}) {
       socket.data.liveRoomId = null
       socket.data.liveRole = null
       const room = rooms.get(roomId)
-      if (!room) return
-
-      if (room.hostId === socket.id) room.hostId = null
-      if (room.guestId === socket.id) room.guestId = null
-
-      socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole })
-      if (!room.hostId && !room.guestId) {
-        rooms.delete(roomId)
+      if (!room || room[prevRole + 'Id'] !== socket.id) return
+      room[prevRole + 'Id'] = null
+      socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole, temporary: reserve })
+      const releaseSeat = () => {
+        room.expiry[prevRole] = null
+        room.tokens[prevRole] = null
+        if (!room.tokens.host && !room.tokens.guest) rooms.delete(roomId)
       }
+      if (reserve) room.expiry[prevRole] = setTimeout(releaseSeat, REJOIN_WINDOW_MS).unref()
+      else releaseSeat()
     }
 
     socket.on('live:leave', (ack) => {
@@ -252,7 +279,7 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('disconnect', () => {
-      leaveCurrentRoom()
+      leaveCurrentRoom(true)
     })
   })
 
