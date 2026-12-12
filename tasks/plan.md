@@ -107,6 +107,23 @@ Tách trình xem trong [Kho ảnh](../src/pages/History.tsx) thành thành phầ
 3. Mỗi thông tin có một vị trí chính, tối đa hai lần cùng lúc nếu cần cho thao tác. Dùng một chỉ báo tiến độ trong Solo/Relay, một trạng thái kết nối và một chỉ báo lượt trong Live. Hiển thị lượt của ô hiện tại một lần, các ô còn lại dùng số và dấu hiệu phân biệt người chụp. Bỏ các nút trùng trong cài đặt như đổi cam và thoát phòng. Ưu tiên thông báo lỗi có thể xử lý ngay.
 4. Kiểm tra kích thước khung trước và sau trên cùng màn hình, cùng bố cục. Ở trạng thái thu gọn, tận dụng hết chiều khả dụng theo tỉ lệ ảnh, các nút có vùng chạm tối thiểu 44 × 44 px và tránh che mặt, số đếm, nút chụp lại hoặc ô đang chụp. Xem [các bước nghiệm thu](todo.md#10-xem-ảnh-sau-khi-in-và-tinh-gọn-kho-ảnh).
 
+## 5. Đồng bộ ảnh, hủy lượt và chụp lại tất cả trong phòng Live
+
+**Khi một người bấm chụp**, cả hai máy tắt flash sau khoảng 150 ms. Trong lúc chờ ảnh gốc, hiện khung hình xem trước của đúng người ở ô vừa chụp hoặc hiện “Đang nhận ảnh”. Mỗi lượt có mã do máy chủ xác nhận. Ảnh đến muộn được điền vào đúng ô nếu lượt còn hiệu lực. Máy gửi giữ ảnh đến khi máy nhận xác nhận để có thể gửi lại sau khi mất kết nối. Với chế độ chụp đôi, ô hoàn tất khi đủ ảnh của hai người.
+
+**Hủy chụp.** Hiện nút ở thanh chụp trên cả hai máy ngay khi bắt đầu một lượt. Một trong hai người có thể hủy khi đang đếm ngược hoặc khi ô hiện tại còn chờ ảnh, kể cả lúc tắt đếm ngược. Với chuỗi tự động, hủy sẽ dừng luôn các ô tiếp theo. Hai máy quay về trạng thái sẵn sàng, bỏ ảnh tạm của ô dang dở và giữ các ô đã hoàn tất. Máy chủ xác định thứ tự giữa yêu cầu hủy và sự kiện hoàn tất để hai máy cùng giữ hoặc cùng bỏ một ô. Khi lượt chụp tức thì đã hoàn tất, dùng thao tác chụp lại.
+
+**Chụp lại tất cả.** Hiện nút khi đã có ít nhất một ảnh và lượt chụp đã dừng, kể cả khi đã đủ ô. Một trong hai người có thể bấm nút. Hộp xác nhận ghi rõ “Chụp lại tất cả ảnh của cả hai người?” và có lựa chọn “Giữ ảnh”. Khi xác nhận, tận dụng luồng `live:retake` toàn bộ trong [useLiveRoom](../src/features/live-webrtc/useLiveRoom.ts) để cả hai máy dọn ảnh, trở về ô đầu và chờ người dùng bấm chụp. Giữ phòng, kết nối camera, bố cục và phân lượt hiện tại.
+
+**Thứ tự triển khai.** Gắn mã lượt và phiên bản bộ ảnh vào sự kiện chụp trước, sau đó tách flash khỏi thời gian truyền ảnh, nối hai nút vào [màn hình Live](../src/features/live-webrtc/LiveCallStage.tsx) và [máy chủ Socket.IO](../server/socketServer.mjs). Khi hủy hoặc bắt đầu lại, dừng bộ đếm, hủy tác vụ chờ và bỏ qua ảnh hoặc kết quả ghép đến muộn của lượt cũ. Khi kết nối lại, đối chiếu phiên bản bộ ảnh trước khi gửi bù.
+
+**Nghiệm thu trên hai thiết bị**, ở cả chế độ luân phiên và chụp đôi:
+
+- Cho ảnh đến trễ 6 giây. Flash tắt đúng nhịp, ảnh đến muộn vẫn điền đúng ô.
+- Hủy khi đang đếm ngược, khi đang chờ ảnh và giữa chuỗi tự động. Thử hủy sát thời điểm hoàn tất rồi chụp ngay lượt mới. Hai máy phải thống nhất các ô đã giữ.
+- Thử “Giữ ảnh” và xác nhận “Chụp lại tất cả” khi mới chụp một phần và khi đã đầy khung. Sau khi xác nhận, cả hai máy phải chụp lại được từ ô đầu ngay trong phòng.
+- Cho một máy mất mạng trước khi máy kia hủy hoặc chụp lại tất cả. Sau kết nối lại, ảnh đang truyền của lượt cũ phải được bỏ qua trên cả hai máy.
+
 ## Thứ tự nghiệm thu
 
 1. Với khung 2, 4 và 9 ô, kiểm tra mỗi lần nhấn “Tải Ảnh” chỉ nhận một ảnh photobooth đúng bản xem trước ở màn hình nhận ảnh, thẻ và chi tiết trong Kho ảnh.
