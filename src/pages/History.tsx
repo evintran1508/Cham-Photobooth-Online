@@ -353,7 +353,7 @@ export default function History() {
                           onClick={() =>
                             setZoomedPhoto({
                               url,
-                              title: `Ảnh #${idx + 1}`,
+                              title: `Ảnh ${idx + 1}`,
                               blob: selected.record.cellBlobs[idx],
                               filename: `cham-${selected.record.createdAt}-anh-${idx + 1}.png`,
                             })
@@ -366,7 +366,7 @@ export default function History() {
                             <ZoomIn className="h-4 w-4 text-white opacity-0 transition group-hover:opacity-100" />
                           </span>
                           <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[10px] font-bold text-white tabular-nums">
-                            #{idx + 1}
+                            {idx + 1}
                           </span>
                         </button>
                       ))}

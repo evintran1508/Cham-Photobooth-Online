@@ -7,6 +7,7 @@ export function createSocket(): Socket {
   const transports = onVercel ? ['websocket'] : ['websocket', 'polling']
 
   return io(url, {
+    auth: { binaryLivePhotos: true },
     path,
     transports,
     addTrailingSlash: !onVercel,

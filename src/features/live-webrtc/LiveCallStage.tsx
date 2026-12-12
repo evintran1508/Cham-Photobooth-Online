@@ -15,7 +15,6 @@ import { StripCaption } from '../../components/StripCaption'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
-import { CaptureSettingsDialog } from '../camera/CaptureSettingsDialog'
 import { CaptureTurnIndicator } from '../camera/CaptureTurnIndicator'
 import { useMobileTurnDrag } from './useMobileTurnDrag'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
@@ -42,10 +41,9 @@ interface LiveCallStageProps {
   shots: Record<number, string>
   shooting: boolean
   captureBusy: boolean
-  captureRevision: number
   captureReady: boolean
-  captureStatus: string
   capturePreview: string | null
+  captureReview: { cell: number; url: string } | null
   countdown: number
   countVal: number
   flashCell: number | null
@@ -210,10 +208,9 @@ export function LiveCallStage({
   shots,
   shooting,
   captureBusy,
-  captureRevision,
   captureReady,
-  captureStatus,
   capturePreview,
+  captureReview,
   countdown,
   countVal,
   flashCell,
@@ -232,10 +229,10 @@ export function LiveCallStage({
   poseGuide,
 }: LiveCallStageProps) {
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
-  const [confirmRevision, setConfirmRevision] = useState<number | null>(null)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
-  const reorderable = isMobile && canArrangeTurns && !shooting && !captureBusy
+  const canDrag = canArrangeTurns && captureReady && !shooting && !captureBusy
+  const reorderable = isMobile && canDrag
   const { rootRef, ghostRef, drag } = useMobileTurnDrag(reorderable, layout.id + ':' + showFullStripMobile, onSwapCells)
 
   const total = cellCount(layout)
@@ -256,6 +253,9 @@ export function LiveCallStage({
   const cellPreview = (index: number) => index === activeCell ? capturePreview : null
   const captureDisabled = !captureReady || !peerConnected || captureBusy
   const isMyTurn = turnCells[nextCell]?.mine ?? false
+  const viewfinderPhoto = captureReview?.url ?? capturePreview
+  const mobilePhoto = showFullStripMobile ? capturePreview : viewfinderPhoto
+  const reviewMine = captureReview ? turnCells[captureReview.cell]?.mine : isMyTurn
   const flashMine = flashCell !== null && turnCells[flashCell]?.mine
   const footerPct = (FOOTER / layout.height) * 100
 
@@ -304,7 +304,7 @@ export function LiveCallStage({
       ref={rootRef}
       className="mobile-capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
       onKeyDown={(event) => {
-        if (!reorderable || !event.altKey || !(event.target instanceof HTMLElement)) return
+        if (!canDrag || !event.altKey || !(event.target instanceof HTMLElement)) return
         const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
         const cell = event.target.dataset.turnCell
         if (!direction || cell === undefined) return
@@ -326,7 +326,7 @@ export function LiveCallStage({
             shooting={shooting}
             activeCell={previewCell}
             hasShot={previewCell !== null && Boolean(shots[previewCell])}
-            status={allDone ? `Đã chụp ${takenCount}/${total}` : `Ô ${nextCell + 1} · ${turnLabel}`}
+            status={allDone ? `Đã chụp ${takenCount}/${total}` : `Lượt ${nextCell + 1} · ${turnLabel}`}
             visuallyHideStatus
             showActiveOutline={false}
             countVal={countVal}
@@ -379,8 +379,8 @@ export function LiveCallStage({
                 {showFullStripMobile && split && (
                   <div className="absolute inset-y-0 left-1/2 w-px bg-white/65" />
                 )}
-                {showFullStripMobile && capturePreview && (
-                  <img src={capturePreview} alt="" className="absolute inset-0 z-20 size-full object-cover" />
+                {mobilePhoto && (
+                  <img src={mobilePhoto} alt="Ảnh vừa chụp" className="absolute inset-0 z-20 size-full object-cover" />
                 )}
               </>
             }
@@ -406,7 +406,7 @@ export function LiveCallStage({
                   role={reorderable ? 'group' : undefined}
                   aria-label={reorderable ? `Ô ${i + 1} · ${owner}` : undefined}
                   aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                  className={`absolute overflow-hidden rounded bg-[#24211f] select-none ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
+                  className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition-opacity duration-150 ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
                   {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
@@ -438,7 +438,7 @@ export function LiveCallStage({
         </div>
       ) : (
         <div className="silver-bezel rounded-2xl p-2.5 lg:p-3">
-          <div className="grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
+          <div className="relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
               className={`relative aspect-[4/3] overflow-hidden rounded-xl bg-[#23201e] transition ${
@@ -453,13 +453,16 @@ export function LiveCallStage({
                 className="h-full w-full object-cover"
                 style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
               />
+              {viewfinderPhoto && reviewMine && !split && (
+                <img src={viewfinderPhoto} alt="Ảnh vừa chụp" className="absolute inset-0 size-full object-cover" />
+              )}
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
                 <span>{localRoleLabel}</span>
                 {!micEnabled && <MicOff className="h-3 w-3 text-[#f4ccd0]" />}
               </div>
               {!allDone && isMyTurn && (
                 <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  Lượt ô #{nextCell + 1}
+                  Lượt {nextCell + 1}
                 </span>
               )}
               {isMyTurn && countVal > 0 && (
@@ -487,6 +490,9 @@ export function LiveCallStage({
                 mirror={mirrorPeer}
                 onReconnectPeer={onReconnectPeer}
               />
+              {viewfinderPhoto && !reviewMine && !split && (
+                <img src={viewfinderPhoto} alt="Ảnh bạn vừa chụp" className="absolute inset-0 size-full object-cover" />
+              )}
 
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#ffd84d] backdrop-blur-sm">
                 <span>{peerRoleLabel}</span>
@@ -495,7 +501,7 @@ export function LiveCallStage({
 
               {!allDone && !isMyTurn && (
                 <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-[#ffd84d]">
-                  Lượt ô #{nextCell + 1}
+                  Lượt {nextCell + 1}
                 </span>
               )}
 
@@ -508,6 +514,9 @@ export function LiveCallStage({
               )}
               {flashCell !== null && (!flashMine || split) && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
             </div>
+            {split && viewfinderPhoto && (
+              <img src={viewfinderPhoto} alt="Ảnh chụp chung" className="absolute inset-0 size-full rounded-xl bg-[#161413] object-contain" />
+            )}
           </div>
         </div>
 
@@ -543,8 +552,8 @@ export function LiveCallStage({
       )}
 
       {reorderable && drag && (
-        <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50">
-          <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg">
+        <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50 will-change-transform">
+          <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg ring-2 ring-[#ff8990]">
             {shots[drag.from] && <img src={shots[drag.from]} alt="" className="size-full object-cover" />}
             <CaptureTurnIndicator number={drag.from + 1} owner={turnCells[drag.from].turnOwner} active />
           </div>
@@ -613,41 +622,26 @@ export function LiveCallStage({
             </button>
           </>
         ) : (
-          <button
-            type="button"
-            disabled={captureBusy}
-            onClick={onStartEditing}
-            aria-label="Chỉnh sửa và xuất ảnh"
-            title="Chỉnh sửa và xuất ảnh"
-            className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
-          >
-            <span>Chỉnh sửa & xuất ảnh</span>
-            <ArrowRight className="size-4 shrink-0" />
-          </button>
-        )}
-        {!shooting && takenCount > 0 && (
-          <button type="button" disabled={captureBusy || !captureReady} onClick={() => setConfirmRevision(captureRevision)}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-white text-[#171514] ring-1 ring-black/12 disabled:opacity-50">
-            <RotateCcw className="size-3.5" /> Chụp lại tất cả
-          </button>
-        )}
-        {captureStatus && <span role="status" className="text-center text-[11px] font-semibold leading-tight">{captureStatus}</span>}
-      </CaptureDock>
-
-      {confirmRevision === captureRevision && !shooting && (
-        <CaptureSettingsDialog title="Chụp lại tất cả ảnh của cả hai người?" closeLabel="Đóng xác nhận" onClose={() => setConfirmRevision(null)}>
-          <p className="text-sm">Các ô đã chụp trong phòng sẽ được xóa trên cả hai máy.</p>
-          <div className="flex flex-wrap justify-end gap-2 pb-3">
-            <button type="button" onClick={() => setConfirmRevision(null)}
-              className="rounded-full bg-white px-4 text-sm font-bold">Giữ ảnh</button>
-            <button type="button" disabled={!captureReady || captureBusy}
-              onClick={() => { setConfirmRevision(null); onRetakeAll() }}
-              className="rounded-full bg-[#9e1a22] px-4 text-sm font-bold text-white disabled:opacity-50">
-              Chụp lại tất cả
+          <>
+            <button type="button" disabled={captureBusy || !captureReady} onClick={onRetakeAll}
+              aria-label="Chụp lại tất cả" title="Chụp lại tất cả"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white disabled:opacity-50">
+              <RefreshCw className="size-4" />
             </button>
-          </div>
-        </CaptureSettingsDialog>
-      )}
+            <button
+              type="button"
+              disabled={captureBusy}
+              onClick={onStartEditing}
+              aria-label="Chỉnh sửa và xuất ảnh"
+              title="Chỉnh sửa và xuất ảnh"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
+            >
+              <span>Chỉnh sửa & xuất ảnh</span>
+              <ArrowRight className="size-4 shrink-0" />
+            </button>
+          </>
+        )}
+      </CaptureDock>
 
       {!isMobile && (
         <div className="flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
@@ -671,19 +665,28 @@ export function LiveCallStage({
                       key={i}
                       role="group"
                       aria-label={`Ô ${i + 1} · ${owner}`}
-                      draggable={canArrangeTurns && !shooting}
-                      onDragStart={() => setDragFromCell(i)}
+                      data-turn-cell={canDrag ? i : undefined}
+                      tabIndex={canDrag ? 0 : undefined}
+                      aria-keyshortcuts={canDrag ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
+                      draggable={canDrag}
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move'
+                        event.dataTransfer.setData('text/plain', String(i))
+                        setDragFromCell(i)
+                      }}
                       onDragOver={(e) => {
-                        if (!canArrangeTurns || shooting) return
+                        if (!canDrag || dragFromCell === null) return
                         e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
                         if (dragOverCell !== i) setDragOverCell(i)
                       }}
-                      onDragLeave={() => {
+                      onDragLeave={(event) => {
+                        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
                         if (dragOverCell === i) setDragOverCell(null)
                       }}
                       onDrop={(e) => {
                         e.preventDefault()
-                        if (canArrangeTurns && !shooting && dragFromCell !== null && dragFromCell !== i) {
+                        if (canDrag && dragFromCell !== null && dragFromCell !== i) {
                           onSwapCells(dragFromCell, i)
                         }
                         setDragFromCell(null)
@@ -693,7 +696,7 @@ export function LiveCallStage({
                         setDragFromCell(null)
                         setDragOverCell(null)
                       }}
-                      className={`absolute overflow-hidden rounded bg-[#24211f] select-none ${canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                      className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition-opacity duration-150 ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''} ${dragFromCell === i ? 'opacity-50' : ''}`}
                       style={cellPositionPercent(layout, cell)}
                     >
                       {displayShot && <img src={displayShot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}

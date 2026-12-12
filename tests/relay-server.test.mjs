@@ -182,8 +182,9 @@ test('Relay API blob upload, CORS serving, Socket completion, and atomic fork', 
 
 test('Live WebRTC room signaling & capture sync between host and guest sockets', async () => {
   const srv = await startTestServer()
-  const host = clientIo(srv.baseUrl, { transports: ['websocket'] })
-  const guest = clientIo(srv.baseUrl, { transports: ['websocket'] })
+  const options = { transports: ['websocket'], auth: { binaryLivePhotos: true } }
+  const host = clientIo(srv.baseUrl, options)
+  const guest = clientIo(srv.baseUrl, options)
   try {
     await Promise.all([
       new Promise((r) => host.on('connect', r)),
@@ -316,11 +317,21 @@ test('Live WebRTC room signaling & capture sync between host and guest sockets',
     assert.equal(hData.step.countdown, 10)
     assert.deepEqual(hData.step.roles, ['guest'])
     assert.deepEqual(hData, gData)
-    const shot = { roomId, cellIndex: 0, captureId: hData.step.id, dataUrl: 'data:image/jpeg;base64,abc' }
+    const shot = { roomId, cellIndex: 0, captureId: hData.step.id, jpeg: FAKE_JPEG }
     assert.equal((await host.emitWithAck('live:shot-ready', shot)).ok, false)
-    const committed = new Promise(resolve => host.once('live:capture-state', resolve))
+    const preview = new Promise(resolve => host.once('live:shot-preview', resolve))
+    const frame = 'data:image/jpeg;base64,' + FAKE_JPEG.toString('base64')
+    guest.emit('live:shot-preview', { roomId, cellIndex: 0, captureId: shot.captureId, frame })
+    assert.deepEqual(await preview, { roomId, cellIndex: 0, captureId: shot.captureId, role: 'guest', frame })
+    assert.deepEqual((await host.emitWithAck('live:get-capture', { roomId })).photos, {})
+    const committed = new Promise(resolve => host.once('live:capture-jpeg', resolve))
+    const own = new Promise(resolve => guest.once('live:capture-own', resolve))
     assert.equal((await guest.emitWithAck('live:shot-ready', shot)).ok, true)
-    assert.equal((await committed).photos[0], shot.dataUrl)
+    assert.deepEqual((await committed).photos[0], FAKE_JPEG)
+    const receipt = await own
+    assert.equal(receipt.captureId, shot.captureId)
+    assert.deepEqual(receipt.photos, {})
+    assert.equal((await host.emitWithAck('live:get-capture', { roomId })).photos[0], frame)
     const retaken = new Promise(resolve => host.once('live:capture-state', resolve))
     assert.equal((await guest.emitWithAck('live:retake', { roomId, cellIndex: 0, revision: hData.revision + 1 })).ok, true)
     assert.equal((await retaken).photos[0], null)

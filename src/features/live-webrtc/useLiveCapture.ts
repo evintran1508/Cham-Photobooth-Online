@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { Socket } from 'socket.io-client'
 import type { Layout } from '../../lib/layouts'
 import { playBeep, playShutter } from '../../lib/sound'
-import { captureVideoFrame, composeSplitImages } from '../camera/useCamera'
+import { captureVideoCanvas, composeSplitImages } from '../camera/useCamera'
 import type { LiveRole } from './useLiveRoom'
 
 type Photo = string | Record<LiveRole, string>
@@ -26,18 +26,50 @@ export interface CaptureUpdate {
   reset?: boolean
 }
 
+type BinaryPhoto = ArrayBuffer | Record<LiveRole, ArrayBuffer>
+
+export function decodeCaptureJPEG(update: Omit<CaptureUpdate, 'photos'> & { photos: Record<number, BinaryPhoto> }): CaptureUpdate {
+  function dataURL(buffer: ArrayBuffer) {
+    const bytes = new Uint8Array(buffer)
+    // Chunk boundaries must be divisible by three for concatenated base64.
+    let url = 'data:image/jpeg;base64,'
+    for (let offset = 0; offset < bytes.length; offset += 24576) {
+      url += btoa(String.fromCharCode(...bytes.subarray(offset, offset + 24576)))
+    }
+    return url
+  }
+  const photos = Object.fromEntries(Object.entries(update.photos).map(([cell, photo]) =>
+    [cell, photo instanceof ArrayBuffer ? dataURL(photo) : { host: dataURL(photo.host), guest: dataURL(photo.guest) }]))
+  return { ...update, photos }
+}
+
 const emptyState: CaptureUpdate = {
   roomId: '', revision: -1, step: null, preferredCell: null, photos: {},
 }
 
-function readFrame(video: HTMLVideoElement | null, aspect: number, width: number, mirror: boolean) {
+function readCanvas(video: HTMLVideoElement | null, aspect: number, width: number, mirror: boolean) {
   if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null
   try {
-    const frame = captureVideoFrame(video, aspect, width, mirror)
-    return frame.startsWith('data:image/jpeg;base64,') ? frame : null
+    return captureVideoCanvas(video, aspect, width, mirror)
   } catch {
     return null
   }
+}
+
+interface ShotPreview {
+  roomId: string
+  captureId: string
+  cellIndex: number
+  role: LiveRole
+  frame: string
+}
+
+function thumbnail(canvas: HTMLCanvasElement) {
+  const small = document.createElement('canvas')
+  small.width = 320
+  small.height = Math.max(1, Math.round(canvas.height * small.width / canvas.width))
+  small.getContext('2d')!.drawImage(canvas, 0, 0, small.width, small.height)
+  return small.toDataURL('image/jpeg', 0.7)
 }
 
 interface CaptureOptions {
@@ -63,16 +95,42 @@ export function useLiveCapture({
   const [flashCell, setFlashCell] = useState<number | null>(null)
   const [status, setStatus] = useState('')
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(null)
+  const [reviewCell, setReviewCell] = useState<number | null>(null)
+  const reviewTimer = useRef<number>(0)
+  const frames = useRef<{ key: string; parts: Partial<Record<LiveRole, { url: string; exact: boolean }>> }>({ key: '', parts: {} })
   const [busy, setBusy] = useState(false)
   const actionRef = useRef<symbol | null>(null)
   const flashTimer = useRef<number>(0)
+  const localShot = useRef<{ roomId: string; captureId: string; cellIndex: number; jpeg: ArrayBuffer } | null>(null)
   const [composed, setComposed] = useState<Record<number, { photo: Photo; url: string }>>({})
   const compositionCache = useRef(new WeakMap<Record<LiveRole, string>, Map<number, Promise<string>>>())
+
+  const showFrame = useCallback((packet: ShotPreview, exact = true) => {
+    const step = stateRef.current.step
+    if (packet.roomId !== room.current || !step || step.id !== packet.captureId ||
+        step.cellIndex !== packet.cellIndex || !step.roles.includes(packet.role)) return
+    const key = `${step.id}:${step.cellIndex}`
+    const previous = frames.current.key === key ? frames.current.parts : {}
+    if (!exact && previous[packet.role]?.exact) return
+    const parts = { ...previous, [packet.role]: { url: packet.frame, exact } }
+    frames.current = { key, parts }
+    if (!step.split) {
+      setPreview({ key, url: packet.frame })
+    } else if (parts.host && parts.guest) {
+      const aspect = layout.cells[step.cellIndex]?.aspect ?? 4 / 3
+      void composeSplitImages(parts.host.url, parts.guest.url, aspect, 480).then(url => {
+        if (frames.current.parts === parts) setPreview({ key, url })
+      }).catch(() => {})
+    }
+  }, [layout, room])
 
   const reset = useCallback(() => {
     stateRef.current = emptyState
     actionRef.current = null
+    localShot.current = null
     window.clearTimeout(flashTimer.current)
+    window.clearTimeout(reviewTimer.current)
+    setReviewCell(null)
     setState(emptyState)
     setCountVal(0)
     setBusy(false)
@@ -87,6 +145,12 @@ export function useLiveCapture({
     if (snapshot || update.reset) photos = update.photos
     else if (Object.keys(update.photos).length) photos = { ...photos, ...update.photos }
     const next = { ...update, photos }
+    window.clearTimeout(reviewTimer.current)
+    const completed = previous.step?.cellIndex
+    if (!snapshot && !next.step && completed !== undefined && update.photos[completed]) {
+      setReviewCell(completed)
+      reviewTimer.current = window.setTimeout(() => setReviewCell(null), 500)
+    } else setReviewCell(null)
     if (update.reset || (previous.step && !next.photos[previous.step.cellIndex] &&
         previous.step.id !== next.step?.id)) {
       window.clearTimeout(flashTimer.current)
@@ -114,6 +178,15 @@ export function useLiveCapture({
     if (update.revision > stateRef.current.revision + 1) sync()
     else applyUpdate(update)
   }, [applyUpdate, sync])
+
+  const receiveOwn = useCallback((update: CaptureUpdate & { captureId: string; cellIndex: number }) => {
+    const shot = localShot.current
+    if (!shot || shot.roomId !== update.roomId || shot.captureId !== update.captureId || shot.cellIndex !== update.cellIndex) {
+      sync()
+      return
+    }
+    receive(decodeCaptureJPEG({ ...update, photos: { [shot.cellIndex]: shot.jpeg } }))
+  }, [receive, sync])
 
   const request = useCallback((event: string, payload: object) => {
     const client = socket.current
@@ -157,15 +230,17 @@ export function useLiveCapture({
     if (!key || cellIndex === undefined || startAt === undefined || countdown === undefined) return
 
     const stepStart = startAt
-    const stepKey = key
     const shutterAt = stepStart + countdown * 1000
     const code = room.current
     const photographer = role.current
     let lastCount = 0
     let shutter = false
+    let waiting = false
     let sending = false
     let lastSend = 0
-    let dataUrl: string | null = null
+    let jpeg: ArrayBuffer | null = null
+    let encoding = false
+    let accepted = false
     let stopped = false
 
     function tick() {
@@ -189,39 +264,59 @@ export function useLiveCapture({
           window.clearTimeout(flashTimer.current)
           flashTimer.current = window.setTimeout(() => setFlashCell(null), 150)
           playShutter(sound.current)
-          const relay = fallback.current
-          const peer = readFrame(remoteVideo.current, aspect, 360, mirrorPeer.current) ??
-            (relay && Date.now() - relay.receivedAt < 2000 ? relay.frame : null)
-          if (split && peer) {
-            const self = readFrame(localVideo.current, aspect, 360, mirrorLocal.current)
-            if (self) {
-              const [host, guest] = photographer === 'host' ? [self, peer] : [peer, self]
-              void composeSplitImages(host, guest, aspect, 480).then((url) => {
-                if (!stopped) setPreview({ key: stepKey, url })
-              }).catch(() => {})
-            }
-          } else if (!ownsStep && peer) setPreview({ key: stepKey, url: peer })
         }
-        setStatus('Đang nhận ảnh…')
+        if (elapsed < 2000 && (split || !ownsStep)) {
+          const relay = fallback.current
+          const frame = readCanvas(remoteVideo.current, aspect, 360, mirrorPeer.current)?.toDataURL('image/jpeg', 0.7) ??
+            (relay && Date.now() - relay.receivedAt < 2000 ? relay.frame : null)
+          if (frame) showFrame({ roomId: code, captureId: step.id, cellIndex: step.cellIndex,
+            role: photographer === 'host' ? 'guest' : 'host', frame }, false)
+        }
       }
 
+      if (!waiting && elapsed > 700) {
+        waiting = true
+        setStatus('Đang đồng bộ ảnh…')
+      }
       if (elapsed > 8000) {
-        setStatus(ownsStep && !dataUrl && photographer && !step.received.includes(photographer)
+        setStatus(ownsStep && !jpeg && photographer && !step.received.includes(photographer)
           ? 'Camera chưa có ảnh. Hãy hủy lượt và thử lại.'
           : 'Đang chờ đồng bộ ảnh…')
       }
 
-      if (!ownsStep || !photographer || step.received.includes(photographer)) return
-      if (!dataUrl && elapsed < 2000) {
-        dataUrl = readFrame(localVideo.current, aspect, split ? 900 : 1080, mirrorLocal.current)
-        if (dataUrl && !split) setPreview({ key: stepKey, url: dataUrl })
+      if (!ownsStep || !photographer || accepted || step.received.includes(photographer)) return
+      if (!jpeg && !encoding && elapsed < 2000) {
+        const canvas = readCanvas(localVideo.current, aspect, split ? 900 : 1080, mirrorLocal.current)
+        if (!canvas) return
+        encoding = true
+        const packet = { roomId: code, captureId: step.id, cellIndex: step.cellIndex,
+          role: photographer, frame: thumbnail(canvas) }
+        showFrame(packet)
+        if (socket.current?.connected) socket.current.emit('live:shot-preview', packet)
+        canvas.toBlob(async blob => {
+          try {
+            if (!blob || stopped) return
+            const buffer = await blob.arrayBuffer()
+            if (stopped) return
+            jpeg = buffer
+            localShot.current = { roomId: code, captureId: step.id, cellIndex: step.cellIndex, jpeg }
+            tick()
+          } catch {
+            if (!stopped) setStatus('Không đọc được ảnh. Hãy hủy lượt và thử lại.')
+          } finally {
+            encoding = false
+          }
+        }, 'image/jpeg', 0.84)
       }
       const client = socket.current
-      if (!dataUrl || sending || !client?.connected || now - lastSend < 1000) return
+      if (!jpeg || sending || !client?.connected || now - lastSend < 1000) return
       sending = true
       lastSend = now
-      client.volatile.timeout(2000).emit('live:shot-ready', { roomId: code, captureId: id, cellIndex, dataUrl },
-        () => { sending = false })
+      client.timeout(6000).emit('live:shot-ready', { roomId: code, captureId: id, cellIndex, jpeg },
+        (error: Error | null, result?: { ok: boolean }) => {
+          sending = false
+          accepted = !error && Boolean(result?.ok)
+        })
     }
 
     tick()
@@ -235,9 +330,12 @@ export function useLiveCapture({
       setStatus('')
     }
   }, [aspect, cellIndex, clockOffset, countdown, fallback, id, key, localVideo, mirrorLocal,
-    mirrorPeer, ownsStep, remoteVideo, role, room, socket, sound, split, startAt, sync])
+    mirrorPeer, ownsStep, remoteVideo, role, room, showFrame, socket, sound, split, startAt, sync])
 
-  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
+  useEffect(() => () => {
+    window.clearTimeout(flashTimer.current)
+    window.clearTimeout(reviewTimer.current)
+  }, [])
 
   useEffect(() => {
     let stopped = false
@@ -278,8 +376,10 @@ export function useLiveCapture({
 
   return {
     reset, applyUpdate, receive, sync, shots, shooting: Boolean(state.step), busy, countVal, flashCell, status,
+    showFrame, receiveOwn,
     revision: state.revision,
     activeCell: activeCell < 0 ? null : activeCell,
+    review: reviewCell !== null && shots[reviewCell] ? { cell: reviewCell, url: shots[reviewCell] } : null,
     preview: preview && preview.key === key ? preview.url : null,
     triggerCapture, cancelCapture, retakeCell,
   }

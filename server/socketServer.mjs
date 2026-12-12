@@ -75,6 +75,7 @@ export function attachSocketServer(httpServer, options = {}) {
       const room = {
         id: generateRoomCode(6),
         hostId: socket.id,
+        binaryPhotos: { host: socket.handshake.auth?.binaryLivePhotos === true },
         guestId: null,
         tokens: { host: randomBytes(32).toString('hex'), guest: null },
         settings: {
@@ -125,6 +126,8 @@ export function attachSocketServer(httpServer, options = {}) {
           return null
         }
         room[role + 'Id'] = socket.id
+        room.binaryPhotos ??= {}
+        room.binaryPhotos[role] = socket.handshake.auth?.binaryLivePhotos === true
         room.tokens[role] ??= randomBytes(32).toString('hex')
         rooms.connected(room, role)
         return { room, role, previousId }
@@ -190,15 +193,19 @@ export function attachSocketServer(httpServer, options = {}) {
 
     registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
 
-    onRoomChange('live:swap-cells', async ({ roomId, from, to, cellOwners }) => {
+    onRoomChange('live:swap-cells', async ({ roomId, from, to, cellOwners, revision }, ack) => {
       const code = joinedRoom(roomId)
       if (!code) return
       const updated = await rooms.update(code, (room) => {
-        if (room[socket.data.liveRole + 'Id'] !== socket.id || room.capture?.active) return null
+        if (room[socket.data.liveRole + 'Id'] !== socket.id || room.capture?.active ||
+            (revision !== undefined && revision !== (room.capture?.revision ?? 0))) return null
         const total = room.settings.cellOwners?.length ?? cellOwners?.length
         if (!Number.isInteger(total) || !Number.isInteger(from) || !Number.isInteger(to) ||
-            from < 0 || to < 0 || from >= total || to >= total) return null
-        if (Array.isArray(cellOwners)) room.settings.cellOwners = cellOwners
+            from < 0 || to < 0 || from >= total || to >= total || from === to) return null
+        if (room.settings.cellOwners) {
+          const owners = room.settings.cellOwners
+          ;[owners[from], owners[to]] = [owners[to], owners[from]]
+        } else if (Array.isArray(cellOwners)) room.settings.cellOwners = cellOwners
         if (room.settings.posePlan) {
           room.settings.posePlan = room.settings.posePlan.map(round => ({
             ...round,
@@ -207,7 +214,10 @@ export function attachSocketServer(httpServer, options = {}) {
         }
         return { settings: room.settings, capture: swapLiveCapture(room, from, to) }
       })
-      if (!updated) return
+      if (!updated) {
+        if (typeof ack === 'function') ack({ ok: false })
+        return
+      }
       if (updated.settings.posePlan) io.to(`live:${code}`).emit('live:settings-updated', { posePlan: updated.settings.posePlan })
       io.to(`live:${code}`).emit('live:cells-swapped', {
         from,
@@ -215,6 +225,7 @@ export function attachSocketServer(httpServer, options = {}) {
         cellOwners: updated.settings.cellOwners,
       })
       io.to(`live:${code}`).emit('live:capture-state', updated.capture)
+      if (typeof ack === 'function') ack({ ok: true })
     })
 
     socket.on('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {

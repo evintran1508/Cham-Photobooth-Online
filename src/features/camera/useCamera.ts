@@ -232,14 +232,14 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
 
 /**
  * Crops the current video frame to targetAspect (width / height), mirrored horizontally
- * for front camera consistency, and outputs a JPEG data URL.
+ * for front camera consistency.
  */
-export function captureVideoFrame(
+export function captureVideoCanvas(
   video: HTMLVideoElement,
   targetAspect: number,
   outWidth = 1080,
   mirror = true,
-): string {
+): HTMLCanvasElement {
   const vw = video.videoWidth || 1280
   const vh = video.videoHeight || 720
   let sw = vw
@@ -261,7 +261,11 @@ export function captureVideoFrame(
     ctx.scale(-1, 1)
   }
   ctx.drawImage(video, sx, sy, sw, sh, 0, 0, c.width, c.height)
-  return c.toDataURL('image/jpeg', 0.9)
+  return c
+}
+
+export function captureVideoFrame(video: HTMLVideoElement, targetAspect: number, outWidth = 1080, mirror = true) {
+  return captureVideoCanvas(video, targetAspect, outWidth, mirror).toDataURL('image/jpeg', 0.9)
 }
 
 /**

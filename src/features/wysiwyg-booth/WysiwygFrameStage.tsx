@@ -174,7 +174,7 @@ export function WysiwygFrameStage({
 
                   {/* Cell Index Badge */}
                   <span className="pointer-events-none absolute top-2 left-2 z-20 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-white backdrop-blur-sm">
-                    #{i + 1}
+                    {i + 1}
                   </span>
 
                   {/* Countdown Overlay */}
@@ -231,7 +231,7 @@ export function WysiwygFrameStage({
                       : 'cursor-default bg-[#1f1d1b] text-[#a39a90]'
                   }`}
                 >
-                  <span className="text-sm font-bold tabular-nums sm:text-base">#{i + 1}</span>
+                  <span className="text-sm font-bold tabular-nums sm:text-base">{i + 1}</span>
                   <span className="text-[10px] font-medium sm:text-[11px]">
                     {isEditable ? 'Chạm để chụp' : otherOwnerLabel}
                   </span>

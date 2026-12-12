@@ -107,14 +107,14 @@ export function MobileViewfinderStage({
                 }}
               />
               <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white backdrop-blur-sm">
-                Ô #{activeCell + 1}/{total}
+                Lượt {activeCell + 1}/{total}
               </span>
             </>
           ) : peerActiveCell !== null && remoteStream ? (
             <>
               <RemoteVideo stream={remoteStream} filterCss={filter.css} />
               <span className="pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-full bg-black/70 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-white backdrop-blur-sm">
-                Bạn kia · Ô #{peerActiveCell + 1}
+                Bạn kia · Lượt {peerActiveCell + 1}
               </span>
             </>
           ) : shot ? (
@@ -138,7 +138,7 @@ export function MobileViewfinderStage({
             </>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-white/75">
-              Ô #{displayCell + 1}
+              Lượt {displayCell + 1}
             </div>
           )}
 
@@ -194,12 +194,12 @@ export function MobileViewfinderStage({
                 <>
                   <img src={thumb} alt="" className="h-full w-full object-cover" />
                   <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[10px] font-bold tabular-nums text-white">
-                    #{i + 1}
+                    {i + 1}
                   </span>
                 </>
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center leading-tight">
-                  <span className="text-xs font-bold tabular-nums">#{i + 1}</span>
+                  <span className="text-xs font-bold tabular-nums">{i + 1}</span>
                   {!isEditable && (
                     <span className="text-[9px]">{isPeer ? 'Đang chụp' : 'Bạn'}</span>
                   )}

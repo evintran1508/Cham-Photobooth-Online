@@ -1,6 +1,5 @@
 import { CountdownPicker } from '../components/CountdownPicker'
 import {
-  AlertTriangle,
   ArrowLeft,
   LogOut,
   Mic,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { AutoSaveToggle } from '../components/AutoSaveToggle'
 import { CopyTextButton } from '../components/CopyTextButton'
 import { InviteQrButton } from '../components/InviteDialog'
@@ -75,6 +75,39 @@ export default function LiveBooth() {
   })
   const { peerConnected, sendMediaState } = live
   const compactCapture = isMobile && live.phase === 'calling' && Boolean(live.roomId)
+  const usingFallback = peerConnected && live.webrtcState !== 'connected' && Boolean(live.remoteFallbackFrame) && !live.hasTurn
+  const { roomError, captureStatus } = live
+  const joiningFromLink = Boolean(paramRoomId && !live.roomId && !roomError)
+
+  useEffect(() => {
+    if (joiningFromLink) toast.loading('Đang kết nối với phòng Live…', { id: 'live-joining' })
+    return () => { toast.dismiss('live-joining') }
+  }, [joiningFromLink])
+
+  useEffect(() => {
+    if (camErr) toast.error(camErr, { id: 'live-camera' })
+    else if (audioWarning) toast.warning(audioWarning, { id: 'live-camera' })
+    else toast.dismiss('live-camera')
+    return () => { toast.dismiss('live-camera') }
+  }, [audioWarning, camErr])
+
+  useEffect(() => {
+    if (roomError) toast.error(roomError, { id: 'live-room-error' })
+    return () => { toast.dismiss('live-room-error') }
+  }, [roomError])
+
+  useEffect(() => {
+    if (usingFallback) toast.warning('Đang dùng ảnh dự phòng. Mở cài đặt để kết nối lại.', { id: 'live-fallback' })
+    return () => { toast.dismiss('live-fallback') }
+  }, [usingFallback])
+
+  useEffect(() => {
+    if (captureStatus) {
+      if (captureStatus.startsWith('Đang ')) toast.loading(captureStatus, { id: 'live-capture' })
+      else toast.error(captureStatus, { id: 'live-capture' })
+    }
+    return () => { toast.dismiss('live-capture') }
+  }, [captureStatus])
 
   useEffect(() => {
     if (peerConnected) sendMediaState(micEnabled && micVolume > 0, facing === 'user')
@@ -156,9 +189,7 @@ export default function LiveBooth() {
     nav('/live', { replace: true })
   }
 
-  if (paramRoomId && !live.roomId && !live.roomError) {
-    return <p role="status" className="py-8 text-center text-white">Đang kết nối với phòng Live…</p>
-  }
+  if (joiningFromLink) return null
 
   // Lobby View
   if (!live.roomId) {
@@ -187,27 +218,6 @@ export default function LiveBooth() {
             </p>
           </div>
         </div>
-
-        {camErr && (
-          <div className="silver-panel flex items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
-            <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
-            <span>{camErr}</span>
-          </div>
-        )}
-
-        {audioWarning && !camErr && (
-          <div className="silver-panel flex items-center gap-3 rounded-2xl p-4 text-xs font-semibold text-amber-950 sm:text-sm">
-            <MicOff className="h-4.5 w-4.5 shrink-0 text-[#9e1a22]" />
-            <span>{audioWarning}</span>
-          </div>
-        )}
-
-        {live.roomError && (
-          <div className="silver-panel flex items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
-            <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
-            <span>{live.roomError}</span>
-          </div>
-        )}
 
         <div className="grid gap-5 md:grid-cols-2">
           <div className="silver-panel flex flex-col justify-between space-y-5 rounded-2xl p-6">
@@ -508,31 +518,6 @@ export default function LiveBooth() {
         </CaptureSettingsDialog>
       )}
 
-      {live.peerConnected &&
-        live.webrtcState !== 'connected' &&
-        Boolean(live.remoteFallbackFrame) &&
-        !live.hasTurn && (
-          <div className="silver-panel flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-xs font-semibold text-amber-950">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-[#9e1a22]" />
-            <span>{compactCapture ? 'Đang dùng ảnh dự phòng. Mở cài đặt để kết nối lại.' : 'Đang dùng chế độ ảnh dự phòng không có tiếng do khác mạng NAT và chưa cấu hình máy chủ TURN trên Vercel.'}</span>
-          </div>
-        )}
-
-      {/* Live Presence / Activity Notice Banner */}
-      {live.presenceNotice && (!compactCapture || live.presenceNotice.tone === 'warn' && live.peerConnected) && (
-        <div
-          className={`w-full rounded-xl px-4 py-2.5 text-center text-xs font-bold shadow-sm ${
-            live.presenceNotice.tone === 'success'
-              ? 'bg-emerald-100 text-emerald-950 ring-1 ring-emerald-700/20'
-              : live.presenceNotice.tone === 'warn'
-                ? 'bg-amber-100 text-amber-950 ring-1 ring-amber-700/20'
-                : 'silver-panel text-[#171514]'
-          }`}
-        >
-          {live.presenceNotice.text}
-        </div>
-      )}
-
       {live.phase === 'calling' ? (
         <LiveCallStage
           layout={layout}
@@ -555,10 +540,9 @@ export default function LiveBooth() {
           shots={live.shots}
           shooting={live.shooting}
           captureBusy={live.captureBusy}
-          captureRevision={live.captureRevision}
           captureReady={live.socketConnected}
           capturePreview={live.capturePreview}
-          captureStatus={live.captureStatus}
+          captureReview={live.captureReview}
           countdown={countdown}
           countVal={live.countVal}
           flashCell={live.flashCell}

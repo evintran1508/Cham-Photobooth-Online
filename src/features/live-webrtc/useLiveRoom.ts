@@ -1,11 +1,12 @@
 import { buildPoseRounds, type PoseRound } from '../meme-pose/presets'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Socket } from 'socket.io-client'
+import { toast } from 'sonner'
 import { cellCount, getLayout } from '../../lib/layouts'
 import { createSocket } from '../../lib/socket'
 import { playRoomJoin, playRoomLeave, unlockAudio } from '../../lib/sound'
 import { useBooth } from '../../store'
-import { useLiveCapture, type CaptureUpdate } from './useLiveCapture'
+import { decodeCaptureJPEG, useLiveCapture, type CaptureUpdate } from './useLiveCapture'
 
 export type LiveStyle = 'split' | 'alternating'
 export type LiveRole = 'host' | 'guest'
@@ -21,11 +22,6 @@ export interface LiveSettings {
   liveStyle: LiveStyle
   editorRole: EditorRole
   cellOwners?: LiveRole[]
-}
-
-export interface PresenceNotice {
-  text: string
-  tone: 'success' | 'info' | 'warn'
 }
 
 export interface EditorDraft {
@@ -178,7 +174,7 @@ export function useLiveRoom({
   const [peerMicEnabled, setPeerMicEnabled] = useState(true)
   const [mirrorPeer, setMirrorPeer] = useState(true)
   const [roomError, setRoomError] = useState('')
-  const [presenceNotice, setPresenceNotice] = useState<PresenceNotice | null>(null)
+  const [pendingSwap, setPendingSwap] = useState<{ revision: number; roomId: string; from: number; to: number; owners: LiveRole[] } | null>(null)
 
   const iceServersRef = useRef<RTCIceServer[]>(getDefaultIceServers())
 
@@ -215,7 +211,6 @@ export function useLiveRoom({
   const mirrorLocalRef = useRef(mirrorLocal)
   const mirrorPeerRef = useRef(mirrorPeer)
   const clockOffsetRef = useRef(0)
-  const noticeTimerRef = useRef<number | null>(null)
 
   const roleRef = useRef(role)
   const roomIdRef = useRef(roomId)
@@ -227,14 +222,17 @@ export function useLiveRoom({
   const onFinishedRef = useRef(onFinishedPhotos)
 
   const {
-    reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, sync: syncCapture, shots, shooting,
-    busy: captureBusy, status: captureStatus, preview: capturePreview, revision: captureRevision, activeCell, flashCell, countVal,
+    reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, receiveOwn, sync: syncCapture, shots, shooting,
+    busy: captureBusy, status: captureStatus, preview: capturePreview, review: captureReview, showFrame,
+    revision: captureRevision, activeCell, flashCell, countVal,
     cancelCapture, retakeCell, triggerCapture: triggerSyncCapture,
   } = useLiveCapture({
     socket: socketRef, room: roomIdRef, role: roleRef, clockOffset: clockOffsetRef,
     localVideo: localVideoRef, remoteVideo: remoteVideoRef, fallback: remoteFallbackFrameRef,
     mirrorLocal: mirrorLocalRef, mirrorPeer: mirrorPeerRef, sound: soundRef, layout: getLayout(layoutId),
   })
+  const showPreviewRef = useRef(showFrame)
+  useEffect(() => { showPreviewRef.current = showFrame }, [showFrame])
 
   useEffect(() => {
     localStreamRef.current = localStream
@@ -261,14 +259,6 @@ export function useLiveRoom({
     roomId,
     soundEnabled,
   ])
-
-  const pushNotice = useCallback((text: string, tone: PresenceNotice['tone'] = 'info') => {
-    setPresenceNotice({ text, tone })
-    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
-    noticeTimerRef.current = window.setTimeout(() => {
-      setPresenceNotice(null)
-    }, 5000)
-  }, [])
 
   const flushPendingCandidates = useCallback(async (pc: RTCPeerConnection) => {
     if (!pc.remoteDescription || pendingCandidatesRef.current.length === 0) return
@@ -509,7 +499,7 @@ export function useLiveRoom({
             }
             if (res.capture) applyCapture(res.capture, true)
             syncCapture()
-            if (resumeToken) pushNotice('Đã kết nối lại phòng Live.', 'success')
+            if (resumeToken) toast.success('Đã kết nối lại phòng Live.', { id: 'live-presence' })
             playRoomJoin(soundRef.current)
             if (res.settings) {
               setPosePlan(res.settings.posePlan ?? buildPoseRounds(cellCount(getLayout(res.settings.layoutId))))
@@ -532,7 +522,7 @@ export function useLiveRoom({
         },
       )
     },
-    [applyCapture, cleanupPeer, ensurePeerConnection, pushNotice, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
+    [applyCapture, cleanupPeer, ensurePeerConnection, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
   )
 
   // Setup Socket.io connection
@@ -581,7 +571,7 @@ export function useLiveRoom({
       setPeerMicEnabled(true)
       setMirrorPeer(true)
       playRoomJoin(soundRef.current)
-      pushNotice('Bạn của bạn vừa vào phòng! Có thể trò chuyện và bắt đầu chụp.', 'success')
+      toast.success('Bạn của bạn vừa vào phòng.', { id: 'live-presence' })
       const code = roomIdRef.current
       if (!code) return
       cleanupPeer()
@@ -658,11 +648,14 @@ export function useLiveRoom({
             : settings.editorRole === 'guest'
               ? 'Bạn mời'
               : 'Cả hai người'
-        pushNotice(`Quyền chỉnh sửa & xuất ảnh: ${label}.`, 'info')
+        toast.info(`Quyền chỉnh sửa & xuất ảnh: ${label}.`, { id: 'live-editor-role' })
       }
     })
 
     socket.on('live:capture-state', receiveCapture)
+    socket.on('live:capture-jpeg', packet => receiveCapture(decodeCaptureJPEG(packet)))
+    socket.on('live:capture-own', receiveOwn)
+    socket.on('live:shot-preview', (packet) => showPreviewRef.current(packet))
 
     socket.on('live:peer-media-state', ({ micEnabled, mirrorVideo }: { micEnabled: boolean; mirrorVideo?: boolean }) => {
       setPeerMicEnabled(Boolean(micEnabled))
@@ -701,7 +694,6 @@ export function useLiveRoom({
             })()
         cellOwnersRef.current = nextOwners
         setCellOwners(nextOwners)
-        pushNotice(`Đã đổi vị trí lượt chụp giữa ô #${from + 1} và ô #${to + 1}.`, 'info')
       },
     )
 
@@ -709,11 +701,10 @@ export function useLiveRoom({
       setPeerConnected(false)
       cleanupPeer()
       if (!temporary) playRoomLeave(soundRef.current)
-      pushNotice(temporary ? 'Bạn của bạn tạm mất kết nối.' : 'Bạn của bạn vừa rời phòng.', 'warn')
+      toast.warning(temporary ? 'Bạn của bạn tạm mất kết nối.' : 'Bạn của bạn vừa rời phòng.', { id: 'live-presence' })
     })
 
     return () => {
-      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current)
       cleanupPeer()
       socket.disconnect()
     }
@@ -722,8 +713,8 @@ export function useLiveRoom({
     ensurePeerConnection,
     flushPendingCandidates,
     joinRoom,
-    pushNotice,
     receiveCapture,
+    receiveOwn,
     resetCapture,
     setCountdown,
     setFilter,
@@ -789,7 +780,9 @@ export function useLiveRoom({
     setPhase('calling')
     setEditorDraft(null)
     setFinalExport(null)
-    setPresenceNotice(null)
+    setPendingSwap(null)
+    toast.dismiss('live-presence')
+    toast.dismiss('live-editor-role')
     setRoomError('')
   }, [cleanupPeer, resetCapture])
 
@@ -832,7 +825,9 @@ export function useLiveRoom({
 
   const swapCells = useCallback(
     (from: number, to: number) => {
-      if (shooting || captureBusy || !socketRef.current?.connected || from === to) return
+      const socket = socketRef.current
+      const code = roomIdRef.current
+      if (shooting || captureBusy || pendingSwap || !socket?.connected || !code || from === to) return
       const total = cellCount(layoutRef.current)
       if (from < 0 || from >= total || to < 0 || to >= total) return
       const base =
@@ -840,16 +835,18 @@ export function useLiveRoom({
           ? [...cellOwnersRef.current]
           : buildDefaultCellOwners(total)
       ;[base[from], base[to]] = [base[to], base[from]]
-      if (roomIdRef.current) {
-        socketRef.current?.emit('live:swap-cells', {
-          roomId: roomIdRef.current,
-          from,
-          to,
-          cellOwners: base,
+      const swap = { roomId: code, from, to, revision: captureRevision, owners: base }
+      setPendingSwap(swap)
+      socket.timeout(3000).emit('live:swap-cells', { roomId: code, from, to, revision: captureRevision, cellOwners: base },
+        (error: Error | null, result?: { ok: boolean }) => {
+          setPendingSwap(current => current === swap ? null : current)
+          if (roomIdRef.current === code && (error || !result?.ok)) {
+            toast.error('Chưa đổi được vị trí. Hãy thử lại.', { id: 'live-swap-error' })
+            syncCapture()
+          }
         })
-      }
     },
-    [captureBusy, shooting],
+    [captureBusy, captureRevision, pendingSwap, shooting, syncCapture],
   )
 
   const startEditing = useCallback(() => {
@@ -901,13 +898,18 @@ export function useLiveRoom({
     }
   }, [layoutId, shots])
 
+  const optimisticSwap = pendingSwap?.roomId === roomId && pendingSwap.revision === captureRevision ? pendingSwap : null
+  const visibleShots = optimisticSwap
+    ? { ...shots, [optimisticSwap.from]: shots[optimisticSwap.to], [optimisticSwap.to]: shots[optimisticSwap.from] }
+    : shots
+
   return {
     socketConnected,
     roomId,
     role,
     liveStyle,
     editorRole,
-    cellOwners,
+    cellOwners: optimisticSwap?.owners ?? cellOwners,
     phase,
     peerConnected,
     webrtcState,
@@ -919,13 +921,12 @@ export function useLiveRoom({
     peerMicEnabled,
     mirrorPeer,
     roomError,
-    presenceNotice,
-    shots,
+    shots: visibleShots,
     activeCell,
     shooting,
-    captureBusy,
-    captureRevision,
+    captureBusy: captureBusy || Boolean(optimisticSwap),
     capturePreview,
+    captureReview,
     captureStatus,
     countVal,
     flashCell,

@@ -57,12 +57,40 @@ export function cancelLiveCapture(room) {
 export function registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom) {
   const authorized = (room) => room?.[socket.data.liveRole + 'Id'] === socket.id
 
+  socket.on('live:shot-preview', payload => {
+    const { roomId, captureId, cellIndex, frame } = payload ?? {}
+    const code = joinedRoom(roomId)
+    if (!code || typeof captureId !== 'string' || captureId.length > 64 || !Number.isInteger(cellIndex) ||
+        typeof frame !== 'string' || frame.length > 120_000 || !frame.startsWith('data:image/jpeg;base64,')) return
+    socket.to(`live:${code}`).emit('live:shot-preview', {
+      roomId: code, captureId, cellIndex, role: socket.data.liveRole, frame,
+    })
+  })
+
   function mutate(event, change) {
     onRoomChange(event, async (payload, ack) => {
       const code = joinedRoom(payload?.roomId)
       const result = code && await rooms.update(code, (room) =>
         authorized(room) ? change(room, captureState(room), payload) : null)
-      if (result?.state) io.to(`live:${code}`).emit('live:capture-state', result.state)
+      if (result?.state) {
+        const state = result.state
+        const group = `live:${code}`
+        const cell = payload.cellIndex
+        const photo = state.photos[cell]
+        if (result.recipients && photo) {
+          const bytes = url => Buffer.from(url.slice('data:image/jpeg;base64,'.length), 'base64')
+          for (const recipient of result.recipients) {
+            if (!recipient.binary) {
+              io.to(recipient.id).emit('live:capture-state', state)
+            } else if (recipient.id === socket.id && typeof photo === 'string' && Buffer.isBuffer(payload.jpeg)) {
+              socket.emit('live:capture-own', { ...state, photos: {}, captureId: payload.captureId, cellIndex: cell })
+            } else {
+              const image = typeof photo === 'string' ? bytes(photo) : { host: bytes(photo.host), guest: bytes(photo.guest) }
+              io.to(recipient.id).emit('live:capture-jpeg', { ...state, photos: { [cell]: image } })
+            }
+          }
+        } else io.to(group).emit('live:capture-state', state)
+      }
       if (typeof ack === 'function') ack({ ok: Boolean(result) && !result.error, error: result?.error })
     })
   }
@@ -85,7 +113,7 @@ export function registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
     if (!cells.length) return null
     capture.preferredCell = null
     capture.active = {
-      id: randomUUID(), cells, startAt: Date.now() + 350,
+      id: randomUUID(), cells, startAt: Date.now() + (room.settings.countdown ? 350 : 0),
       countdown: normalizeCountdown(room.settings.countdown),
       split: room.settings.liveStyle === 'split',
       owners: all.map((cell) => {
@@ -97,13 +125,16 @@ export function registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
     return { state: liveCaptureChange(room) }
   })
 
-  mutate('live:shot-ready', (room, capture, { captureId, cellIndex, dataUrl }) => {
+  mutate('live:shot-ready', (room, capture, { captureId, cellIndex, jpeg, dataUrl }) => {
     const active = capture.active
     const role = socket.data.liveRole
     if (!active || active.id !== captureId || active.cells[0] !== cellIndex) return null
     if (!active.split && active.owners[cellIndex] !== role) return null
-    if (typeof dataUrl !== 'string' || dataUrl.length > 2_000_000 || !dataUrl.startsWith('data:image/jpeg;base64,')) return null
     if (active.parts[role]) return {}
+    if (Buffer.isBuffer(jpeg) && jpeg.length > 0 && jpeg.length <= 1_500_000) {
+      dataUrl = 'data:image/jpeg;base64,' + jpeg.toString('base64')
+    }
+    if (typeof dataUrl !== 'string' || dataUrl.length > 2_000_000 || !dataUrl.startsWith('data:image/jpeg;base64,')) return null
     active.parts[role] = dataUrl
     if (active.split && !(active.parts.host && active.parts.guest)) {
       return { state: liveCaptureChange(room) }
@@ -115,7 +146,10 @@ export function registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
       active.startAt = Date.now() + 600
       active.parts = {}
     } else capture.active = null
-    return { state: liveCaptureChange(room, { [cellIndex]: photo }) }
+    const recipients = ['host', 'guest'].filter(r => room[r + 'Id']).map(r => ({
+      id: room[r + 'Id'], binary: room.binaryPhotos?.[r],
+    }))
+    return { state: liveCaptureChange(room, { [cellIndex]: photo }), recipients }
   })
 
   mutate('live:cancel-capture', (room, capture, { captureId }) => {

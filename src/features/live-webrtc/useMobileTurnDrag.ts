@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 
 const CELL = '[data-turn-cell]'
 const SCROLL_AREA = '[data-turn-scroll]'
-const HOLD_MS = 220
-const MOVE_LIMIT = 8
+const HOLD_MS = 150
+const MOVE_LIMIT = 10
 
 function scrollSpeed(position: number, start: number, end: number) {
   if (position < start - 12 || position > end + 12) return 0
   const edge = Math.min(40, (end - start) / 4)
-  if (position < start + edge) return -8
-  if (position > end - edge) return 8
+  if (edge <= 0) return 0
+  if (position < start + edge) return -Math.ceil(12 * Math.min(1, (start + edge - position) / edge))
+  if (position > end - edge) return Math.ceil(12 * Math.min(1, (position - end + edge) / edge))
   return 0
 }
 
@@ -43,13 +44,17 @@ export function useMobileTurnDrag(enabled: boolean, view: string, onSwap: (from:
     const clear = () => {
       window.clearTimeout(hold)
       window.cancelAnimationFrame(frame)
+      frame = 0
       if (gesture?.active) setDrag(null)
       gesture = null
     }
 
     const updateDrag = () => {
+      frame = 0
       if (!gesture?.active) return
       const { area, x, y, from, moving } = gesture
+      const left = area.scrollLeft
+      const top = area.scrollTop
       if (moving) {
         const bounds = area.getBoundingClientRect()
         if (area.scrollWidth > area.clientWidth && y >= bounds.top && y <= bounds.bottom) {
@@ -65,9 +70,12 @@ export function useMobileTurnDrag(enabled: boolean, view: string, onSwap: (from:
       }
       const to = cellAt(x, y, area)
       setDrag(previous => previous?.from === from && previous.to === to ? previous : { from, to })
-      frame = window.requestAnimationFrame(updateDrag)
+      if (area.scrollLeft !== left || area.scrollTop !== top) queueFrame()
     }
 
+    const queueFrame = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateDrag)
+    }
     const start = (event: TouchEvent) => {
       suppressClick = false
       if (event.touches.length !== 1) {
@@ -84,7 +92,8 @@ export function useMobileTurnDrag(enabled: boolean, view: string, onSwap: (from:
       hold = window.setTimeout(() => {
         if (!gesture) return
         gesture.active = true
-        updateDrag()
+        setDrag({ from: gesture.from, to: gesture.from })
+        queueFrame()
       }, HOLD_MS)
     }
 
@@ -100,6 +109,7 @@ export function useMobileTurnDrag(enabled: boolean, view: string, onSwap: (from:
       gesture.x = touch.clientX
       gesture.y = touch.clientY
       gesture.moving = true
+      queueFrame()
     }
 
     const finish = (event: TouchEvent) => {

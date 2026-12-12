@@ -283,7 +283,7 @@ export function BoothSession({
               shooting={shooting}
               activeCell={activeCell}
               hasShot={activeCell !== null && Boolean(shots[activeCell])}
-              status={allDone ? '' : `Ô #${targetCell + 1}`}
+              status={allDone ? '' : `Lượt ${targetCell + 1}`}
               countVal={countVal}
               flash={flash}
               feed={
@@ -314,7 +314,7 @@ export function BoothSession({
                             mine ? 'text-white' : 'text-[#ffd84d]'
                           }`}
                         >
-                          #{i + 1}
+                          {i + 1}
                         </span>
                         {mine && (
                           <button
@@ -342,7 +342,7 @@ export function BoothSession({
                           mine ? 'text-white' : 'cursor-default text-[#ffd84d]'
                         }`}
                       >
-                        <span className="text-sm font-bold">#{i + 1}</span>
+                        <span className="text-sm font-bold">{i + 1}</span>
                       </button>
                     )}
                   </div>
@@ -378,7 +378,7 @@ export function BoothSession({
 
                 {!allDone && (
                   <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                    Lượt ô #{targetCell + 1}
+                    Lượt {targetCell + 1}
                   </span>
                 )}
 
@@ -550,7 +550,7 @@ export function BoothSession({
                                 mine ? 'text-white' : 'text-[#ffd84d]'
                               }`}
                             >
-                              #{i + 1}
+                              {i + 1}
                             </span>
                             {mine && (
                               <button
@@ -578,7 +578,7 @@ export function BoothSession({
                                 : 'cursor-default text-[#ffd84d]'
                             }`}
                           >
-                            <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
+                            <span className="text-sm font-bold tabular-nums">{i + 1}</span>
                             <span className="text-[10px] font-semibold">
                               {mine ? 'Chọn ô này' : otherOwnerLabel}
                             </span>
