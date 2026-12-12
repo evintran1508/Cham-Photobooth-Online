@@ -4,7 +4,6 @@ import { StripCaption } from '../../components/StripCaption'
 import { getFilter } from '../../lib/filters'
 import { frameContainerStyle, getFrameTheme } from '../../lib/frames'
 import { FOOTER, type Layout } from '../../lib/layouts'
-import { useBooth } from '../../store'
 import { FrameDecorationOverlay } from '../frames-filters/FrameDecorationOverlay'
 
 interface WysiwygFrameStageProps {
@@ -83,7 +82,6 @@ export function WysiwygFrameStage({
   onSelectCell,
   otherOwnerLabel = 'Ô của bạn kia',
 }: WysiwygFrameStageProps) {
-  const { caption } = useBooth()
   const theme = getFrameTheme(frameId, layout.id)
   const filter = getFilter(filterId)
   const cellRefs = useRef<Record<number, HTMLDivElement | null>>({})
@@ -249,7 +247,7 @@ export function WysiwygFrameStage({
           style={{ height: `${footerPct}%`, color: theme.fg }}
         >
           <div className="truncate text-xs font-extrabold tracking-wide uppercase sm:text-sm">
-            <StripCaption caption={caption} />
+            <StripCaption />
           </div>
         </div>
       </div>

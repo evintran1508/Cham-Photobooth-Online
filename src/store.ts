@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { normalizeCountdown } from './lib/countdown.mjs'
 import { cellCount, getLayout } from './lib/layouts'
-import { DEFAULT_STRIP_CAPTION, stripCaptionText } from './lib/stripCaption'
 
 export type Mode = 'solo' | 'live' | 'relay'
 export type LiveStyle = 'split' | 'alternating'
@@ -19,7 +18,6 @@ interface StoredSettings {
   countdown?: number
   filterId?: string
   aCells?: number[]
-  caption?: string
   soundEnabled?: boolean
   autoSave?: boolean
   memePose?: { enabled?: boolean }
@@ -33,11 +31,7 @@ function loadStoredSettings(): StoredSettings {
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
-    const settings = parsed as StoredSettings
-    if (typeof settings.caption === 'string' && settings.caption.trim()) {
-      settings.caption = stripCaptionText(settings.caption)
-    }
-    return settings
+    return parsed as StoredSettings
   } catch {
     return {}
   }
@@ -54,7 +48,6 @@ function saveStoredSettings(state: BoothState) {
       countdown: state.countdown,
       filterId: state.filterId,
       aCells: state.aCells,
-      caption: state.caption,
       soundEnabled: state.soundEnabled,
       autoSave: state.autoSave,
       memePose: { enabled: state.poseGuideEnabled },
@@ -103,7 +96,6 @@ interface BoothState {
   aCells: number[]
   /** final photos, one per cell, raw (mirrored, unfiltered) */
   photos: string[]
-  caption: string
   soundEnabled: boolean
   autoSave: boolean
   poseGuideEnabled: boolean
@@ -116,7 +108,6 @@ interface BoothState {
   setFilter: (id: string) => void
   setACells: (c: number[]) => void
   setPhotos: (p: string[]) => void
-  setCaption: (c: string) => void
   setSoundEnabled: (v: boolean) => void
   setAutoSave: (v: boolean) => void
   setPoseGuideEnabled: (enabled: boolean) => void
@@ -145,7 +136,6 @@ export const useBooth = create<BoothState>((set) => {
         ? initial.aCells
         : alternate(initialLayout),
     photos: loadStoredPhotos(),
-    caption: initial.caption ?? DEFAULT_STRIP_CAPTION,
     soundEnabled: initial.soundEnabled ?? true,
     autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? true,
@@ -169,7 +159,6 @@ export const useBooth = create<BoothState>((set) => {
       saveStoredPhotos(photos)
       set({ photos })
     },
-    setCaption: (caption) => update(() => ({ caption })),
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
     setAutoSave: (autoSave) => update(() => ({ autoSave })),
     setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),

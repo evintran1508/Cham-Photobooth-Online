@@ -41,7 +41,7 @@ interface LiveCallStageProps {
   countdown: number
   countVal: number
   flash: boolean
-  editableIndices: number[]
+  cellOwners: LiveRole[]
   canArrangeTurns: boolean
   onCaptureCell: (cellIndex: number) => void
   onCaptureRemaining: () => void
@@ -52,7 +52,6 @@ interface LiveCallStageProps {
   onStartEditing: () => void
   isMobile: boolean
   poseGuide?: ReactNode
-  caption: string
 }
 
 function RemoteCallVideo({
@@ -200,7 +199,7 @@ export function LiveCallStage({
   countdown,
   countVal,
   flash,
-  editableIndices,
+  cellOwners,
   canArrangeTurns,
   onCaptureCell,
   onCaptureRemaining,
@@ -211,7 +210,6 @@ export function LiveCallStage({
   onStartEditing,
   isMobile,
   poseGuide,
-  caption,
 }: LiveCallStageProps) {
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
@@ -228,7 +226,13 @@ export function LiveCallStage({
   const pendingCell = allIndices.find((i) => !shots[i]) ?? null
   const previewCell = activeCell !== null && (shooting || !shots[activeCell]) ? activeCell : pendingCell
   const nextCell = previewCell ?? 0
-  const isMyTurn = editableIndices.includes(nextCell)
+  const turnCells = allIndices.map((index) => {
+    const turnOwner = split ? 'both' : cellOwners[index] ?? (index % 2 === 0 ? 'host' : 'guest')
+    const mine = split || turnOwner === role
+    const owner = turnOwner === 'both' ? 'Cả hai' : turnOwner === 'host' ? 'Chủ phòng' : 'Khách'
+    return { mine, owner: `${owner}${mine && !split ? ' (bạn)' : ''}`, turnOwner, photo: shots[index] } as const
+  })
+  const isMyTurn = turnCells[nextCell]?.mine ?? false
   const footerPct = (FOOTER / layout.height) * 100
 
   const setLocalVideoNode = useCallback(
@@ -250,10 +254,6 @@ export function LiveCallStage({
   const splitRemoteSide = role === 'host' ? 'right-0' : 'left-0'
   const turnLabel = split ? 'Cùng chụp' : isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'
 
-  const turnCells = allIndices.map((index) => {
-    const mine = editableIndices.includes(index)
-    return { mine, owner: split ? 'Cả hai' : mine ? 'Bạn' : 'Bạn kia', photo: shots[index] }
-  })
 
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
@@ -350,9 +350,7 @@ export function LiveCallStage({
             }
           >
             {layout.cells.map((cell, i) => {
-              const mine = editableIndices.includes(i)
-              const shot = shots[i]
-              const owner = turnCells[i].owner
+              const { mine, owner, turnOwner, photo: shot } = turnCells[i]
               const dragSource = drag?.from === i
               const dropTarget = drag?.to === i && !dragSource
               return (
@@ -367,7 +365,7 @@ export function LiveCallStage({
                   style={cellPositionPercent(layout, cell)}
                 >
                   {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
-                  <CaptureTurnIndicator number={i + 1} mine={mine} light active={previewCell === i} target={dropTarget} />
+                  <CaptureTurnIndicator number={i + 1} owner={turnOwner} light active={previewCell === i} target={dropTarget} />
                   {shot && mine && (
                     <button
                       type="button"
@@ -388,7 +386,7 @@ export function LiveCallStage({
               className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
               style={{ height: `${footerPct}%` }}
             >
-              <StripCaption caption={caption} />
+              <StripCaption />
             </div>
           </MobileCapturePreview>
 
@@ -474,9 +472,10 @@ export function LiveCallStage({
           <div className="space-y-0.5">
             {!showFullStripMobile && (
               <CaptureResults
-                cells={turnCells.map(({ photo, mine, owner }, index) => ({
+                cells={turnCells.map(({ photo, mine, owner, turnOwner }, index) => ({
                   photo,
                   mine,
+                  turnOwner,
                   enabled: !shooting && mine && (Boolean(photo) || !instantCapture),
                   label: mine
                     ? `${photo ? 'Chụp lại ô' : instantCapture ? 'Ô' : 'Chụp ô'} ${index + 1} · ${owner}`
@@ -485,14 +484,27 @@ export function LiveCallStage({
                 activeCell={previewCell}
                 reorderable={reorderable}
                 turnDrag={drag}
-                showTurnColors
                 onSelect={(index) => {
                   if (shots[index]) onRetakeOwnCell(index)
                   else if (!instantCapture) onCaptureCell(index)
                 }}
               />
             )}
-            {canArrangeTurns && <p className="sr-only">Giữ ô rồi kéo thả để đổi lượt.</p>}
+            <div className="space-y-1 pb-1 text-[11px] leading-tight">
+              {split ? <p className="font-bold text-white">Cả hai chụp cùng nhau</p> : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
+                  <span className="inline-flex items-center gap-1.5 text-white">
+                    <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Chủ phòng
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[#ffd84d]">
+                    <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Khách
+                  </span>
+                </div>
+              )}
+              <p className="text-[#f4ccd0]">
+                {canArrangeTurns ? 'Nhấn giữ ô rồi kéo sang ô khác.' : role === 'host' ? 'Khách có quyền đổi ô.' : 'Chủ phòng có quyền đổi ô.'}
+              </p>
+            </div>
           </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
         </div>
@@ -502,7 +514,7 @@ export function LiveCallStage({
         <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50">
           <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg">
             {shots[drag.from] && <img src={shots[drag.from]} alt="" className="size-full object-cover" />}
-            <CaptureTurnIndicator number={drag.from + 1} mine={turnCells[drag.from].mine} active />
+            <CaptureTurnIndicator number={drag.from + 1} owner={turnCells[drag.from].turnOwner} active />
           </div>
         </div>
       )}
@@ -589,8 +601,8 @@ export function LiveCallStage({
                 style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
               >
                 {layout.cells.map((cell, i) => {
-                  const mine = editableIndices.includes(i)
-                  const shot = shots[i]
+                  const { mine, turnOwner, photo: shot } = turnCells[i]
+                  const ownerColor = turnOwner === 'guest' ? 'text-[#ffd84d]' : 'text-white'
                   const isNext = !allDone && nextCell === i
                   const isDragTarget = dragOverCell === i && dragFromCell !== i
 
@@ -645,7 +657,7 @@ export function LiveCallStage({
                           />
                           <span
                             className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                              mine ? 'text-white' : 'text-[#ffd84d]'
+                              ownerColor
                             }`}
                           >
                             #{i + 1}
@@ -677,7 +689,7 @@ export function LiveCallStage({
                             }
                           }}
                           className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${instantCapture ? '' : 'hover:bg-[#2f2b28]'} ${
-                            mine ? 'text-white' : 'text-[#ffd84d]'
+                            ownerColor
                           }`}
                         >
                           <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
@@ -693,7 +705,7 @@ export function LiveCallStage({
                   className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
                   style={{ height: `${footerPct}%` }}
                 >
-                  <StripCaption caption={caption} />
+                  <StripCaption />
                 </div>
               </div>
             </div>

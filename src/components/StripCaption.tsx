@@ -1,11 +1,8 @@
-import { DEFAULT_STRIP_CAPTION, STRIP_BRAND_PARTS, stripCaptionText } from '../lib/stripCaption'
+import { DEFAULT_STRIP_CAPTION, STRIP_BRAND_PARTS } from '../lib/stripCaption'
 
-export function StripCaption({ caption }: { caption?: string }) {
-  const text = stripCaptionText(caption)
-  if (text !== DEFAULT_STRIP_CAPTION) return <span className="truncate">{text}</span>
-
+export function StripCaption() {
   return (
-    <span role="img" aria-label={text} className="inline-flex items-center gap-[0.35em]">
+    <span role="img" aria-label={DEFAULT_STRIP_CAPTION} className="inline-flex items-center gap-[0.35em]">
       {STRIP_BRAND_PARTS.map((part) => {
         const height = part.displayHeight / 28
         return (

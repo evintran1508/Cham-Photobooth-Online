@@ -61,7 +61,6 @@ export function BoothSession({
     layoutId,
     countdown,
     setCountdown,
-    caption,
     soundEnabled,
     setSoundEnabled,
   } = useBooth()
@@ -353,7 +352,7 @@ export function BoothSession({
                 className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
                 style={{ height: `${footerPct}%` }}
               >
-                <StripCaption caption={caption} />
+                <StripCaption />
               </div>
             </MobileCapturePreview>
 
@@ -592,7 +591,7 @@ export function BoothSession({
                     className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
                     style={{ height: `${footerPct}%` }}
                   >
-                    <StripCaption caption={caption} />
+                    <StripCaption />
                   </div>
                 </div>
               </div>

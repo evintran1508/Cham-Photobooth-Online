@@ -18,7 +18,7 @@ import {
 } from '../lib/frames'
 import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
-import { DEFAULT_STRIP_CAPTION, drawStripBrand, stripCaptionText } from '../lib/stripCaption'
+import { DEFAULT_STRIP_CAPTION, drawStripBrand } from '../lib/stripCaption'
 import { loadImageSafe } from '../lib/stripRenderer'
 import { useStripBrand } from '../lib/useStripBrand'
 import { computePreviewScale, useViewportSize } from '../lib/useViewportSize'
@@ -116,7 +116,7 @@ function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number
 
 export default function Editor() {
   const nav = useNavigate()
-  const { layoutId, frameId, setFrameId, photos, filterId, setFilter, caption, setCaption } =
+  const { layoutId, frameId, setFrameId, photos, filterId, setFilter } =
     useBooth()
 
   const layout = getLayout(layoutId)
@@ -138,9 +138,7 @@ export default function Editor() {
   const viewport = useViewportSize()
   const scale = computePreviewScale(width, height, viewport, 350)
 
-  const brandImages = useStripBrand()
-  const captionText = stripCaptionText(caption)
-  const brand = captionText === DEFAULT_STRIP_CAPTION ? brandImages : undefined
+  const brand = useStripBrand()
   const { bgCanvas, fgCanvas } = useFrameCanvases(theme, layout, dateText, decorSeed, brand)
 
   useEffect(() => {
@@ -271,7 +269,7 @@ export default function Editor() {
                             y={height - FOOTER + 14}
                             width={width - PAD * 2}
                             align="center"
-                            text={captionText}
+                            text={DEFAULT_STRIP_CAPTION}
                             fontFamily="'Be Vietnam Pro', sans-serif"
                             fontStyle="800"
                             fontSize={32}
@@ -319,21 +317,6 @@ export default function Editor() {
             onSelectFilter={setFilter}
           />
 
-          {theme.kind === 'solid' && (
-            <div className="space-y-1.5 border-t border-black/10 pt-5">
-              <label htmlFor="strip-caption-input" className="block text-sm font-bold text-[#171514]">
-                Chữ dưới khung
-              </label>
-              <input
-                id="strip-caption-input"
-                value={caption}
-                maxLength={32}
-                onChange={(e) => setCaption(e.target.value)}
-                className="w-full rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-[#171514] ring-1 ring-black/15"
-              />
-            </div>
-          )}
-
           {/* Complete & Reveal in Dispenser */}
           <div className="border-t border-black/10 pt-5">
             <button
@@ -358,7 +341,7 @@ export default function Editor() {
             filter,
             photos,
             order,
-            caption,
+            caption: DEFAULT_STRIP_CAPTION,
             dateText,
             decorSeed,
           }}

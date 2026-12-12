@@ -6,14 +6,14 @@ export interface CaptureResult {
   mine: boolean
   enabled: boolean
   label: string
+  turnOwner?: 'host' | 'guest' | 'both'
 }
 
-export function CaptureResults({ cells, activeCell, reorderable, turnDrag, showTurnColors, onSelect }: {
+export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSelect }: {
   cells: CaptureResult[]
   activeCell: number | null
   reorderable?: boolean
   turnDrag?: { from: number; to: number | null } | null
-  showTurnColors?: boolean
   onSelect: (index: number) => void
 }) {
   const railRef = useRef<HTMLDivElement>(null)
@@ -31,7 +31,7 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, showT
 
   return (
     <div ref={railRef} role="group" aria-label="Ảnh trong khung" data-turn-scroll={reorderable ? '' : undefined} className="capture-result-rail flex min-w-0 items-center gap-1 overflow-x-auto px-0.5 py-1">
-      {cells.map(({ photo, mine, enabled, label }, index) => {
+      {cells.map(({ photo, mine, enabled, label, turnOwner }, index) => {
         const active = index === activeCell
         const source = index === turnDrag?.from
         const target = index === turnDrag?.to && !source
@@ -48,14 +48,14 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, showT
             aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
             onClick={() => { if (enabled) onSelect(index) }}
             className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md text-xs font-bold tabular-nums min-[375px]:size-12 ${
-              showTurnColors
+              turnOwner
                 ? 'bg-transparent'
                 : `border-2 ${active ? 'border-[#ff8990]' : 'border-white/20'} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`
             } ${source ? 'opacity-50' : ''}`}
           >
             {photo && <img src={photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
-            {showTurnColors
-              ? <CaptureTurnIndicator number={index + 1} mine={mine} active={active} target={target} />
+            {turnOwner
+              ? <CaptureTurnIndicator number={index + 1} owner={turnOwner} active={active} target={target} />
               : <span className={photo ? 'absolute right-0 bottom-0 rounded-tl bg-black/75 px-1 text-[10px]' : undefined}>{index + 1}</span>}
           </button>
         )

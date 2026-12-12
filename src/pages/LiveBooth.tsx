@@ -41,7 +41,6 @@ export default function LiveBooth() {
   const {
     layoutId,
     countdown,
-    caption,
     soundEnabled,
     setSoundEnabled,
   } = useBooth()
@@ -134,12 +133,6 @@ export default function LiveBooth() {
 
   const canArrangeTurns = live.editorRole === 'both' || live.editorRole === live.role
 
-  const editableIndices =
-    live.liveStyle === 'split'
-      ? allIndices
-      : allIndices.filter(
-          (i) => (live.cellOwners[i] ?? (i % 2 === 0 ? 'host' : 'guest')) === live.role,
-        )
 
   const inviteUrl = live.roomId ? `${location.origin}/live/${live.roomId}` : ''
 
@@ -563,7 +556,7 @@ export default function LiveBooth() {
           countdown={countdown}
           countVal={live.countVal}
           flash={live.flash}
-          editableIndices={editableIndices}
+          cellOwners={live.cellOwners}
           canArrangeTurns={canArrangeTurns}
           onCaptureCell={(cellIdx) => {
             unlockAudio()
@@ -594,7 +587,6 @@ export default function LiveBooth() {
             />
           }
           isMobile={isMobile}
-          caption={caption}
         />
       ) : (
         <LiveEditorStage

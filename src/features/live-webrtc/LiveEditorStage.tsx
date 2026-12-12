@@ -15,7 +15,7 @@ import {
   getSpecialFramesForLayout,
 } from '../../lib/frames'
 import { cellCount, FOOTER, type Layout, PAD } from '../../lib/layouts'
-import { DEFAULT_STRIP_CAPTION, drawStripBrand, stripCaptionText } from '../../lib/stripCaption'
+import { DEFAULT_STRIP_CAPTION, drawStripBrand } from '../../lib/stripCaption'
 import { useStripBrand } from '../../lib/useStripBrand'
 import { unlockAudio } from '../../lib/sound'
 import { loadImageSafe } from '../../lib/stripRenderer'
@@ -181,12 +181,11 @@ export function LiveEditorStage({
   onClearFinalExport,
   onReturnToBooth,
 }: LiveEditorStageProps) {
-  const { frameId, setFrameId, filterId, setFilter, caption, setCaption } = useBooth()
+  const { frameId, setFrameId, filterId, setFilter } = useBooth()
   const canEdit = editorRole === 'both' || editorRole === role
 
   const activeFrameId = !canEdit && editorDraft ? editorDraft.frameId : frameId
   const activeFilterId = !canEdit && editorDraft ? editorDraft.filterId : filterId
-  const activeCaption = !canEdit && editorDraft ? editorDraft.caption : caption
 
   const [localOrder, setLocalOrder] = useState<number[]>(() => photos.map((_, i) => i))
   const [localDecorSeed, setLocalDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
@@ -216,9 +215,7 @@ export function LiveEditorStage({
     [attachLocalVideo, localVideoRef],
   )
 
-  const brandImages = useStripBrand()
-  const captionText = stripCaptionText(activeCaption)
-  const brand = captionText === DEFAULT_STRIP_CAPTION ? brandImages : undefined
+  const brand = useStripBrand()
   const { bgCanvas, fgCanvas } = useFrameCanvases(theme, layout, dateText, activeDecorSeed, brand)
 
   useEffect(() => {
@@ -229,7 +226,7 @@ export function LiveEditorStage({
     onSyncDraft({
       frameId: next.frameId ?? frameId,
       filterId: next.filterId ?? filterId,
-      caption: next.caption ?? caption,
+      caption: DEFAULT_STRIP_CAPTION,
       order: next.order ?? localOrder,
       decorSeed: next.decorSeed ?? localDecorSeed,
     })
@@ -394,7 +391,7 @@ export function LiveEditorStage({
                             y={height - FOOTER + 14}
                             width={width - PAD * 2}
                             align="center"
-                            text={captionText}
+                            text={DEFAULT_STRIP_CAPTION}
                             fontFamily="'Be Vietnam Pro', sans-serif"
                             fontStyle="800"
                             fontSize={32}
@@ -455,24 +452,6 @@ export function LiveEditorStage({
               }}
             />
 
-            {theme.kind === 'solid' && (
-              <div className="space-y-1.5 border-t border-black/10 pt-5">
-                <label htmlFor="live-strip-caption" className="block text-sm font-bold text-[#171514]">
-                  Chữ dưới khung
-                </label>
-                <input
-                  id="live-strip-caption"
-                  value={activeCaption}
-                  maxLength={32}
-                  onChange={(e) => {
-                    setCaption(e.target.value)
-                    pushDraft({ caption: e.target.value })
-                  }}
-                  className="w-full rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-[#171514] ring-1 ring-black/15"
-                />
-              </div>
-            )}
-
             <div className="border-t border-black/10 pt-5">
               <button
                 type="button"
@@ -481,7 +460,7 @@ export function LiveEditorStage({
                   onCompleteEdit({
                     frameId: theme.id,
                     filterId: activeFilterId,
-                    caption: activeCaption,
+                    caption: DEFAULT_STRIP_CAPTION,
                     order: localOrder,
                     decorSeed: localDecorSeed,
                     dateText,
@@ -517,7 +496,7 @@ export function LiveEditorStage({
             filter: revealFilter,
             photos,
             order: finalExport.order.length === n ? finalExport.order : order,
-            caption: finalExport.caption,
+            caption: DEFAULT_STRIP_CAPTION,
             dateText: finalExport.dateText,
             decorSeed: finalExport.decorSeed ?? activeDecorSeed,
           }}
