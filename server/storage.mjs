@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { createBlobStorage } from './blobStorage.mjs'
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 const ALLOWED_TYPES = new Map([
@@ -55,6 +56,11 @@ function verifyToken(secret, token) {
  * when S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY are provided.
  */
 export function createStorage(options = {}) {
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN
+  if (blobToken && !options.forceLocal) {
+    return createBlobStorage({ token: blobToken, maxUploadBytes: MAX_UPLOAD_BYTES })
+  }
+
   const uploadsDir = options.uploadsDir
   const secret = options.secret || process.env.UPLOAD_SIGNING_SECRET || randomBytes(32).toString('hex')
 

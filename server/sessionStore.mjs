@@ -43,12 +43,25 @@ function normalizeUrlMap(cells, allowedIndices, total) {
   return out
 }
 
-export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS }) {
+class SessionConflict extends Error {}
+
+export function createSessionStore({ dataDir, storage, records, ttlMs = SESSION_TTL_MS }) {
   const locks = new Map()
 
   const filePath = (id) => path.join(dataDir, `${id}.json`)
 
   async function withLock(id, fn) {
+    if (records) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          return await fn()
+        } catch (error) {
+          if (!(error instanceof SessionConflict)) throw error
+        }
+      }
+      throw Object.assign(new Error('Session changed. Please try again.'), { status: 409 })
+    }
+
     const prev = locks.get(id) || Promise.resolve()
     let release
     const next = new Promise((res) => {
@@ -68,17 +81,25 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
 
   async function readSession(id) {
     if (!ID_RE.test(id)) return null
+    if (records) {
+      const record = await records.read(id)
+      return record && Date.now() < record.value.expiresAt ? record : null
+    }
     try {
       const raw = await readFile(filePath(id), 'utf8')
       const session = JSON.parse(raw)
       if (Date.now() > session.expiresAt) return null
-      return session
+      return { value: session }
     } catch {
       return null
     }
   }
 
-  async function writeSession(session) {
+  async function writeSession(session, version) {
+    if (records) {
+      if (!await records.write(session.id, session, session.expiresAt, version)) throw new SessionConflict()
+      return
+    }
     await mkdir(dataDir, { recursive: true })
     await writeFile(filePath(session.id), JSON.stringify(session), 'utf8')
   }
@@ -104,10 +125,9 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
     const contentType = input.contentType === 'image/webp' ? 'image/webp' : 'image/jpeg'
     const ext = contentType === 'image/webp' ? 'webp' : 'jpg'
 
-    const uploadUrls = {}
-    for (const idx of aCells) {
-      uploadUrls[idx] = await storage.createUploadSlot(id, `a-${idx}.${ext}`, contentType)
-    }
+    const uploadUrls = Object.fromEntries(await Promise.all(aCells.map(async (idx) => [
+      idx, await storage.createUploadSlot(id, `a-${idx}.${ext}`, contentType),
+    ])))
 
     const now = Date.now()
     const session = {
@@ -133,27 +153,28 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
 
   async function finalizeSessionA(id, cellsMap) {
     return withLock(id, async () => {
-      const session = await readSession(id)
+      const { value: session, version } = (await readSession(id)) ?? {}
       if (!session) throw Object.assign(new Error('Session not found'), { status: 404 })
       if (session.status !== 'draft') {
         throw Object.assign(new Error('Session already published'), { status: 409 })
       }
       const total = session.totalCells || session.cols * session.rows
       session.cells = normalizeUrlMap(cellsMap, session.aCells, total)
+      await storage.verifyPhotos?.(session.id, session.cells, 'a')
       session.status = 'waiting_b'
-      await writeSession(session)
+      await writeSession(session, version)
       return session
     })
   }
 
   async function getSession(id) {
-    const session = await readSession(id)
+    const session = (await readSession(id))?.value
     if (!session || session.status === 'draft') return null
     return session
   }
 
   async function requestUploadUrlsB(id, contentType = 'image/jpeg') {
-    const session = await readSession(id)
+    const session = (await readSession(id))?.value
     if (!session || session.status === 'draft') {
       throw Object.assign(new Error('Session not found'), { status: 404 })
     }
@@ -163,28 +184,31 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
     const ext = validType === 'image/webp' ? 'webp' : 'jpg'
     const nonce = randomBytes(4).toString('hex')
 
-    const uploadUrls = {}
-    for (const idx of bCells) {
-      uploadUrls[idx] = await storage.createUploadSlot(id, `b-${nonce}-${idx}.${ext}`, validType)
-    }
+    const uploadUrls = Object.fromEntries(await Promise.all(bCells.map(async (idx) => [
+      idx, await storage.createUploadSlot(id, `b-${nonce}-${idx}.${ext}`, validType),
+    ])))
     return { bCells, uploadUrls }
   }
 
   async function completeSessionB(id, bCellsMap) {
     return withLock(id, async () => {
-      const session = await readSession(id)
+      const { value: session, version } = (await readSession(id)) ?? {}
       if (!session || session.status === 'draft') {
         throw Object.assign(new Error('Session not found'), { status: 404 })
       }
       const total = session.totalCells || session.cols * session.rows
       const bIndices = Array.from({ length: total }, (_, i) => i).filter((i) => !session.aCells.includes(i))
       const normalizedB = normalizeUrlMap(bCellsMap, bIndices, total)
+      if (session.status === 'completed' && bIndices.every((idx) => session.cells[idx] === normalizedB[idx])) {
+        return { session, forked: false }
+      }
+      await storage.verifyPhotos?.(session.id, normalizedB, 'b')
 
       if (session.status === 'waiting_b') {
         session.cells = { ...session.cells, ...normalizedB }
         session.status = 'completed'
         session.completedAt = Date.now()
-        await writeSession(session)
+        await writeSession(session, version)
         return { session, forked: false }
       }
 
@@ -194,11 +218,12 @@ export function createSessionStore({ dataDir, storage, ttlMs = SESSION_TTL_MS })
         aOnlyCells[idx] = session.cells[idx]
       }
       const forkedId = generateId(12)
+      const cells = { ...aOnlyCells, ...normalizedB }
       const forkedSession = {
         ...session,
         id: forkedId,
         forkedFrom: session.id,
-        cells: { ...aOnlyCells, ...normalizedB },
+        cells: storage.copyForkPhotos ? await storage.copyForkPhotos(cells, session.id, forkedId) : cells,
         status: 'completed',
         createdAt: Date.now(),
         completedAt: Date.now(),

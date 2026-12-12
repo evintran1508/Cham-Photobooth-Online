@@ -1,15 +1,12 @@
 import { createServer } from 'node:http'
 import { attachSocketServer } from '../server/socketServer.mjs'
+import { getRedis } from '../server/redis.mjs'
 
-const SOCKET_PATH = '/api/socket-io/socket.io'
-
-const server = createServer((req, res) => {
-  if (req.url && req.url.startsWith(SOCKET_PATH)) return
-  res.statusCode = 200
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.end(JSON.stringify({ ok: true, socketPath: SOCKET_PATH }))
+const server = createServer()
+attachSocketServer(server, {
+  path: '/api/socket-io',
+  addTrailingSlash: false,
+  redis: getRedis(),
 })
-
-attachSocketServer(server, { path: SOCKET_PATH })
 
 export default server

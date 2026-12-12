@@ -3,9 +3,11 @@ import { readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { Emitter } from '@socket.io/redis-emitter'
 import { createSessionStore } from './sessionStore.mjs'
 import { attachSocketServer } from './socketServer.mjs'
 import { createStorage } from './storage.mjs'
+import { createRedisRecords, getRedis, SOCKET_REDIS_KEY } from './redis.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.resolve(__dirname, '..')
@@ -178,10 +180,12 @@ export function createPhotoboothServer(options = {}) {
   const shouldEnableCleanup = options.enableCleanupTimer ?? !isVercel
 
   const storage = createStorage({ uploadsDir, forceLocal: options.forceLocal })
-  const store = createSessionStore({ dataDir, storage })
+  const redis = options.forceLocal ? undefined : getRedis()
+  const records = redis && createRedisRecords(redis, 'cham:relay:')
+  const store = createSessionStore({ dataDir, storage, records })
 
   let cleanupTimer = null
-  if (shouldEnableCleanup) {
+  if (shouldEnableCleanup && !records) {
     store.cleanupExpired()
     cleanupTimer = setInterval(() => {
       store.cleanupExpired()
@@ -189,7 +193,17 @@ export function createPhotoboothServer(options = {}) {
     cleanupTimer.unref()
   }
 
-  let notifyRelayCompleted = () => {}
+  let notifyRelayCompleted = async (session) => {
+    if (!redis) return
+    let published
+    const emitter = new Emitter({
+      publish(channel, message) {
+        published = redis.publish(channel, message)
+      },
+    }, { key: SOCKET_REDIS_KEY })
+    emitter.to(`relay:${session.id}`).emit('relay:completed', session)
+    await published
+  }
 
   const httpServer = createServer(async (req, res) => {
     const reqUrl = new URL(req.url ?? '/', 'http://localhost')
@@ -206,13 +220,19 @@ export function createPhotoboothServer(options = {}) {
 
     try {
       if (pathname === '/api/health' && req.method === 'GET') {
-        return sendJson(res, 200, { ok: true, storageMode: storage.mode })
+        return sendJson(res, 200, { ok: true, storageMode: storage.mode, sessionMode: records ? 'redis' : 'local' })
       }
 
       if (pathname === '/api/ice-servers' && req.method === 'GET') {
         const config = await resolveIceServers()
         res.setHeader('Cache-Control', 'no-store')
         return sendJson(res, 200, config)
+      }
+
+      if (process.env.VERCEL_ENV === 'production' && !options.forceLocal &&
+          (!records || storage.mode !== 'blob') &&
+          (pathname.startsWith('/api/sessions') || pathname.startsWith('/api/uploads/'))) {
+        return sendJson(res, 503, { error: 'Relay storage is temporarily unavailable' })
       }
 
       // PUT /api/uploads/:token
@@ -258,7 +278,11 @@ export function createPhotoboothServer(options = {}) {
         const body = await readJsonBody(req)
         const result = await store.completeSessionB(completeMatch[1], body.cells)
         if (!result.forked) {
-          notifyRelayCompleted(result.session)
+          try {
+            await notifyRelayCompleted(result.session)
+          } catch (error) {
+            console.error('Relay notification failed:', error.name)
+          }
         }
         return sendJson(res, 200, result)
       }
@@ -278,11 +302,14 @@ export function createPhotoboothServer(options = {}) {
       // Static SPA fallback for built production bundle
       await serveStaticDist(distDir, pathname, res)
     } catch (err) {
-      return sendJson(res, err?.status || 500, { error: err?.message || 'Internal server error' })
+      if (res.headersSent || res.destroyed) return res.destroy()
+      if (err?.status) return sendJson(res, err.status, { error: err.message })
+      console.error('Photobooth API error:', err?.name)
+      return sendJson(res, 500, { error: 'Internal server error' })
     }
   })
 
-  const socketBundle = shouldAttachSocket ? attachSocketServer(httpServer) : null
+  const socketBundle = shouldAttachSocket ? attachSocketServer(httpServer, { redis }) : null
   if (socketBundle) {
     notifyRelayCompleted = socketBundle.notifyRelayCompleted
   }
@@ -292,12 +319,15 @@ export function createPhotoboothServer(options = {}) {
     io: socketBundle?.io ?? null,
     store,
     storage,
-    close: () =>
-      new Promise((resolve) => {
-        if (cleanupTimer) clearInterval(cleanupTimer)
-        if (socketBundle) socketBundle.io.close()
-        httpServer.close(() => resolve())
-      }),
+    close: async () => {
+      if (cleanupTimer) clearInterval(cleanupTimer)
+      if (socketBundle) {
+        await socketBundle.io.close()
+        await socketBundle.closeSubscriber()
+        return
+      }
+      await new Promise((resolve) => httpServer.close(resolve))
+    },
   }
 }
 

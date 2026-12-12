@@ -22,7 +22,9 @@ export default function Share() {
     const fetchLatest = () =>
       getRelaySession(id)
         .then((d) => {
-          if (alive) setS(d)
+          if (!alive) return
+          setS((prev) => prev?.id === d.id && prev.status === 'completed' ? prev : d)
+          setMissing(false)
         })
         .catch(() => {
           if (alive) setMissing(true)

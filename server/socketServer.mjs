@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { Server } from 'socket.io'
+import { createAdapter } from '@socket.io/redis-adapter'
 import { validPosePlan } from './posePlan.mjs'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
+import { createLiveRooms } from './liveRooms.mjs'
+import { SOCKET_REDIS_KEY } from './redis.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const REJOIN_WINDOW_MS = 120_000
 
 function generateRoomCode(length = 6) {
   const bytes = randomBytes(length)
@@ -16,19 +18,49 @@ function generateRoomCode(length = 6) {
 }
 
 export function attachSocketServer(httpServer, options = {}) {
+  const { redis } = options
+  const subscriber = redis?.duplicate()
+  subscriber?.on('error', (error) => console.error('Socket Redis subscriber error:', error.name))
   const io = new Server(httpServer, {
     path: options.path || '/socket.io',
+    addTrailingSlash: options.addTrailingSlash,
     cors: { origin: '*' },
     maxHttpBufferSize: 10 * 1024 * 1024,
+    ...(subscriber && { adapter: createAdapter(redis, subscriber, { key: SOCKET_REDIS_KEY }) }),
   })
+  if (subscriber) {
+    io.use(async (_socket, next) => {
+      try {
+        await subscriber.ping()
+        next()
+      } catch {
+        next(new Error('Không kết nối được máy chủ phòng.'))
+      }
+    })
+  }
 
-  const rooms = new Map()
+  const rooms = createLiveRooms(redis)
 
   function notifyRelayCompleted(session) {
     io.to(`relay:${session.id}`).emit('relay:completed', session)
   }
 
   io.on('connection', (socket) => {
+    let pending = Promise.resolve()
+    const onRoomChange = (event, handler) => {
+      socket.on(event, (...args) => {
+        pending = pending.then(() => handler(...args)).catch((error) => {
+          console.error(`Live ${event} failed:`, error.name)
+          const ack = args.at(-1)
+          if (typeof ack === 'function') ack({ ok: false, error: 'Thao tác chưa hoàn tất. Hãy thử lại.' })
+        })
+      })
+    }
+    const joinedRoom = (roomId) => {
+      const code = String(roomId || '').toUpperCase()
+      return code === socket.data.liveRoomId ? code : null
+    }
+
     // --- Async/Relay watch ---
     socket.on('relay:watch', (sessionId) => {
       if (typeof sessionId === 'string' && sessionId.length >= 10) {
@@ -37,17 +69,13 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     // --- Live WebRTC Room Signaling ---
-    socket.on('live:create', (settings = {}, ack) => {
+    onRoomChange('live:create', async (settings = {}, ack) => {
       if (socket.data.liveRoomId) return
-      let roomId = generateRoomCode(6)
-      while (rooms.has(roomId)) roomId = generateRoomCode(6)
-
       const room = {
-        id: roomId,
+        id: generateRoomCode(6),
         hostId: socket.id,
         guestId: null,
         tokens: { host: randomBytes(32).toString('hex'), guest: null },
-        expiry: { host: null, guest: null },
         settings: {
           layoutId: String(settings.layoutId || '1x4'),
           frameId: String(settings.frameId || 'solid-white'),
@@ -60,9 +88,9 @@ export function attachSocketServer(httpServer, options = {}) {
           cellOwners: Array.isArray(settings.cellOwners) ? settings.cellOwners : null,
           ...(validPosePlan(settings.posePlan, settings.cellOwners?.length) ? { posePlan: settings.posePlan } : {}),
         },
-        shots: {},
       }
-      rooms.set(roomId, room)
+      while (!await rooms.create(room)) room.id = generateRoomCode(6)
+      const roomId = room.id
       socket.join(`live:${roomId}`)
       socket.data.liveRoomId = roomId
       socket.data.liveRole = 'host'
@@ -72,37 +100,40 @@ export function attachSocketServer(httpServer, options = {}) {
       }
     })
 
-    socket.on('live:join', (payload, ack) => {
+    onRoomChange('live:join', async (payload, ack) => {
       const roomId = String(payload?.roomId || '').trim().toUpperCase()
-      const room = rooms.get(roomId)
-      if (!room) {
-        if (typeof ack === 'function') ack({ ok: false, error: 'Không tìm thấy phòng hoặc phòng đã đóng.' })
-        return
-      }
       if (socket.data.liveRoomId && socket.data.liveRoomId !== roomId) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Bạn đang ở phòng khác.' })
         return
       }
       const token = payload?.resumeToken
-      const role = token
-        ? ['host', 'guest'].find(candidate => room.tokens[candidate] === token)
-        : socket.data.liveRole || 'guest'
-      if (!role) {
-        if (typeof ack === 'function') ack({ ok: false, error: 'Phiên tham gia đã hết hạn. Hãy vào lại bằng mã phòng.' })
+      let error = 'Không tìm thấy phòng hoặc phòng đã đóng.'
+      const joined = /^[A-Z2-9]{6}$/.test(roomId) && await rooms.update(roomId, (room) => {
+        if (!room.tokens.host && !room.tokens.guest) return null
+        const role = token
+          ? ['host', 'guest'].find((candidate) => room.tokens[candidate] === token)
+          : socket.data.liveRole || 'guest'
+        if (!role) {
+          error = 'Phiên tham gia đã hết hạn. Hãy vào lại bằng mã phòng.'
+          return null
+        }
+        const previousId = room[role + 'Id']
+        if (!token && room.tokens[role] && previousId !== socket.id) {
+          error = 'Phòng đã đủ 2 người.'
+          return null
+        }
+        room[role + 'Id'] = socket.id
+        room.tokens[role] ??= randomBytes(32).toString('hex')
+        rooms.connected(room, role)
+        return { room, role, previousId }
+      })
+      if (!joined) {
+        if (typeof ack === 'function') ack({ ok: false, error })
         return
       }
-      if (!token && room.tokens[role] && room[role + 'Id'] !== socket.id) {
-        if (typeof ack === 'function') ack({ ok: false, error: 'Phòng đã đủ 2 người.' })
-        return
-      }
-
-      clearTimeout(room.expiry[role])
-      room.expiry[role] = null
-      const previousId = room[role + 'Id']
-      room[role + 'Id'] = socket.id
-      room.tokens[role] ??= randomBytes(32).toString('hex')
+      const { room, role, previousId } = joined
       if (previousId && previousId !== socket.id) {
-        io.sockets.sockets.get(previousId)?.disconnect(true)
+        io.in(previousId).disconnectSockets(true)
       }
       socket.join(`live:${roomId}`)
       socket.data.liveRoomId = roomId
@@ -118,31 +149,33 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:signal', ({ roomId, payload }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       socket.to(`live:${code}`).emit('live:signal', { from: socket.id, roomId: code, payload })
     })
 
     socket.on('live:preview-frame', ({ roomId, frame }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code) || typeof frame !== 'string' || frame.length > 120_000) return
+      const code = joinedRoom(roomId)
+      if (!code || typeof frame !== 'string' || frame.length > 120_000) return
       socket.volatile.to(`live:${code}`).emit('live:peer-preview-frame', { frame })
     })
 
-    socket.on('live:update-settings', ({ roomId, settings }) => {
-      const code = String(roomId || '').toUpperCase()
-      const room = rooms.get(code)
-      if (!room) return
-      if (!settings || typeof settings !== 'object' || !socket.rooms.has(`live:${code}`)) return
-      if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return
-      room.settings = {
-        ...room.settings,
-        ...settings,
-        countdown: 'countdown' in settings
-          ? normalizeCountdown(settings.countdown)
-          : room.settings.countdown,
-      }
-      socket.to(`live:${code}`).emit('live:settings-updated', room.settings)
+    onRoomChange('live:update-settings', async ({ roomId, settings }) => {
+      const code = joinedRoom(roomId)
+      if (!code || !settings || typeof settings !== 'object') return
+      const updated = await rooms.update(code, (room) => {
+        if (room[socket.data.liveRole + 'Id'] !== socket.id) return null
+        if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return null
+        room.settings = {
+          ...room.settings,
+          ...settings,
+          countdown: 'countdown' in settings
+            ? normalizeCountdown(settings.countdown)
+            : room.settings.countdown,
+        }
+        return room.settings
+      })
+      if (updated) socket.to(`live:${code}`).emit('live:settings-updated', updated)
     })
 
     socket.on('live:sync-time', (ack) => {
@@ -150,9 +183,8 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:start-capture', ({ roomId, startAt, cellIndex, mode }) => {
-      const code = String(roomId || '').toUpperCase()
-      const room = rooms.get(code)
-      if (!room) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       io.to(`live:${code}`).emit('live:capture-triggered', {
         startAt: Number(startAt) || Date.now() + 300,
         cellIndex: typeof cellIndex === 'number' ? cellIndex : null,
@@ -161,44 +193,46 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:shot-ready', ({ roomId, cellIndex, role, dataUrl }) => {
-      const code = String(roomId || '').toUpperCase()
-      const room = rooms.get(code)
-      if (!room) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       socket.to(`live:${code}`).emit('live:peer-shot-ready', { cellIndex, role, dataUrl })
     })
 
     socket.on('live:retake', ({ roomId, cellIndex }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       socket.to(`live:${code}`).emit('live:peer-retake', { cellIndex })
     })
 
-    socket.on('live:swap-cells', ({ roomId, from, to, cellOwners }) => {
-      const code = String(roomId || '').toUpperCase()
-      const room = rooms.get(code)
-      if (!room || !socket.rooms.has(`live:${code}`)) return
-      const total = room.settings.cellOwners?.length ?? cellOwners?.length
-      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= total || to >= total) return
-      if (Array.isArray(cellOwners)) {
-        room.settings.cellOwners = cellOwners
-      }
-      if (room.settings.posePlan) {
-        room.settings.posePlan = room.settings.posePlan.map(round => ({
-          ...round,
-          cells: round.cells.map(cell => cell === from ? to : cell === to ? from : cell),
-        }))
-        io.to(`live:${code}`).emit('live:settings-updated', { posePlan: room.settings.posePlan })
-      }
+    onRoomChange('live:swap-cells', async ({ roomId, from, to, cellOwners }) => {
+      const code = joinedRoom(roomId)
+      if (!code) return
+      const updated = await rooms.update(code, (room) => {
+        if (room[socket.data.liveRole + 'Id'] !== socket.id) return null
+        const total = room.settings.cellOwners?.length ?? cellOwners?.length
+        if (!Number.isInteger(total) || !Number.isInteger(from) || !Number.isInteger(to) ||
+            from < 0 || to < 0 || from >= total || to >= total) return null
+        if (Array.isArray(cellOwners)) room.settings.cellOwners = cellOwners
+        if (room.settings.posePlan) {
+          room.settings.posePlan = room.settings.posePlan.map(round => ({
+            ...round,
+            cells: round.cells.map(cell => cell === from ? to : cell === to ? from : cell),
+          }))
+        }
+        return room.settings
+      })
+      if (!updated) return
+      if (updated.posePlan) io.to(`live:${code}`).emit('live:settings-updated', { posePlan: updated.posePlan })
       socket.to(`live:${code}`).emit('live:cells-swapped', {
-        from: Number(from),
-        to: Number(to),
-        cellOwners: Array.isArray(cellOwners) ? cellOwners : room.settings.cellOwners,
+        from,
+        to,
+        cellOwners: updated.cellOwners,
       })
     })
 
     socket.on('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       socket.to(`live:${code}`).emit('live:peer-media-state', {
         role: socket.data.liveRole,
         micEnabled: Boolean(micEnabled),
@@ -207,9 +241,9 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on('live:editor-start', ({ roomId }) => {
-      const code = String(roomId || '').toUpperCase()
-      const room = rooms.get(code)
+    onRoomChange('live:editor-start', async ({ roomId }) => {
+      const code = joinedRoom(roomId)
+      const room = code && await rooms.read(code)
       if (!room) return
       io.to(`live:${code}`).emit('live:editor-started', {
         editorRole: room.settings.editorRole,
@@ -217,8 +251,8 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:editor-sync', ({ roomId, frameId, filterId, caption, order, decorSeed }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       socket.to(`live:${code}`).emit('live:editor-synced', {
         frameId,
         filterId,
@@ -229,8 +263,8 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:editor-complete', ({ roomId, frameId, filterId, caption, order, decorSeed, dateText }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       io.to(`live:${code}`).emit('live:editor-completed', {
         frameId,
         filterId,
@@ -242,46 +276,51 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     socket.on('live:return-to-booth', ({ roomId }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       io.to(`live:${code}`).emit('live:returned-to-booth', {})
     })
 
-    const leaveCurrentRoom = (reserve = false) => {
+    const leaveCurrentRoom = async (reserve = false) => {
       const roomId = socket.data.liveRoomId
       const prevRole = socket.data.liveRole
       if (!roomId) return
       socket.leave(`live:${roomId}`)
       socket.data.liveRoomId = null
       socket.data.liveRole = null
-      const room = rooms.get(roomId)
-      if (!room || room[prevRole + 'Id'] !== socket.id) return
-      room[prevRole + 'Id'] = null
-      socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole, temporary: reserve })
-      const releaseSeat = () => {
-        room.expiry[prevRole] = null
-        room.tokens[prevRole] = null
-        if (!room.tokens.host && !room.tokens.guest) rooms.delete(roomId)
-      }
-      if (reserve) room.expiry[prevRole] = setTimeout(releaseSeat, REJOIN_WINDOW_MS).unref()
-      else releaseSeat()
+      const released = await rooms.update(roomId, (room) => {
+        if (room[prevRole + 'Id'] !== socket.id) return null
+        rooms.left(room, prevRole, reserve)
+        return true
+      })
+      if (released) socket.to(`live:${roomId}`).emit('live:peer-left', { role: prevRole, temporary: reserve })
     }
 
-    socket.on('live:leave', (ack) => {
-      leaveCurrentRoom()
+    onRoomChange('live:leave', async (ack) => {
+      await leaveCurrentRoom()
       if (typeof ack === 'function') ack({ ok: true })
     })
 
     socket.on('live:finish', ({ roomId }) => {
-      const code = String(roomId || '').toUpperCase()
-      if (!rooms.has(code)) return
+      const code = joinedRoom(roomId)
+      if (!code) return
       io.to(`live:${code}`).emit('live:session-finished', { roomId: code })
     })
 
-    socket.on('disconnect', () => {
-      leaveCurrentRoom(true)
+    const renewSeat = setInterval(() => {
+      const { liveRoomId, liveRole } = socket.data
+      if (!liveRoomId) return
+      rooms.update(liveRoomId, (room) => {
+        if (room[liveRole + 'Id'] !== socket.id) return null
+        rooms.connected(room, liveRole)
+        return true
+      }).catch((error) => console.error('Live seat refresh failed:', error.name))
+    }, 45_000).unref()
+    onRoomChange('disconnect', async () => {
+      clearInterval(renewSeat)
+      await leaveCurrentRoom(true)
     })
   })
 
-  return { io, notifyRelayCompleted }
+  return { io, notifyRelayCompleted, closeSubscriber: () => subscriber?.quit() }
 }
