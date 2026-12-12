@@ -255,6 +255,23 @@ export function LiveCallStage({
   const turnLabel = split ? 'Cùng chụp' : isMyTurn ? 'Lượt bạn' : 'Lượt bạn kia'
 
 
+  const turnLegend = (
+    <div className={`space-y-1 text-[11px] leading-tight ${isMobile ? 'pb-1' : 'text-center'}`}>
+      {split ? <p className="font-bold text-white">Cả hai chụp cùng nhau</p> : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold md:justify-center">
+          <span className="inline-flex items-center gap-1.5 text-white">
+            <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Chủ phòng
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-[#ffd84d]">
+            <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Khách
+          </span>
+        </div>
+      )}
+      <p className="text-[#f4ccd0]">
+        {canArrangeTurns ? (isMobile ? 'Nhấn giữ ô rồi kéo sang ô khác.' : 'Kéo thả giữa các ô để đổi vị trí.') : role === 'host' ? 'Khách có quyền đổi ô.' : 'Chủ phòng có quyền đổi ô.'}
+      </p>
+    </div>
+  )
   const micLabel = hasAudio ? (micEnabled ? 'Tắt mic' : 'Bật mic') : 'Không có mic'
   const maxStripWidth = `min(100%, max(160px, calc((100dvh - 11rem) * ${(layout.width / layout.height).toFixed(4)} + 2.5rem)))`
 
@@ -490,21 +507,7 @@ export function LiveCallStage({
                 }}
               />
             )}
-            <div className="space-y-1 pb-1 text-[11px] leading-tight">
-              {split ? <p className="font-bold text-white">Cả hai chụp cùng nhau</p> : (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
-                  <span className="inline-flex items-center gap-1.5 text-white">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Chủ phòng
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-[#ffd84d]">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Khách
-                  </span>
-                </div>
-              )}
-              <p className="text-[#f4ccd0]">
-                {canArrangeTurns ? 'Nhấn giữ ô rồi kéo sang ô khác.' : role === 'host' ? 'Khách có quyền đổi ô.' : 'Chủ phòng có quyền đổi ô.'}
-              </p>
-            </div>
+            {turnLegend}
           </div>
           {!allDone && poseGuide && <div className="capture-reference-pose">{poseGuide}</div>}
         </div>
@@ -601,14 +604,15 @@ export function LiveCallStage({
                 style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
               >
                 {layout.cells.map((cell, i) => {
-                  const { mine, turnOwner, photo: shot } = turnCells[i]
-                  const ownerColor = turnOwner === 'guest' ? 'text-[#ffd84d]' : 'text-white'
+                  const { mine, owner, turnOwner, photo: shot } = turnCells[i]
                   const isNext = !allDone && nextCell === i
                   const isDragTarget = dragOverCell === i && dragFromCell !== i
 
                   return (
                     <div
                       key={i}
+                      role="group"
+                      aria-label={`Ô ${i + 1} · ${owner}`}
                       draggable={canArrangeTurns && !shooting}
                       onDragStart={() => setDragFromCell(i)}
                       onDragOver={(e) => {
@@ -631,72 +635,31 @@ export function LiveCallStage({
                         setDragFromCell(null)
                         setDragOverCell(null)
                       }}
-                      className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition ${
-                        canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''
-                      } ${
-                        isDragTarget
-                          ? 'z-30 ring-2 ring-[#ffd84d] ring-offset-1 ring-offset-white'
-                          : isNext
-                            ? 'z-20 ring-2 ring-[#ff4655]'
-                            : 'z-10'
-                      }`}
-                      style={{
-                        left: `${(cell.x / layout.width) * 100}%`,
-                        top: `${(cell.y / layout.height) * 100}%`,
-                        width: `${(cell.w / layout.width) * 100}%`,
-                        height: `${(cell.h / layout.height) * 100}%`,
-                      }}
+                      className={`absolute overflow-hidden rounded select-none ${canArrangeTurns && !shooting ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                      style={cellPositionPercent(layout, cell)}
                     >
-                      {shot ? (
-                        <>
-                          <img
-                            src={shot}
-                            alt={`Ô ${i + 1}`}
-                            draggable={false}
-                            className="h-full w-full object-cover"
-                          />
-                          <span
-                            className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                              ownerColor
-                            }`}
-                          >
-                            #{i + 1}
-                          </span>
-                          {mine && (
-                            <button
-                              type="button"
-                              disabled={shooting}
-                              onClick={() => onRetakeOwnCell(i)}
-                              aria-label={`Chụp lại ô ${i + 1}`}
-                              title="Chụp lại"
-                              className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-white transition hover:bg-[#9e1a22]"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <div
-                          role={instantCapture ? undefined : 'button'}
-                          tabIndex={instantCapture || shooting ? undefined : 0}
-                          onClick={() => {
-                            if (!instantCapture && !shooting) onCaptureCell(i)
-                          }}
-                          onKeyDown={(e) => {
-                            if (!instantCapture && !shooting && (e.key === 'Enter' || e.key === ' ')) {
-                              e.preventDefault()
-                              onCaptureCell(i)
-                            }
-                          }}
-                          className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${instantCapture ? '' : 'hover:bg-[#2f2b28]'} ${
-                            ownerColor
-                          }`}
+                      {shot && <img src={shot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
+                      <CaptureTurnIndicator number={i + 1} owner={turnOwner} light active={isNext} target={isDragTarget} />
+                      {shot && mine && (
+                        <button
+                          type="button"
+                          disabled={shooting}
+                          onClick={() => onRetakeOwnCell(i)}
+                          aria-label={`Chụp lại ô ${i + 1}`}
+                          title="Chụp lại"
+                          className="absolute right-1 bottom-1 z-30 grid size-9 place-items-center rounded-full text-white"
                         >
-                          <span className="text-sm font-bold tabular-nums">#{i + 1}</span>
-                          <span className="text-[10px] font-semibold">
-                            {mine ? (instantCapture ? 'Lượt bạn' : 'Lượt bạn · Bấm chụp') : 'Lượt bạn kia'}
-                          </span>
-                        </div>
+                          <RotateCcw className="size-4 drop-shadow-[0_1px_2px_#000]" />
+                        </button>
+                      )}
+                      {!shot && !instantCapture && (
+                        <button
+                          type="button"
+                          disabled={shooting}
+                          aria-label={`Chụp ô ${i + 1} · ${owner}`}
+                          onClick={() => onCaptureCell(i)}
+                          className="absolute inset-0 cursor-inherit rounded hover:bg-black/5 focus-visible:-outline-offset-4"
+                        />
                       )}
                     </div>
                   )
@@ -711,11 +674,7 @@ export function LiveCallStage({
             </div>
           </div>
 
-          {canArrangeTurns && (
-            <p className="text-center text-xs font-semibold text-[#f4ccd0]">
-              Kéo thả giữa các ô để đổi vị trí
-            </p>
-          )}
+          {turnLegend}
         </div>
       )}
     </div>
