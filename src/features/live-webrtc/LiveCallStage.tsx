@@ -127,13 +127,13 @@ function RemotePeerFeed({
         <img src={remoteFallbackFrame} alt="Bạn của bạn" className="h-full w-full object-cover" />
         {!compact && (
           <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5">
-            <span className="rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#f4ccd0]">
+            <span className="rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#D8C4AE]">
               Chế độ dự phòng
             </span>
             <button
               type="button"
               onClick={onReconnectPeer}
-              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#9e1a22] px-2.5 py-1 text-[10px] font-bold text-white"
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#FFC83D] px-2.5 py-1 text-[10px] font-bold text-[#3B2218]"
             >
               <RefreshCw className="h-2.5 w-2.5" /> Thử P2P
             </button>
@@ -177,7 +177,7 @@ function RemotePeerFeed({
         <button
           type="button"
           onClick={onReconnectPeer}
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#9e1a22] px-4 py-1.5 text-xs font-bold text-white transition hover:bg-white hover:text-[#171514]"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 py-1.5 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Thử kết nối lại
         </button>
@@ -278,12 +278,12 @@ export function LiveCallStage({
           <span className="inline-flex items-center gap-1.5 text-white">
             <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Chủ phòng
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[#ffd84d]">
+          <span className="inline-flex items-center gap-1.5 text-[#FFC83D]">
             <span aria-hidden="true" className="size-2.5 rounded-sm border border-current" /> Khách
           </span>
         </div>
       )}
-      <p className="text-[#f4ccd0]">
+      <p className="text-[#D8C4AE]">
         {canArrangeTurns ? (isMobile ? 'Nhấn giữ ô rồi kéo sang ô khác.' : 'Kéo thả giữa các ô để đổi vị trí.') : role === 'host' ? 'Khách có quyền đổi ô.' : 'Chủ phòng có quyền đổi ô.'}
       </p>
     </div>
@@ -325,7 +325,7 @@ export function LiveCallStage({
             reorderable={reorderable}
             feed={
               <>
-                <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
+                <div className={`absolute overflow-hidden bg-[#26150E] ${showFullStripMobile
                   ? split
                     ? `inset-y-0 w-1/2 ${splitLocalSide}`
                     : 'inset-0'
@@ -339,7 +339,7 @@ export function LiveCallStage({
                     style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
                   />
                 </div>
-                <div className={`absolute overflow-hidden bg-[#23201e] ${showFullStripMobile
+                <div className={`absolute overflow-hidden bg-[#26150E] ${showFullStripMobile
                   ? split
                     ? `inset-y-0 w-1/2 ${splitRemoteSide}`
                     : showLocalInStrip ? 'hidden' : 'inset-0'
@@ -371,7 +371,7 @@ export function LiveCallStage({
             largeOverlay={
               <>
                 {peerConnected && !peerMicEnabled && (
-                  <span className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#f4ccd0]">
+                  <span className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[10px] font-semibold text-[#D8C4AE]">
                     <MicOff className="h-3 w-3" /> Bạn kia tắt mic
                   </span>
                 )}
@@ -391,7 +391,7 @@ export function LiveCallStage({
                   role={reorderable ? 'group' : undefined}
                   aria-label={reorderable ? `Ô ${i + 1} · ${owner}` : undefined}
                   aria-keyshortcuts={reorderable ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}
-                  className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition-opacity duration-150 ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
+                  className={`absolute overflow-hidden rounded bg-[#26150E] select-none transition-opacity duration-150 ${dropTarget ? 'z-30' : ''} ${dragSource ? 'opacity-50' : ''}`}
                   style={cellPositionPercent(layout, cell)}
                 >
                   {displayShot && <img src={displayShot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
@@ -413,7 +413,7 @@ export function LiveCallStage({
               )
             })}
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
+              className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#2B1810]"
               style={{ height: `${footerPct}%` }}
             >
               <StripCaption />
@@ -423,11 +423,11 @@ export function LiveCallStage({
         </div>
       ) : (
         <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
-          <div className="capture-camera-screen relative grid gap-2.5 rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
+          <div className="capture-camera-screen relative grid gap-2.5 rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
-              className={`relative aspect-square overflow-hidden rounded-xl bg-[#23201e] transition ${
-                !allDone && isMyTurn ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]' : 'ring-1 ring-white/12'
+              className={`relative aspect-square overflow-hidden rounded-xl bg-[#26150E] transition ${
+                !allDone && isMyTurn ? 'ring-2 ring-[#FFC83D] ring-offset-2 ring-offset-[#1D100B]' : 'ring-1 ring-[#F1E6D6]/12'
               }`}
             >
               <video
@@ -438,12 +438,12 @@ export function LiveCallStage({
                 className="h-full w-full object-cover"
                 style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
               />
-              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#F1E6D6] backdrop-blur-sm">
                 <span>{localRoleLabel}</span>
-                {!micEnabled && <MicOff className="h-3 w-3 text-[#f4ccd0]" />}
+                {!micEnabled && <MicOff className="h-3 w-3 text-[#D8C4AE]" />}
               </div>
               {!allDone && isMyTurn && (
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#FFC83D] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2218]">
                   Lượt {nextCell + 1}
                 </span>
               )}
@@ -459,8 +459,8 @@ export function LiveCallStage({
 
             {/* Remote Friend Video / Waiting Invite Card */}
             <div
-              className={`relative aspect-square overflow-hidden rounded-xl bg-[#23201e] transition ${
-                !allDone && !isMyTurn ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]' : 'ring-1 ring-white/12'
+              className={`relative aspect-square overflow-hidden rounded-xl bg-[#26150E] transition ${
+                !allDone && !isMyTurn ? 'ring-2 ring-[#FFC83D] ring-offset-2 ring-offset-[#1D100B]' : 'ring-1 ring-[#F1E6D6]/12'
               }`}
             >
               <RemotePeerFeed
@@ -473,13 +473,13 @@ export function LiveCallStage({
                 onReconnectPeer={onReconnectPeer}
               />
 
-              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#ffd84d] backdrop-blur-sm">
+              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#FFC83D] backdrop-blur-sm">
                 <span>{peerRoleLabel}</span>
-                {peerConnected && !peerMicEnabled && <MicOff className="h-3 w-3 text-[#f4ccd0]" />}
+                {peerConnected && !peerMicEnabled && <MicOff className="h-3 w-3 text-[#D8C4AE]" />}
               </div>
 
               {!allDone && !isMyTurn && (
-                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-[#ffd84d]">
+                <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#FFC83D] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2218]">
                   Lượt {nextCell + 1}
                 </span>
               )}
@@ -529,7 +529,7 @@ export function LiveCallStage({
 
       {reorderable && drag && (
         <div ref={ghostRef} aria-hidden="true" className="pointer-events-none invisible fixed top-0 left-0 z-50 will-change-transform">
-          <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg ring-2 ring-[#ff8990]">
+          <div className="relative size-12 -translate-x-1/2 -translate-y-[115%] overflow-hidden rounded-lg shadow-lg ring-2 ring-[#FFC83D]">
             {shots[drag.from] && <img src={shots[drag.from]} alt="" className="size-full object-cover" />}
             <CaptureTurnIndicator number={drag.from + 1} owner={turnCells[drag.from].turnOwner} active />
           </div>
@@ -547,8 +547,8 @@ export function LiveCallStage({
               onClick={onToggleMic}
               aria-label={micLabel}
               title={micLabel}
-              className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-black/12 transition disabled:opacity-45 ${
-                micEnabled ? 'bg-white text-[#9e1a22]' : 'bg-[#9e1a22] text-white'
+              className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 ring-[#3B2218]/12 transition disabled:opacity-45 ${
+                micEnabled ? 'bg-[#FAF5ED] text-[#3B2218]' : 'bg-[#3B2218] text-[#F1E6D6]'
               }`}
             >
               {micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
@@ -559,7 +559,7 @@ export function LiveCallStage({
                 onClick={onSwitchCamera}
                 aria-label="Đổi camera"
                 title="Đổi camera"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <SwitchCamera className="size-4" />
               </button>
@@ -569,7 +569,7 @@ export function LiveCallStage({
       >
         {shooting ? (
           <button type="button" disabled={captureBusy || !captureReady} onClick={onCancelCapture}
-            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#171514] px-3 text-xs font-bold text-white disabled:opacity-50">
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#3B2218] px-3 text-xs font-bold text-[#F1E6D6] disabled:opacity-50">
             <X className="size-4" /> Hủy chụp
           </button>
         ) : showShutter ? (
@@ -581,7 +581,7 @@ export function LiveCallStage({
               disabled={captureDisabled}
               onClick={onCaptureRemaining}
               aria-label="Chụp tự động"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#7d131a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFC83D] px-2 py-2 text-xs font-bold text-[#3B2218] shadow-sm transition-colors hover:bg-[#FFB703] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Play className="size-3.5 shrink-0" />
               <span>Tự động</span>
@@ -591,7 +591,7 @@ export function LiveCallStage({
               disabled={captureDisabled}
               onClick={() => onCaptureCell(nextCell)}
               aria-label="Chụp thủ công"
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#3B2218] px-2 py-2 text-xs font-bold text-[#F1E6D6] transition hover:bg-[#4B2C1F] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Camera className="size-4 shrink-0" />
               <span>Thủ công</span>
@@ -601,7 +601,7 @@ export function LiveCallStage({
           <>
             <button type="button" disabled={captureBusy || !captureReady} onClick={onRetakeAll}
               aria-label="Chụp lại tất cả" title="Chụp lại tất cả"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white disabled:opacity-50">
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white disabled:opacity-50">
               <RefreshCw className="size-4" />
             </button>
             <button
@@ -610,7 +610,7 @@ export function LiveCallStage({
               onClick={onStartEditing}
               aria-label="Chỉnh sửa và xuất ảnh"
               title="Chỉnh sửa và xuất ảnh"
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] md:flex-none"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FFC83D] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300] md:flex-none"
             >
               <span>Chỉnh sửa & xuất ảnh</span>
               <ArrowRight className="size-4 shrink-0" />
@@ -622,7 +622,7 @@ export function LiveCallStage({
       {!isMobile && (
         <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
           <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
-            <div className="capture-result-screen rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
+            <div className="capture-result-screen rounded-xl bg-[#1D100B] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
               <div className="capture-result-strip relative w-full overflow-hidden rounded-sm bg-white">
                 {layout.cells.map((cell, i) => {
                   const { mine, owner, turnOwner, photo: shot } = turnCells[i]
@@ -666,7 +666,7 @@ export function LiveCallStage({
                         setDragFromCell(null)
                         setDragOverCell(null)
                       }}
-                      className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition-opacity duration-150 ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''} ${dragFromCell === i ? 'opacity-50' : ''}`}
+                      className={`absolute overflow-hidden rounded bg-[#26150E] select-none transition-opacity duration-150 ${canDrag ? 'cursor-grab active:cursor-grabbing' : ''} ${dragFromCell === i ? 'opacity-50' : ''}`}
                       style={cellPositionPercent(layout, cell)}
                     >
                       {displayShot && <img src={displayShot} alt={`Ô ${i + 1}`} draggable={false} className="pointer-events-none h-full w-full object-cover" />}
@@ -696,7 +696,7 @@ export function LiveCallStage({
                   )
                 })}
                 <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#2B1810]"
                   style={{ height: `${footerPct}%` }}
                 >
                   <StripCaption />

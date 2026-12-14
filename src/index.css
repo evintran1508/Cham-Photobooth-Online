@@ -1,21 +1,25 @@
 ﻿@import "tailwindcss";
 
 :root {
-  --booth-crimson: #7c1016;
-  --booth-crimson-bright: #a61922;
-  --booth-crimson-deep: #4e090d;
-  --silver-top: #eeeae5;
-  --silver-bottom: #d6cfc7;
-  --silver-recessed: #c4bdb4;
-  --ink: #171514;
-  --ink-muted: #4a433d;
-  --on-crimson: #ffffff;
-  --on-crimson-muted: #f4ccd0;
+  --cocoa: #3B2218;
+  --cocoa-lift: #4B2C1F;
+  --cocoa-deep: #26150E;
+  --cream: #F1E6D6;
+  --cream-top: #F7EFE3;
+  --cream-bottom: #EFE2D0;
+  --cream-recessed: #DFD0BC;
+  --cream-well: #FAF5ED;
+  --passion: #FFC83D;
+  --passion-hover: #F2B41D;
+  --ink: #2B1810;
+  --ink-muted: #63483B;
+  --on-cocoa: #F1E6D6;
+  --on-cocoa-muted: #D8C4AE;
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --display: 'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif;
   --editorial: 'Cormorant Garamond', Georgia, serif;
-  color: var(--on-crimson);
-  background-color: var(--booth-crimson);
+  color: var(--on-cocoa);
+  background-color: var(--cocoa);
 }
 
 * {
@@ -26,21 +30,21 @@ body {
   margin: 0;
   min-height: 100vh;
   overflow-x: clip;
-  background: radial-gradient(circle at 50% 15%, #9e1a22 0%, #761016 58%, #4d080d 100%);
+  background: radial-gradient(circle at 50% 15%, #4B2C1F 0%, #3B2218 55%, #26150E 100%);
   background-attachment: fixed;
-  color: var(--on-crimson);
+  color: var(--on-cocoa);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background-color: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
+  background-color: rgba(255, 200, 61, 0.35);
+  color: #F1E6D6;
 }
 
 input,
 textarea {
-  caret-color: #a61922;
+  caret-color: #3B2218;
 }
 
 button,
@@ -61,42 +65,42 @@ a {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid #FFC83D;
   outline-offset: 2px;
 }
 
 .silver-panel {
-  background: linear-gradient(180deg, var(--silver-top) 0%, var(--silver-bottom) 100%);
+  background: linear-gradient(180deg, var(--cream-top) 0%, var(--cream-bottom) 100%);
   color: var(--ink);
   box-shadow:
-    0 20px 44px -16px rgba(24, 3, 5, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 0 0 1px rgba(255, 255, 255, 0.22);
+    0 20px 44px -16px rgba(18, 8, 4, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 0 0 1px rgba(241, 230, 214, 0.22);
 }
 
 .silver-panel ::selection {
-  background-color: rgba(166, 25, 34, 0.2);
+  background-color: rgba(255, 200, 61, 0.45);
   color: var(--ink);
 }
 
 .silver-panel button:focus-visible,
 .silver-panel input:focus-visible {
-  outline: 2px solid #9e1a22;
+  outline: 2px solid #3B2218;
   outline-offset: 2px;
 }
 
 .silver-bezel {
   background: linear-gradient(
     135deg,
-    #e2ddd7 0%,
-    #968f87 28%,
-    #d4cec7 52%,
-    #66605a 82%,
-    #b5aea6 100%
+    #F1E6D6 0%,
+    #B79C82 28%,
+    #E4D4BE 52%,
+    #6E5340 82%,
+    #C9B199 100%
   );
   box-shadow:
-    0 24px 52px -12px rgba(20, 2, 4, 0.65),
-    inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    0 24px 52px -12px rgba(16, 7, 3, 0.68),
+    inset 0 1px 1px rgba(255, 250, 242, 0.72);
 }
 
 .app-shell:has(.mobile-capture-room) {
@@ -362,12 +366,12 @@ main > section:has(> .mobile-capture-room) {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(23, 21, 20, 0.28);
+  background: rgba(59, 34, 24, 0.34);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(23, 21, 20, 0.45);
+  background: rgba(59, 34, 24, 0.52);
 }
 
 .font-display {

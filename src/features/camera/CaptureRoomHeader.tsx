@@ -36,14 +36,14 @@ export function CaptureRoomHeader({
           </button>
           {onExit && (
             <button type="button" aria-label={exitLabel} title={exitLabel} onClick={onExit}
-              className="grid size-11 place-items-center rounded-lg text-[#9e1a22] hover:bg-white/85">
+              className="grid size-11 place-items-center rounded-lg text-[#3B2218] hover:bg-[#FAF5ED]">
               <LogOut className="size-4" />
             </button>
           )}
         </div>
       </div>
       {detail && (
-        <div className={`capture-live-invite border-t border-white/10 bg-[#171514] py-1 ${compact
+        <div className={`capture-live-invite border-t border-[#F1E6D6]/12 bg-[#26150E] py-1 ${compact
           ? '-mx-2 rounded-b-xl px-3'
           : '-mx-4 -mb-2 mt-1 rounded-b-2xl px-4'}`}>
           {detail}

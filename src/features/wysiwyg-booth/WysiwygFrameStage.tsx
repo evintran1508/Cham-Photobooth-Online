@@ -126,8 +126,8 @@ export function WysiwygFrameStage({
               ref={(el) => {
                 cellRefs.current[i] = el
               }}
-              className={`absolute overflow-hidden bg-[#1a1817] transition ${
-                isActive ? 'z-20 ring-2 ring-[#ff4655] ring-offset-2 ring-offset-transparent' : 'z-10'
+              className={`absolute overflow-hidden bg-[#1D100B] transition ${
+                isActive ? 'z-20 ring-2 ring-[#FFC83D] ring-offset-2 ring-offset-transparent' : 'z-10'
               }`}
               style={{
                 left: `${(cell.x / layout.width) * 100}%`,
@@ -202,7 +202,7 @@ export function WysiwygFrameStage({
                     <button
                       type="button"
                       onClick={() => onRetakeCell(i)}
-                      className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#ff4655]"
+                      className="absolute right-1.5 bottom-1.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-[#F1E6D6] transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
                     >
                       <RotateCcw className="h-3 w-3" /> Chụp lại
                     </button>
@@ -227,8 +227,8 @@ export function WysiwygFrameStage({
                   onClick={() => isEditable && onSelectCell?.(i)}
                   className={`flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center transition ${
                     isEditable
-                      ? 'bg-[#2a2724] text-[#f6f1eb] hover:bg-[#37332f]'
-                      : 'cursor-default bg-[#1f1d1b] text-[#a39a90]'
+                      ? 'bg-[#3B2218] text-[#F1E6D6] hover:bg-[#4B2C1F]'
+                      : 'cursor-default bg-[#26150E] text-[#D8C4AE]'
                   }`}
                 >
                   <span className="text-sm font-bold tabular-nums sm:text-base">{i + 1}</span>

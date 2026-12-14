@@ -16,17 +16,17 @@ interface Props {
 export default function CellPicker({ layout, aCells, photos, onToggle, highlightB }: Props) {
   return (
     <div
-      className="relative w-full rounded-xl bg-[#171514] shadow-sm"
+      className="relative w-full rounded-xl bg-[#26150E] shadow-sm"
       style={{ aspectRatio: `${layout.width} / ${layout.height}` }}
     >
       {layout.cells.map((cell, i) => {
         const isA = aCells.includes(i)
         const img = photos?.[i]
         const colorClass = isA
-          ? 'bg-white text-[#171514]'
+          ? 'bg-[#FFC83D] text-[#3B2218]'
           : highlightB
-            ? 'bg-amber-200 text-amber-950 animate-pulse'
-            : 'bg-[#35322e] text-[#f6f1eb]'
+            ? 'bg-[#FFF4D1] text-[#3B2218] animate-pulse'
+            : 'bg-[#4B2C1F] text-[#F1E6D6]'
 
         const posStyle = {
           left: `${(cell.x / layout.width) * 100}%`,

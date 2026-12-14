@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { normalizeCountdown } from './lib/countdown.mjs'
 import { cellCount, getLayout } from './lib/layouts'
 
-export type Mode = 'solo' | 'live' | 'relay'
+export type Mode = 'solo' | 'live' | 'relay' | 'upload'
 export type LiveStyle = 'split' | 'alternating'
 
 const SETTINGS_KEY = 'cham-settings-v1'
@@ -100,7 +100,7 @@ interface BoothState {
   autoSave: boolean
   poseGuideEnabled: boolean
 
-  setLayout: (id: string) => void
+  setLayout: (id: string, options?: { keepPhotos?: boolean }) => void
   setFrameId: (id: string) => void
   setMode: (m: Mode) => void
   setLiveStyle: (s: LiveStyle) => void
@@ -140,12 +140,12 @@ export const useBooth = create<BoothState>((set) => {
     autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? true,
 
-    setLayout: (layoutId) =>
-      update(() => {
-        saveStoredPhotos([])
+    setLayout: (layoutId, options) =>
+      update((state) => {
+        if (!options?.keepPhotos) saveStoredPhotos([])
         return {
           layoutId,
-          photos: [],
+          photos: options?.keepPhotos ? state.photos : [],
           aCells: alternate(layoutId),
         }
       }),

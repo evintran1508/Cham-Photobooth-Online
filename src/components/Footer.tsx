@@ -31,7 +31,7 @@ function InstagramIcon() {
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-white/14 bg-[#53090e]/92 px-3.5 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-7">
+    <footer className="mt-auto border-t border-[#F1E6D6]/14 bg-[#2B1710]/95 px-3.5 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-7">
       <div className="mx-auto max-w-5xl space-y-5">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
           <div className="max-w-md space-y-2.5">
@@ -51,33 +51,36 @@ export function Footer() {
                 className="h-4.5 w-auto"
               />
             </Link>
-            <p className="text-xs leading-relaxed text-[#f4ccd0]">
-              Chụp ảnh lấy liền trực tuyến với chế độ Solo, Live và Relay, bộ lọc màu G&apos;MIC
-              cùng kho ảnh lưu trực tiếp trên thiết bị của bạn.
+            <p className="text-xs leading-relaxed text-[#D8C4AE]">
+              Chụp ảnh lấy liền trực tuyến hoặc tải ảnh sẵn có để ghép khung với chế độ Solo,
+              Live, Relay và Upload, bộ lọc màu G&apos;MIC cùng kho ảnh lưu trên thiết bị của bạn.
             </p>
           </div>
 
-          <div className="flex items-center gap-5 text-xs font-bold text-white sm:pt-1">
-            <Link to="/" className="transition hover:text-[#f4ccd0]">
+          <div className="flex items-center gap-5 text-xs font-bold text-[#F1E6D6] sm:pt-1">
+            <Link to="/" className="transition hover:text-[#FFC83D]">
               Trang chủ
             </Link>
-            <Link to="/history" className="transition hover:text-[#f4ccd0]">
+            <Link to="/upload" className="transition hover:text-[#FFC83D]">
+              Ghép ảnh
+            </Link>
+            <Link to="/history" className="transition hover:text-[#FFC83D]">
               Kho ảnh
             </Link>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/12 pt-4 text-[11px] text-[#f4ccd0]/85">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F1E6D6]/12 pt-4 text-[11px] text-[#D8C4AE]/85">
           <span>© {CURRENT_YEAR} CHẠM Photobooth Online</span>
           <div className="flex items-center gap-2.5">
-            <span className="font-semibold text-white">Design by Evin Tran</span>
+            <span className="font-semibold text-[#F1E6D6]">Design by Evin Tran</span>
             <a
               href="https://www.facebook.com/tran.hung.687701/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Facebook"
               title="Facebook"
-              className="grid h-8 w-8 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
+              className="grid h-8 w-8 place-items-center rounded-full bg-[#F1E6D6]/12 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/22 transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
             >
               <FacebookIcon />
             </a>
@@ -87,7 +90,7 @@ export function Footer() {
               rel="noopener noreferrer"
               aria-label="Instagram"
               title="Instagram"
-              className="grid h-8 w-8 place-items-center rounded-full bg-white/12 text-white ring-1 ring-white/22 transition hover:bg-white hover:text-[#171514]"
+              className="grid h-8 w-8 place-items-center rounded-full bg-[#F1E6D6]/12 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/22 transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
             >
               <InstagramIcon />
             </a>

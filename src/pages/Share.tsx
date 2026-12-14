@@ -52,7 +52,7 @@ export default function Share() {
 
   if (missing) {
     return (
-      <section className="silver-panel mx-auto max-w-xl rounded-2xl p-6 text-sm font-semibold text-[#9e1a22]">
+      <section className="silver-panel mx-auto max-w-xl rounded-2xl p-6 text-sm font-semibold text-[#A62C1E]">
         Không tìm thấy phòng này hoặc phòng đã hết hạn.
       </section>
     )
@@ -75,7 +75,7 @@ export default function Share() {
 
   return (
     <section className="mx-auto max-w-3xl space-y-6 pb-10">
-      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+      <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-[#F1E6D6] sm:text-4xl">
         {done ? 'Bạn của bạn đã chụp xong' : 'Gửi link cho bạn của bạn'}
       </h1>
 
@@ -87,11 +87,11 @@ export default function Share() {
         <div className="silver-panel space-y-4 rounded-2xl p-6">
           {!done ? (
             <>
-              <p className="text-sm leading-relaxed text-[#4a433d]">
+              <p className="text-sm leading-relaxed text-[#63483B]">
                 Gửi đường link bên dưới cho bạn của bạn. Khi họ mở lên, ảnh của bạn sẽ nằm sẵn trong
                 khung để họ chụp tiếp các ô còn trống.
               </p>
-              <div className="rounded-xl bg-white p-3.5 font-mono text-xs break-all select-all text-[#171514] ring-1 ring-black/12">
+              <div className="rounded-xl bg-[#FAF5ED] p-3.5 font-mono text-xs break-all select-all text-[#2B1810] ring-1 ring-[#3B2218]/12">
                 {link}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -99,30 +99,30 @@ export default function Share() {
                   key={link}
                   value={link}
                   subject="link mời"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#171514] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#9e1a22]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#FFC83D] px-4 py-3 text-sm font-bold text-[#3B2218] shadow-xs transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
                   labelClassName="inline"
                 />
                 <InviteQrButton
                   key={`qr-${link}`}
                   url={link}
                   mode="relay"
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#f6f1eb]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#FAF5ED] px-4 py-3 text-sm font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-[#FFF4D1]"
                 />
               </div>
-              <p className="text-xs text-[#4a433d]">
+              <p className="text-xs text-[#63483B]">
                 Trang này tự cập nhật ngay khi bạn của bạn chụp xong. Link có hiệu lực trong 7 ngày.
               </p>
             </>
           ) : (
             <>
-              <p className="text-sm leading-relaxed text-[#4a433d]">
+              <p className="text-sm leading-relaxed text-[#63483B]">
                 Tuyệt vời! Cả hai đã hoàn thành đủ các ô ảnh. Tiếp tục chọn khung họa tiết và nhận
                 ảnh.
               </p>
               <button
                 type="button"
                 onClick={() => openEditor(s, nav)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#9e1a22] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#FFC83D] px-7 py-3.5 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
               >
                 <ArrowRight className="h-4 w-4" /> Tiếp tục chỉnh sửa
               </button>

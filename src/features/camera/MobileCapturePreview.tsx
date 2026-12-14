@@ -68,7 +68,7 @@ export function MobileCapturePreview({
 
   return (
     <div className="capture-viewfinder grid size-full min-h-0 place-items-center [container-type:size]">
-      <div className={`grid max-h-full w-full grid-rows-[44px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[#190e10] ${showStrip ? '' : 'capture-viewfinder-large h-full'}`}
+      <div className={`grid max-h-full w-full grid-rows-[44px_minmax(0,1fr)] overflow-hidden rounded-xl bg-[#26150E] ${showStrip ? '' : 'capture-viewfinder-large h-full'}`}
         style={showStrip ? { maxWidth: `max(270px, ${stripWidth})` } : undefined}
       >
         <div className="grid grid-cols-[auto_minmax(0,1fr)_44px] items-center gap-1 px-1 text-white">
@@ -101,7 +101,7 @@ export function MobileCapturePreview({
           style={showStrip ? { maxWidth: stripWidth } : undefined}
         >
           <div
-            className={`relative w-full overflow-hidden ${showStrip ? 'bg-white' : 'h-full bg-[#1a1817]'}`}
+            className={`relative w-full overflow-hidden ${showStrip ? 'bg-white' : 'h-full bg-[#1D100B]'}`}
             style={showStrip ? { aspectRatio: `${layout.width} / ${layout.height}` } : undefined}
           >
             {showStrip && children}
@@ -110,7 +110,7 @@ export function MobileCapturePreview({
               data-viewfinder={showStrip ? 'strip' : 'large'}
               data-active-cell={activeCell ?? undefined}
               className={`pointer-events-none absolute z-20 rounded-sm ${showStrip
-                ? cell ? (showActiveOutline ? 'ring-2 ring-[#ff4655]' : '') : 'invisible inset-0'
+                ? cell ? (showActiveOutline ? 'ring-2 ring-[#FFC83D]' : '') : 'invisible inset-0'
                 : 'inset-0'}`}
               style={showStrip && cell ? cellPositionPercent(layout, cell) : undefined}
             >

@@ -11,6 +11,15 @@ import Join from './pages/Join'
 import LiveBooth from './pages/LiveBooth'
 import Setup from './pages/Setup'
 import Share from './pages/Share'
+import Upload from './pages/Upload'
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
+}
 
 function TopBar() {
   const { pathname } = useLocation()
@@ -33,7 +42,7 @@ function TopBar() {
   }, [pathname])
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/14 bg-[#53090e] px-3.5 py-2.5 sm:px-6 sm:py-3">
+    <header className="sticky top-0 z-30 border-b border-[#F1E6D6]/14 bg-[#2B1710] px-3.5 py-2.5 sm:px-6 sm:py-3">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <Link
           to="/"
@@ -70,8 +79,8 @@ function TopBar() {
             to="/history"
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition duration-150 ${
               onHistory
-                ? 'bg-white text-[#171514]'
-                : 'bg-white/12 text-white ring-1 ring-white/25 hover:bg-white/22'
+                ? 'bg-[#FFC83D] text-[#3B2218]'
+                : 'bg-[#F1E6D6]/12 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 hover:bg-[#F1E6D6]/22'
             }`}
           >
             <Images className="h-3.5 w-3.5" />
@@ -79,7 +88,7 @@ function TopBar() {
             {savedCount > 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums ${
-                  onHistory ? 'bg-[#9e1a22] text-white' : 'bg-white text-[#171514]'
+                  onHistory ? 'bg-[#3B2218] text-[#FFC83D]' : 'bg-[#FFC83D] text-[#3B2218]'
                 }`}
               >
                 {savedCount}
@@ -95,6 +104,7 @@ function TopBar() {
 export default function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="app-shell flex min-h-screen flex-col">
         <TopBar />
 
@@ -102,6 +112,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/setup" element={<Setup />} />
+            <Route path="/upload" element={<Upload />} />
             <Route path="/booth" element={<Booth />} />
             <Route path="/live/:roomId?" element={<LiveBooth />} />
             <Route path="/edit" element={<Editor />} />

@@ -49,8 +49,8 @@ export function CaptureResults({ cells, activeCell, reorderable, turnDrag, onSel
             onClick={() => { if (enabled) onSelect(index) }}
             className={`relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-md text-xs font-bold tabular-nums transition-opacity duration-150 min-[375px]:size-12 ${
               turnOwner
-                ? 'bg-[#24211f]'
-                : `border-2 ${active ? 'border-[#ff8990]' : 'border-white/20'} ${mine ? 'bg-[#311a1c] text-white' : 'bg-[#3c2926] text-[#ffda91]'}`
+                ? 'bg-[#26150E]'
+                : `border-2 ${active ? 'border-[#FFC83D]' : 'border-[#F1E6D6]/20'} ${mine ? 'bg-[#3B2218] text-[#F1E6D6]' : 'bg-[#4B2C1F] text-[#FFC83D]'}`
             } ${source ? 'opacity-50' : ''}`}
           >
             {photo && <img src={photo} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}

@@ -125,6 +125,26 @@ export const SOLID_FRAME_THEMES: FrameTheme[] = [
     cellRadius: 6,
     swatch: '#dce9cb',
   },
+  {
+    id: 'solid-cocoa',
+    label: 'Cacao',
+    kind: 'solid',
+    bg: '#3B2218',
+    fg: '#F1E6D6',
+    accent: '#FFC83D',
+    cellRadius: 4,
+    swatch: '#3B2218',
+  },
+  {
+    id: 'solid-passion',
+    label: 'Chanh dây',
+    kind: 'solid',
+    bg: '#FFC83D',
+    fg: '#3B2218',
+    accent: '#3B2218',
+    cellRadius: 6,
+    swatch: '#FFC83D',
+  },
 ]
 
 export const SPECIAL_FRAME_THEMES: FrameTheme[] = [

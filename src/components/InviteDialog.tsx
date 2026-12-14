@@ -73,12 +73,12 @@ function InviteDialog({ url, mode, qr, error, onClose }: {
         event.preventDefault()
         close()
       }}
-      className="silver-panel fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl p-4 text-[#171514] shadow-2xl backdrop:bg-black/65 sm:p-6"
+      className="silver-panel fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl p-4 text-[#2B1810] shadow-2xl backdrop:bg-black/65 sm:p-6"
     >
       <header className="flex items-center justify-between gap-2">
         <h2 id={titleId} className="font-display text-lg font-bold">Mời bạn chụp cùng</h2>
         <button type="button" aria-label="Đóng mã QR" onClick={close}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-white ring-1 ring-black/12 hover:bg-[#f6f1eb]">
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FAF5ED] ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]">
           <X className="size-5" />
         </button>
       </header>
@@ -91,12 +91,12 @@ function InviteDialog({ url, mode, qr, error, onClose }: {
         )}
         {!qr && <p role="status" className="text-sm">{error ? 'Không tạo được mã QR. Bạn có thể gửi link mời bên dưới.' : 'Đang tạo mã QR…'}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-2.5 ring-1 ring-black/12">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[#FAF5ED] p-2.5 ring-1 ring-[#3B2218]/12">
         <p className="min-w-0 flex-1 select-all break-all font-mono text-xs">{url}</p>
         <CopyTextButton
           value={url}
           subject="link mời"
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-[#9e1a22] text-white hover:bg-[#171514]"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FFC83D] text-[#3B2218] transition hover:bg-[#FFB703] active:bg-[#E5A300]"
         />
       </div>
     </dialog>

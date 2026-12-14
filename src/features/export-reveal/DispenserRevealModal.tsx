@@ -173,7 +173,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-start overflow-y-auto px-4 py-6 sm:justify-center"
       style={{
-        background: 'radial-gradient(circle at 50% 35%, #a11a22 0%, #680b11 70%, #4a070b 100%)',
+        background: 'radial-gradient(circle at 50% 35%, #4B2C1F 0%, #3B2218 68%, #26150E 100%)',
       }}
       role="dialog"
       aria-modal="true"
@@ -208,21 +208,21 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       <div
         className="relative mt-11 mb-3 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)] sm:mt-10 sm:mb-4"
         style={{
-          background: 'linear-gradient(180deg, #ded9d3 0%, #c0b8af 55%, #a89f96 100%)',
+          background: 'linear-gradient(180deg, #F7EFE3 0%, #EFE2D0 55%, #DFD0BC 100%)',
         }}
       >
-        <span className="text-[11px] font-extrabold tracking-[0.14em] text-[#1c1a18] uppercase">
+        <span className="text-[11px] font-extrabold tracking-[0.14em] text-[#2B1810] uppercase">
           {phase === 'ready' ? 'Ảnh của bạn đã sẵn sàng' : 'Nhận ảnh tại đây'}
         </span>
-        <ArrowDown className="mt-1 h-4 w-4 text-[#1c1a18]" />
+        <ArrowDown className="mt-1 h-4 w-4 text-[#2B1810]" />
       </div>
 
       {/* Stainless-Steel Recessed Dispenser Chute */}
       <div
-        className="relative w-full max-w-[260px] shrink-0 rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.65)] sm:max-w-[290px]"
+        className="relative w-full max-w-[260px] shrink-0 rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,250,242,0.65)] sm:max-w-[290px]"
         style={{
           background:
-            'linear-gradient(135deg, #d7d3cd 0%, #6f6a64 24%, #cac5be 48%, #413d39 76%, #a6a098 100%)',
+            'linear-gradient(135deg, #F1E6D6 0%, #B79C82 24%, #E4D4BE 48%, #6E5340 76%, #C9B199 100%)',
         }}
       >
         {/* Inner Deep Metallic Cavity */}
@@ -230,7 +230,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           className="relative flex h-[min(360px,45dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(400px,50dvh)]"
           style={{
             background:
-              'linear-gradient(180deg, #12100f 0%, #2a2623 14%, #4f4944 52%, #6d665f 86%, #23201e 100%)',
+              'linear-gradient(180deg, #160C08 0%, #26150E 14%, #3B2218 52%, #4B2C1F 86%, #1D100B 100%)',
           }}
         >
           {/* Side Recessed Walls Shading */}
@@ -314,10 +314,10 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 type="button"
                 disabled={!cellBlobs || saveState !== 'idle'}
                 onClick={() => void saveToHistory()}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold text-white shadow-lg transition ${
+                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold shadow-lg transition ${
                   saveState === 'saved'
-                    ? 'bg-emerald-700'
-                    : 'bg-[#161616] hover:bg-black disabled:opacity-65'
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-[#26150E] text-[#F1E6D6] ring-1 ring-[#F1E6D6]/20 hover:bg-[#1D100B] disabled:opacity-65'
                 }`}
               >
                 {saveState === 'saved' ? (

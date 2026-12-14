@@ -19,7 +19,7 @@ export function CaptureDock({ compact, quickActions, pose, children }: {
         </div>
       </div>
       {showPose && (
-        <div className="capture-desktop-pose flex min-w-0 items-center justify-center border-l border-black/10 p-2">
+        <div className="capture-desktop-pose flex min-w-0 items-center justify-center border-l border-[#3B2218]/12 p-2">
           {pose}
         </div>
       )}

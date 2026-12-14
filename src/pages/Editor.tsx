@@ -1,4 +1,4 @@
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, Check, ImagePlus } from 'lucide-react'
 import type Konva from 'konva'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
@@ -116,7 +116,7 @@ function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number
 
 export default function Editor() {
   const nav = useNavigate()
-  const { layoutId, frameId, setFrameId, photos, filterId, setFilter } =
+  const { layoutId, mode, frameId, setFrameId, photos, filterId, setFilter } =
     useBooth()
 
   const layout = getLayout(layoutId)
@@ -178,16 +178,28 @@ export default function Editor() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
-            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-[#F1E6D6] sm:text-4xl">
               Trang trí ảnh của bạn
             </h1>
-            <p className="text-sm text-[#f4ccd0]">
+            <p className="text-sm text-[#D8C4AE]">
               Chọn khung màu hoặc khung đặc biệt, màu lọc và chú thích trước khi nhận ảnh.
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <SaveSettingsButton />
+            {mode === 'upload' && (
+              <button
+                type="button"
+                onClick={() => nav('/upload')}
+                aria-label="Đổi ảnh"
+                title="Đổi ảnh"
+                className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
+              >
+                <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[#3B2218]" />
+                <span className="hidden sm:inline">Đổi ảnh</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => nav('/')}
@@ -195,7 +207,7 @@ export default function Editor() {
               title="Chụp bộ mới"
               className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
             >
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#9e1a22]" />
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#3B2218]" />
               <span className="hidden sm:inline">Chụp bộ mới</span>
             </button>
           </div>
@@ -203,10 +215,10 @@ export default function Editor() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-start lg:gap-8">
-        {/* Left: Brushed Steel Recessed Preview Tray */}
+        {/* Left: Brushed Cream Recessed Preview Tray */}
         <div className="flex flex-col items-center md:sticky md:top-20">
           <div className="silver-bezel rounded-2xl p-2 sm:p-3">
-            <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
+            <div className="rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
               <div
                 className="relative overflow-hidden rounded-sm shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
                 style={{ width: width * scale, height: height * scale }}
@@ -296,12 +308,12 @@ export default function Editor() {
               </div>
             </div>
           </div>
-          <p className="mt-3 text-center text-xs font-medium text-[#f4ccd0]">
+          <p className="mt-3 text-center text-xs font-medium text-[#D8C4AE]">
             Kéo ảnh giữa các ô để đổi vị trí.
           </p>
         </div>
 
-        {/* Right: Brushed Silver Studio Inspector */}
+        {/* Right: Cream Studio Inspector */}
         <aside className="silver-panel min-w-0 space-y-6 rounded-2xl p-4 sm:p-5 lg:p-6">
           <FramePickerSections
             layout={layout}
@@ -318,14 +330,14 @@ export default function Editor() {
           />
 
           {/* Complete & Reveal in Dispenser */}
-          <div className="border-t border-black/10 pt-5">
+          <div className="border-t border-[#3B2218]/12 pt-5">
             <button
               type="button"
               onClick={() => {
                 unlockAudio()
                 setRevealOpen(true)
               }}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFC83D] px-6 py-3.5 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
             >
               <Check className="h-4 w-4" /> Hoàn tất và nhận ảnh
             </button>

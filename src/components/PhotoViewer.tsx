@@ -111,18 +111,18 @@ export function PhotoViewer({ src, title, onClose, onDownload }: {
       ref={dialogRef}
       aria-label={title}
       onCancel={(event) => { event.preventDefault(); onClose() }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[#120d0e]/95 text-white backdrop:bg-black/70"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[#1D100B]/95 text-[#F1E6D6] backdrop:bg-black/70"
     >
       <div className="grid h-full grid-rows-[auto_minmax(0,1fr)]">
-        <header className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[#211719] px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-          <button type="button" aria-label="Thu nhỏ" disabled={transform.scale === 1} onClick={() => update(transform.scale / 1.5)} className="grid size-11 place-items-center rounded-full bg-white/15 disabled:opacity-40"><Minus className="size-5" /></button>
-          <button type="button" aria-label="Phóng to" disabled={transform.scale === 4} onClick={() => update(transform.scale * 1.5)} className="grid size-11 place-items-center rounded-full bg-white/15 disabled:opacity-40"><Plus className="size-5" /></button>
+        <header className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[#2B1710] px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+          <button type="button" aria-label="Thu nhỏ" disabled={transform.scale === 1} onClick={() => update(transform.scale / 1.5)} className="grid size-11 place-items-center rounded-full bg-[#F1E6D6]/15 disabled:opacity-40"><Minus className="size-5" /></button>
+          <button type="button" aria-label="Phóng to" disabled={transform.scale === 4} onClick={() => update(transform.scale * 1.5)} className="grid size-11 place-items-center rounded-full bg-[#F1E6D6]/15 disabled:opacity-40"><Plus className="size-5" /></button>
           {onDownload && (
-            <button type="button" onClick={onDownload} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#9e1a22] px-3 text-xs font-bold">
+            <button type="button" onClick={onDownload} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#FFC83D] px-3 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703] active:bg-[#E5A300]">
               <Download className="size-4" /> Tải ảnh này
             </button>
           )}
-          <button type="button" autoFocus aria-label="Đóng xem phóng to" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-white/15"><X className="size-5" /></button>
+          <button type="button" autoFocus aria-label="Đóng xem phóng to" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-[#F1E6D6]/15"><X className="size-5" /></button>
         </header>
         <div
           ref={areaRef}

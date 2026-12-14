@@ -272,7 +272,7 @@ export function LiveEditorStage({
       {/* Persistent Voice & Video Call Bar while Editing */}
       <div className="silver-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
         <div className="flex items-center gap-2.5">
-          <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#171514] ring-1 ring-black/15">
+          <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#26150E] ring-1 ring-[#3B2218]/15">
             <video
               ref={setLocalVideoNode}
               autoPlay
@@ -283,13 +283,13 @@ export function LiveEditorStage({
             />
           </div>
           {remoteStream && (
-            <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#171514] ring-1 ring-black/15">
+            <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#26150E] ring-1 ring-[#3B2218]/15">
               <MiniRemoteMedia stream={remoteStream} />
             </div>
           )}
           <div>
-            <div className="text-xs font-bold text-[#171514]">Cuộc gọi vẫn đang bật</div>
-            <div className="text-[11px] text-[#4a433d]">
+            <div className="text-xs font-bold text-[#2B1810]">Cuộc gọi vẫn đang bật</div>
+            <div className="text-[11px] text-[#63483B]">
               {peerMicEnabled ? 'Có thể trò chuyện khi chỉnh khung' : 'Bạn kia đang tắt mic'}
             </div>
           </div>
@@ -302,8 +302,8 @@ export function LiveEditorStage({
             onClick={onToggleMic}
             aria-label={!hasAudio ? 'Không có mic' : micEnabled ? 'Tắt mic' : 'Bật mic'}
             title={!hasAudio ? 'Không có mic' : micEnabled ? 'Tắt mic' : 'Bật mic'}
-            className={`grid size-10 shrink-0 place-items-center rounded-full ring-1 ring-black/12 transition disabled:opacity-45 ${
-              micEnabled ? 'bg-white text-[#9e1a22]' : 'bg-[#9e1a22] text-white'
+            className={`grid size-10 shrink-0 place-items-center rounded-full ring-1 ring-[#3B2218]/12 transition disabled:opacity-45 ${
+              micEnabled ? 'bg-[#FAF5ED] text-[#3B2218]' : 'bg-[#3B2218] text-[#F1E6D6]'
             }`}
           >
             {micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
@@ -315,7 +315,7 @@ export function LiveEditorStage({
               onClick={onReturnToBooth}
               aria-label="Chụp tiếp / Chụp lại"
               title="Chụp tiếp / Chụp lại"
-              className="inline-flex size-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#171514] text-xs font-semibold text-white transition hover:bg-[#9e1a22] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
+              className="inline-flex size-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#3B2218] text-xs font-semibold text-[#F1E6D6] transition hover:bg-[#4B2C1F] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
             >
               <ArrowLeft className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
               <span className="hidden sm:inline">Chụp tiếp / Chụp lại</span>
@@ -328,7 +328,7 @@ export function LiveEditorStage({
         {/* Left: Live Konva Photostrip */}
         <div className="flex flex-col items-center md:sticky md:top-20">
           <div className="silver-bezel rounded-2xl p-2 sm:p-3">
-            <div className="rounded-xl bg-[#1b1817] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
+            <div className="rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
               <div
                 className="relative overflow-hidden rounded-sm shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
                 style={{ width: width * scale, height: height * scale }}
@@ -419,7 +419,7 @@ export function LiveEditorStage({
             </div>
           </div>
           {canEdit && (
-            <p className="mt-3 text-center text-xs font-medium text-[#f4ccd0]">
+            <p className="mt-3 text-center text-xs font-medium text-[#D8C4AE]">
               Kéo ảnh giữa các ô để đổi vị trí.
             </p>
           )}
@@ -452,7 +452,7 @@ export function LiveEditorStage({
               }}
             />
 
-            <div className="border-t border-black/10 pt-5">
+            <div className="border-t border-[#3B2218]/12 pt-5">
               <button
                 type="button"
                 onClick={() => {
@@ -466,7 +466,7 @@ export function LiveEditorStage({
                     dateText,
                   })
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#9e1a22] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFC83D] px-6 py-3.5 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
               >
                 <Check className="h-4 w-4" /> Hoàn tất và xuất ảnh cho cả hai
               </button>
@@ -474,13 +474,13 @@ export function LiveEditorStage({
           </aside>
         ) : (
           <aside className="silver-panel space-y-4 rounded-2xl p-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10">
-              <Lock className="h-3.5 w-3.5 text-[#9e1a22]" /> Đang xem bản trực tiếp
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF5ED] px-3.5 py-1.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12">
+              <Lock className="h-3.5 w-3.5 text-[#3B2218]" /> Đang xem bản trực tiếp
             </div>
-            <h2 className="text-lg font-bold text-[#171514]">
+            <h2 className="text-lg font-bold text-[#2B1810]">
               {assignedEditorLabel} đang chỉnh khung và xuất ảnh
             </h2>
-            <p className="text-sm leading-relaxed text-[#4a433d]">
+            <p className="text-sm leading-relaxed text-[#63483B]">
               Mọi thay đổi khung, bộ lọc màu và chú thích của {assignedEditorLabel} sẽ cập nhật
               ngay bên trái. Khi hoàn tất, khe máy in sẽ nhả ảnh để bạn tải về trực tiếp.
             </p>

@@ -22,8 +22,12 @@ export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = fa
   const [error, setError] = useState('')
   const filename = `${base}.png`
   const sharePhoto = shareStrip ? new File([stripBlob], filename, { type: 'image/png' }) : null
-  const primary = light ? 'bg-white text-[#171514] hover:bg-[#f6f1eb]' : 'bg-[#9e1a22] text-white hover:bg-[#171514]'
-  const secondary = light ? 'bg-black/35 text-white ring-1 ring-white/25 hover:bg-black/55' : 'bg-white text-[#171514] ring-1 ring-black/12 hover:bg-[#f6f1eb]'
+  const primary = light
+    ? 'bg-[#FFC83D] text-[#3B2218] hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]'
+    : 'bg-[#FFC83D] text-[#3B2218] hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]'
+  const secondary = light
+    ? 'bg-[#26150E]/65 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 hover:bg-[#26150E]/85'
+    : 'bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]'
 
   const share = async (photo: File) => {
     setSharing(true)

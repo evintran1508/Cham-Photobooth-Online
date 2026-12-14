@@ -11,7 +11,7 @@ export function ShutterButton({ onClick, disabled }: {
       title="Chụp ảnh"
       disabled={disabled}
       onClick={onClick}
-      className="grid size-14 shrink-0 place-items-center rounded-full bg-[#9e1a22] text-white shadow-md ring-2 ring-white ring-offset-2 ring-offset-[#9e1a22] transition enabled:hover:bg-[#7d131a] enabled:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171514] disabled:opacity-55"
+      className="grid size-14 shrink-0 place-items-center rounded-full bg-[#FFC83D] text-[#3B2218] shadow-md ring-2 ring-[#F1E6D6] ring-offset-2 ring-offset-[#3B2218] transition enabled:hover:bg-[#FFB703] enabled:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3B2218] disabled:opacity-55"
     >
       <Camera aria-hidden="true" className="size-6" />
     </button>

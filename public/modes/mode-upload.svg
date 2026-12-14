@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#FAF5ED" />
+  <circle cx="145" cy="468" r="76" fill="#E7D8C5" />
+  <circle cx="628" cy="138" r="88" fill="#FFF0C2" />
+
+  <!-- Dark rounded upload dropzone frame -->
+  <rect x="92" y="88" width="428" height="332" rx="28" fill="#2B1810" />
+  <rect
+    x="114"
+    y="110"
+    width="384"
+    height="288"
+    rx="18"
+    fill="#3B2218"
+    stroke="#F1E6D6"
+    stroke-opacity="0.35"
+    stroke-width="3"
+    stroke-dasharray="10 8"
+  />
+
+  <!-- Overlapping photo cards inside upload area -->
+  <g transform="rotate(-7 235 258)">
+    <rect x="148" y="160" width="166" height="196" rx="14" fill="#F1E6D6" stroke="#2B1810" stroke-width="5" />
+    <rect x="162" y="174" width="138" height="134" rx="8" fill="#D8C4AE" />
+    <circle cx="204" cy="214" r="18" fill="#FFC83D" />
+    <path d="M162 290 L214 238 L252 276 L278 250 L300 290 L300 308 L162 308 Z" fill="#63483B" />
+    <rect x="162" y="322" width="84" height="10" rx="5" fill="#B79C82" />
+  </g>
+
+  <g transform="rotate(6 382 252)">
+    <rect x="292" y="148" width="174" height="206" rx="14" fill="#FFF8E6" stroke="#2B1810" stroke-width="5" />
+    <rect x="306" y="162" width="146" height="142" rx="8" fill="#4B2C1F" />
+    <circle cx="379" cy="212" r="24" fill="#FFC83D" />
+    <path d="M332 292 C332 260, 426 260, 426 292 L426 304 L332 304 Z" fill="#F1E6D6" />
+    <rect x="306" y="318" width="96" height="10" rx="5" fill="#DFD0BC" />
+  </g>
+
+  <!-- Arrow guiding photos into strip -->
+  <path
+    d="M498 254 C526 254, 536 254, 554 254"
+    stroke="#FFC83D"
+    stroke-width="8"
+    stroke-linecap="round"
+  />
+  <path
+    d="M542 238 L560 254 L542 270"
+    stroke="#FFC83D"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Tilted 4-slot white photostrip on the right -->
+  <g transform="rotate(6 638 302)">
+    <rect x="572" y="106" width="134" height="392" rx="16" fill="#FFFFFF" stroke="#2B1810" stroke-width="6" />
+    <rect x="588" y="124" width="102" height="72" rx="6" fill="#3B2218" />
+    <circle cx="624" cy="154" r="13" fill="#FFC83D" />
+    <path d="M588 188 L624 156 L652 182 L674 162 L690 188 L690 196 L588 196 Z" fill="#8C6B4F" />
+
+    <rect x="588" y="206" width="102" height="72" rx="6" fill="#4B2C1F" />
+    <circle cx="639" cy="233" r="14" fill="#F1E6D6" />
+    <path d="M610 272 C610 252, 668 252, 668 272 L668 278 L610 278 Z" fill="#FFC83D" />
+
+    <rect x="588" y="288" width="102" height="72" rx="6" fill="#DFD0BC" />
+    <circle cx="618" cy="316" r="11" fill="#FFC83D" />
+    <path d="M588 352 L628 318 L662 346 L690 326 L690 360 L588 360 Z" fill="#3B2218" />
+
+    <rect x="588" y="370" width="102" height="72" rx="6" fill="#FAF5ED" stroke="#3B2218" stroke-opacity="0.3" stroke-width="2" stroke-dasharray="5 4" />
+    <path d="M639 394 V418 M627 406 H651" stroke="#3B2218" stroke-width="4" stroke-linecap="round" />
+
+    <rect x="614" y="460" width="50" height="8" rx="4" fill="#2B1810" />
+  </g>
+
+  <!-- Passion Fruit Yellow upload button underneath -->
+  <circle cx="306" cy="482" r="38" fill="#FFC83D" stroke="#2B1810" stroke-width="6" />
+  <path d="M306 498 V468 M292 480 L306 466 L320 480" stroke="#3B2218" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

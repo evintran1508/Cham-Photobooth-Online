@@ -124,7 +124,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           type="button"
           aria-label={toggleLabel}
           title={toggleLabel}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition-colors hover:bg-white/80"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition-colors hover:bg-white"
           onClick={() => setEnabled(!enabled)}
         >
           {enabled ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -134,7 +134,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
         ref={enlarged}
         aria-label="Ảnh mẫu tạo dáng"
         onClose={() => setPreviewId(null)}
-        className="fixed inset-0 m-auto max-w-[96vw] bg-[#261819] p-2 text-white backdrop:bg-black/70"
+        className="fixed inset-0 m-auto max-w-[96vw] bg-[#26150E] p-2 text-[#F1E6D6] backdrop:bg-black/70"
       >
         <img
           src={poseImage(previewId ?? current)}
@@ -145,7 +145,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           type="button"
           aria-label="Đóng"
           title="Đóng"
-          className="mt-2 ml-auto inline-flex min-h-11 size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white text-xs font-bold text-[#171514] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+          className="mt-2 ml-auto inline-flex min-h-11 size-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF5ED] text-xs font-bold text-[#2B1810] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           onClick={() => {
             setPreviewId(null)
             enlarged.current?.close()
@@ -167,7 +167,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
             aria-label="Đóng"
             title="Đóng"
             onClick={() => dialog.current?.close()}
-            className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white/80 text-xs font-bold text-[#171514] ring-1 ring-black/10 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
+            className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FAF5ED] text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 hover:bg-white sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
             <X className="size-3.5 shrink-0" />
             <span className="hidden sm:inline">Đóng</span>
@@ -180,7 +180,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
               key={String(pair)}
               aria-pressed={coupleTab === pair}
               onClick={() => setCoupleTab(pair)}
-              className="rounded-full bg-white/80 px-3.5 py-1.5 text-xs font-bold text-[#171514] ring-1 ring-black/10 transition hover:bg-white aria-pressed:bg-[#53090e] aria-pressed:text-white"
+              className="rounded-full bg-[#FAF5ED] px-3.5 py-1.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white aria-pressed:bg-[#3B2218] aria-pressed:text-[#F1E6D6]"
             >
               {pair ? 'Pose đôi' : 'Pose một người'}
             </button>
@@ -201,7 +201,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
                   enlarged.current?.showModal()
                 }
               }}
-              className="overflow-hidden rounded-lg aria-pressed:ring-2 aria-pressed:ring-[#9e1a22]"
+              className="overflow-hidden rounded-lg aria-pressed:ring-2 aria-pressed:ring-[#FFC83D]"
             >
               <img
                 src={poseImage(id)}
@@ -236,7 +236,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
             </label>
           </div>
         ) : (
-          <p className="text-xs font-medium text-[#4a433d]">
+          <p className="text-xs font-medium text-[#63483B]">
             Bấm vào từng mẫu để phóng to xem chi tiết.
           </p>
         )}

@@ -28,7 +28,7 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#320407]/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#26150E]/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pose-prompt-title"
@@ -40,16 +40,16 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
               key={src}
               src={src}
               alt=""
-              className="aspect-square w-full rounded-xl object-cover ring-1 ring-black/15"
+              className="aspect-square w-full rounded-xl object-cover ring-1 ring-[#3B2218]/15"
             />
           ))}
         </div>
 
         <div className="space-y-2 text-center">
-          <h2 id="pose-prompt-title" className="text-xl font-bold tracking-tight text-[#171514]">
+          <h2 id="pose-prompt-title" className="text-xl font-bold tracking-tight text-[#2B1810]">
             Bạn có muốn gợi ý pose không?
           </h2>
-          <p className="text-sm leading-relaxed text-[#4a433d]">
+          <p className="text-sm leading-relaxed text-[#63483B]">
             {online
               ? 'Có đầy đủ cả mẫu pose một người và pose đôi, hai người xem cùng ảnh mẫu ở lượt chụp của mình.'
               : 'Có đầy đủ cả mẫu pose một người và pose đôi ngay cạnh khung chụp để bạn dễ nhìn khi tạo dáng.'}
@@ -60,14 +60,14 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
           <button
             type="button"
             onClick={onDecline}
-            className="rounded-full bg-white/80 py-3 text-sm font-semibold text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+            className="rounded-full bg-[#FAF5ED] py-3 text-sm font-semibold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
           >
             Không, cảm ơn
           </button>
           <button
             type="button"
             onClick={onAccept}
-            className="rounded-full bg-[#9e1a22] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+            className="rounded-full bg-[#FFC83D] py-3 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
           >
             Có, bật gợi ý
           </button>

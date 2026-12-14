@@ -27,10 +27,10 @@ export function CaptureSettingsDialog({ title, closeLabel = 'Đóng cài đặt'
       className="fixed inset-0 m-auto w-[calc(100%-1.5rem)] max-w-md overflow-visible bg-transparent p-0 backdrop:bg-black/65"
     >
       <div className="silver-panel flex max-h-[min(85dvh,38rem)] flex-col overflow-hidden rounded-2xl">
-        <header className="flex shrink-0 items-center justify-between border-b border-black/10 px-4 py-1.5">
-          <h2 className="font-display text-base font-bold">{title}</h2>
+        <header className="flex shrink-0 items-center justify-between border-b border-[#3B2218]/12 px-4 py-1.5">
+          <h2 className="font-display text-base font-bold text-[#2B1810]">{title}</h2>
           <button type="button" autoFocus aria-label={closeLabel} onClick={onClose}
-            className="grid size-11 place-items-center rounded-full bg-white">
+            className="grid size-11 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/10 hover:bg-white">
             <X className="size-5" />
           </button>
         </header>

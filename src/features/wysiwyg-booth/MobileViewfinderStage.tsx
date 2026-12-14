@@ -87,7 +87,7 @@ export function MobileViewfinderStage({
       {/* Large Focused Viewfinder */}
       <div className="silver-bezel w-full max-w-md rounded-2xl p-2">
         <div
-          className="relative mx-auto overflow-hidden rounded-xl bg-[#1a1817] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]"
+          className="relative mx-auto overflow-hidden rounded-xl bg-[#1D100B] shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)]"
           style={{
             aspectRatio: String(cellAspect),
             width: `min(100%, calc(42dvh * ${cellAspect}))`,
@@ -130,7 +130,7 @@ export function MobileViewfinderStage({
                 <button
                   type="button"
                   onClick={() => onRetakeCell(displayCell)}
-                  className="absolute right-2.5 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#ff4655]"
+                  className="absolute right-2.5 bottom-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-black/75 px-3 py-1.5 text-xs font-semibold text-[#F1E6D6] transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Chụp lại
                 </button>
@@ -182,12 +182,12 @@ export function MobileViewfinderStage({
               }}
               className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl transition ${
                 isActive
-                  ? 'bg-[#9e1a22] text-white ring-2 ring-white shadow-sm'
+                  ? 'bg-[#FFC83D] text-[#3B2218] ring-2 ring-[#F1E6D6] shadow-sm'
                   : thumb
-                    ? 'bg-[#1a1817] text-white ring-1 ring-white/40'
+                    ? 'bg-[#1D100B] text-[#F1E6D6] ring-1 ring-[#F1E6D6]/40'
                     : isEditable
-                      ? 'bg-white/16 text-white ring-1 ring-white/30'
-                      : 'cursor-default bg-black/30 text-white/55 ring-1 ring-white/15'
+                      ? 'bg-[#F1E6D6]/16 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/30'
+                      : 'cursor-default bg-black/30 text-[#F1E6D6]/55 ring-1 ring-[#F1E6D6]/15'
               }`}
             >
               {thumb ? (

@@ -53,7 +53,7 @@ export default function Booth() {
   return (
     <section className="space-y-3 md:space-y-4">
       {err && (
-        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#A62C1E]">
           {err}
         </div>
       )}

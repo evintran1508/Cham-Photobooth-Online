@@ -202,23 +202,23 @@ export function BoothSession({
     <>
       {/* Countdown Timer */}
       <div className="space-y-2">
-        <span className="block text-xs font-bold text-[#171514]">Đếm ngược mỗi tấm</span>
+        <span className="block text-xs font-bold text-[#2B1810]">Đếm ngược mỗi tấm</span>
         <CountdownPicker value={countdown} onChange={setCountdown} disabled={shooting} />
       </div>
 
       <AutoSaveToggle />
 
       {/* Shutter Sound + Utilities */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#3B2218]/12 pt-4">
         <button
           type="button"
           onClick={() => setSoundEnabled(!soundEnabled)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#171514] ring-1 ring-black/12 hover:bg-white/80"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5ED] px-3.5 py-2 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 hover:bg-white"
         >
           {soundEnabled ? (
-            <Volume2 className="h-3.5 w-3.5 text-[#9e1a22]" />
+            <Volume2 className="h-3.5 w-3.5 text-[#3B2218]" />
           ) : (
-            <VolumeX className="h-3.5 w-3.5 text-[#4a433d]" />
+            <VolumeX className="h-3.5 w-3.5 text-[#63483B]" />
           )}
           Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
         </button>
@@ -267,7 +267,7 @@ export function BoothSession({
       )}
 
       {cameraError && (
-        <div className="silver-panel flex w-full items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel flex w-full items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#A62C1E]">
           <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
           <span>{cameraError}</span>
         </div>
@@ -307,7 +307,7 @@ export function BoothSession({
                 return (
                   <div
                     key={i}
-                    className="absolute overflow-hidden rounded bg-[#23201e] select-none"
+                    className="absolute overflow-hidden rounded bg-[#26150E] select-none"
                     style={cellPositionPercent(layout, cell)}
                   >
                     {shot ? (
@@ -315,7 +315,7 @@ export function BoothSession({
                         <img src={shot} alt={`Ô ${i + 1}`} className="h-full w-full object-cover" />
                         <span
                           className={`pointer-events-none absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                            mine ? 'text-white' : 'text-[#ffd84d]'
+                            mine ? 'text-[#F1E6D6]' : 'text-[#FFC83D]'
                           }`}
                         >
                           {i + 1}
@@ -343,7 +343,7 @@ export function BoothSession({
                           setSelectedCell(i)
                         }}
                         className={`flex h-full w-full flex-col items-center justify-center ${
-                          mine ? 'text-white' : 'cursor-default text-[#ffd84d]'
+                          mine ? 'text-[#F1E6D6]' : 'cursor-default text-[#FFC83D]'
                         }`}
                       >
                         <span className="text-sm font-bold">{i + 1}</span>
@@ -353,7 +353,7 @@ export function BoothSession({
                 )
               })}
               <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#171514]"
+                className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center text-xs font-extrabold uppercase text-[#2B1810]"
                 style={{ height: `${footerPct}%` }}
               >
                 <StripCaption />
@@ -363,12 +363,12 @@ export function BoothSession({
           </div>
         ) : (
           <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
-            <div className="capture-camera-screen rounded-xl bg-[#161413] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
+            <div className="capture-camera-screen rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
-                className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#23201e] transition ${
+                className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#26150E] transition ${
                   !allDone
-                    ? 'ring-2 ring-[#ff4655] ring-offset-2 ring-offset-[#161413]'
-                    : 'ring-1 ring-white/12'
+                    ? 'ring-2 ring-[#FFC83D] ring-offset-2 ring-offset-[#1D100B]'
+                    : 'ring-1 ring-[#F1E6D6]/12'
                 }`}
               >
                 <video
@@ -381,7 +381,7 @@ export function BoothSession({
                 />
 
                 {!allDone && (
-                  <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#9e1a22] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#FFC83D] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2218]">
                     Lượt {targetCell + 1}
                   </span>
                 )}
@@ -430,7 +430,7 @@ export function BoothSession({
           pose={poseGuide}
           quickActions={!isMobile && (
             <button type="button" onClick={switchCamera} aria-label="Đổi camera" title="Đổi camera"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#171514] ring-1 ring-black/12 transition hover:bg-white/80">
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white">
               <SwitchCamera className="size-4" />
             </button>
           )}
@@ -455,7 +455,7 @@ export function BoothSession({
                   unlockAudio()
                   void runSequence(indices.filter((idx) => !shots[idx]))
                 }}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#9e1a22] px-2 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#7d131a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFC83D] px-2 py-2 text-xs font-bold text-[#3B2218] shadow-sm transition-colors hover:bg-[#FFB703] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
                 <Play className="size-3.5 shrink-0" />
                 <span>Tự động</span>
@@ -468,7 +468,7 @@ export function BoothSession({
                   unlockAudio()
                   void runSequence([targetCell])
                 }}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#171514] px-2 py-2 text-xs font-bold text-white transition hover:bg-[#332e2a] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#3B2218] px-2 py-2 text-xs font-bold text-[#F1E6D6] transition hover:bg-[#4B2C1F] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
                 <Camera className="size-4 shrink-0" />
                 <span>Thủ công</span>
@@ -480,7 +480,7 @@ export function BoothSession({
             <button
               type="button"
               onClick={handleCancel}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#171514] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#9e1a22] md:flex-none"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#3B2218] px-4 py-2 text-sm font-bold text-[#F1E6D6] transition hover:bg-[#4B2C1F] md:flex-none"
             >
               <X className="size-4 shrink-0" />
               <span>Hủy lượt chụp</span>
@@ -494,7 +494,7 @@ export function BoothSession({
                 onClick={handleResetAll}
                 aria-label="Chụp lại tất cả"
                 title="Chụp lại tất cả"
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/90 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <RefreshCw className="size-4" />
               </button>
@@ -502,7 +502,7 @@ export function BoothSession({
                 type="button"
                 disabled={busy}
                 onClick={handleFinishClick}
-                className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#9e1a22] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-white shadow-sm transition hover:bg-[#171514] disabled:opacity-50 md:flex-none"
+                className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#FFC83D] px-2 py-2 text-center text-xs md:px-5 md:py-2.5 md:text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300] disabled:opacity-50 md:flex-none"
               >
                 <span>{busy ? 'Đang gửi ảnh...' : finishLabel}</span>
                 <ArrowRight className="size-4 shrink-0" />
@@ -514,7 +514,7 @@ export function BoothSession({
         {!isMobile && (
           <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
-              <div className="capture-result-screen rounded-xl bg-[#1b1817] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
+              <div className="capture-result-screen rounded-xl bg-[#1D100B] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">
                 <div className="capture-result-strip relative w-full overflow-hidden rounded-sm bg-white">
                   {layout.cells.map((cell, i) => {
                     const mine = indices.includes(i)
@@ -524,8 +524,8 @@ export function BoothSession({
                     return (
                       <div
                         key={i}
-                        className={`absolute overflow-hidden rounded bg-[#24211f] select-none transition ${
-                          isNext ? 'z-20 ring-2 ring-[#ff4655]' : 'z-10'
+                        className={`absolute overflow-hidden rounded bg-[#26150E] select-none transition ${
+                          isNext ? 'z-20 ring-2 ring-[#FFC83D]' : 'z-10'
                         }`}
                         style={{
                           left: `${(cell.x / layout.width) * 100}%`,
@@ -544,7 +544,7 @@ export function BoothSession({
                             />
                             <span
                               className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
-                                mine ? 'text-white' : 'text-[#ffd84d]'
+                                mine ? 'text-[#F1E6D6]' : 'text-[#FFC83D]'
                               }`}
                             >
                               {i + 1}
@@ -556,7 +556,7 @@ export function BoothSession({
                                 onClick={() => handleRetakeCell(i)}
                                 aria-label={`Chụp lại ô ${i + 1}`}
                                 title="Chụp lại"
-                                className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-white transition hover:bg-[#9e1a22]"
+                                className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-[#F1E6D6] transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
                               >
                                 <RotateCcw className="h-3 w-3" />
                               </button>
@@ -571,8 +571,8 @@ export function BoothSession({
                             }}
                             className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${
                               mine
-                                ? 'text-white hover:bg-[#2f2b28]'
-                                : 'cursor-default text-[#ffd84d]'
+                                ? 'text-[#F1E6D6] hover:bg-[#3B2218]'
+                                : 'cursor-default text-[#FFC83D]'
                             }`}
                           >
                             <span className="text-sm font-bold tabular-nums">{i + 1}</span>
@@ -585,7 +585,7 @@ export function BoothSession({
                     )
                   })}
                   <div
-                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#171514]"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#2B1810]"
                     style={{ height: `${footerPct}%` }}
                   >
                     <StripCaption />

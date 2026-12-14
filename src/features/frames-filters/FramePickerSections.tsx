@@ -30,7 +30,7 @@ function SolidFramePreview({ layout, theme }: { layout: Layout; theme: FrameThem
       {layout.cells.map((c, idx) => (
         <span
           key={idx}
-          className="absolute bg-[#d5cfc6] ring-1 ring-black/14 ring-inset"
+          className="absolute bg-[#DFD0BC] ring-1 ring-[#3B2218]/14 ring-inset"
           style={{
             left: `${c.x * scale}px`,
             top: `${c.y * scale}px`,
@@ -74,8 +74,8 @@ export function FramePickerSections({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#171514]">Mặc định</h2>
-            <p className="text-[11px] text-[#4a433d]">
+            <h2 className="text-sm font-bold text-[#2B1810]">Mặc định</h2>
+            <p className="text-[11px] text-[#63483B]">
               Khung màu trơn · Kéo ngang để xem thêm {solidFrames.length} màu
             </p>
           </div>
@@ -86,7 +86,7 @@ export function FramePickerSections({
                 onClick={onShuffleDecor}
                 aria-label="Đổi vị trí chữ"
                 title="Đổi vị trí chữ"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-white text-[11px] font-bold text-[#171514] ring-1 ring-black/12 transition hover:bg-[#171514] hover:text-white sm:h-auto sm:w-auto sm:px-3 sm:py-1"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FAF5ED] text-[11px] font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-[#FFF4D1] sm:h-auto sm:w-auto sm:px-3 sm:py-1"
               >
                 <Shuffle className="h-3.5 w-3.5 shrink-0 sm:h-3 sm:w-3" />
                 <span className="hidden sm:inline">Đổi vị trí chữ</span>
@@ -97,7 +97,7 @@ export function FramePickerSections({
                 type="button"
                 aria-label="Cuộn trái khung mặc định"
                 onClick={() => scrollRow(solidScrollRef, -1)}
-                className="grid h-7 w-7 place-items-center rounded-full bg-white/85 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -105,7 +105,7 @@ export function FramePickerSections({
                 type="button"
                 aria-label="Cuộn phải khung mặc định"
                 onClick={() => scrollRow(solidScrollRef, 1)}
-                className="grid h-7 w-7 place-items-center rounded-full bg-white/85 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -127,14 +127,14 @@ export function FramePickerSections({
                 onClick={() => onSelectFrame(t.id)}
                 className={`flex w-[100px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2 text-center transition sm:w-[112px] sm:p-2.5 ${
                   active
-                    ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
-                    : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
+                    ? 'bg-[#FFF8E6] shadow-sm ring-2 ring-[#FFC83D] border border-[#3B2218]'
+                    : 'bg-[#FAF5ED]/80 ring-1 ring-[#3B2218]/10 hover:bg-[#FAF5ED]'
                 }`}
               >
-                <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-[#d9d3cb]/70 p-1.5">
+                <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-[#DFD0BC]/70 p-1.5">
                   <SolidFramePreview layout={layout} theme={t} />
                 </div>
-                <span className="w-full truncate text-xs font-semibold text-[#171514]">
+                <span className="w-full truncate text-xs font-semibold text-[#2B1810]">
                   {t.label}
                 </span>
               </button>
@@ -148,8 +148,8 @@ export function FramePickerSections({
         <div className="space-y-3 border-t border-black/10 pt-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-[#171514]">Đặc biệt</h2>
-              <p className="text-[11px] text-[#4a433d]">
+              <h2 className="text-sm font-bold text-[#2B1810]">Đặc biệt</h2>
+              <p className="text-[11px] text-[#63483B]">
                 {specialFrames.length} mẫu đặc biệt · Kéo ngang để xem thêm
               </p>
             </div>
@@ -158,7 +158,7 @@ export function FramePickerSections({
                 type="button"
                 aria-label="Cuộn trái khung đặc biệt"
                 onClick={() => scrollRow(specialScrollRef, -1)}
-                className="grid h-7 w-7 place-items-center rounded-full bg-white/85 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -166,7 +166,7 @@ export function FramePickerSections({
                 type="button"
                 aria-label="Cuộn phải khung đặc biệt"
                 onClick={() => scrollRow(specialScrollRef, 1)}
-                className="grid h-7 w-7 place-items-center rounded-full bg-white/85 text-[#171514] ring-1 ring-black/12 transition hover:bg-white"
+                className="grid h-7 w-7 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -187,11 +187,11 @@ export function FramePickerSections({
                   onClick={() => onSelectFrame(t.id)}
                   className={`flex w-[100px] shrink-0 snap-start flex-col items-center gap-2 rounded-xl p-2 text-center transition sm:w-[112px] sm:p-2.5 ${
                     active
-                      ? 'bg-white shadow-sm ring-2 ring-[#9e1a22]'
-                      : 'bg-white/70 ring-1 ring-black/10 hover:bg-white'
+                      ? 'bg-[#FFF8E6] shadow-sm ring-2 ring-[#FFC83D] border border-[#3B2218]'
+                      : 'bg-[#FAF5ED]/80 ring-1 ring-[#3B2218]/10 hover:bg-[#FAF5ED]'
                   }`}
                 >
-                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-[#d9d3cb]/70 p-1.5">
+                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-[#DFD0BC]/70 p-1.5">
                     {t.overlayUrl && (
                       <img
                         src={t.overlayUrl}
@@ -200,7 +200,7 @@ export function FramePickerSections({
                       />
                     )}
                   </div>
-                  <span className="w-full truncate text-xs font-semibold text-[#171514]">
+                  <span className="w-full truncate text-xs font-semibold text-[#2B1810]">
                     {t.label}
                   </span>
                 </button>

@@ -24,14 +24,14 @@ export function AutoSaveToggle({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span
           className={`text-xs font-bold ${
-            variant === 'dark' ? 'text-white' : 'text-[#171514]'
+            variant === 'dark' ? 'text-[#F1E6D6]' : 'text-[#2B1810]'
           }`}
         >
           Lưu vào kho ảnh
         </span>
         <div
           className={`inline-grid grid-cols-2 rounded-full p-1 ${
-            variant === 'dark' ? 'bg-black/35 ring-1 ring-white/20' : 'bg-[#c4bdb4]'
+            variant === 'dark' ? 'bg-black/35 ring-1 ring-[#F1E6D6]/20' : 'bg-[#DFD0BC]'
           }`}
         >
           {options.map((opt) => {
@@ -44,10 +44,10 @@ export function AutoSaveToggle({
                 onClick={() => setAutoSave(opt.value)}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
                   active
-                    ? 'bg-white text-[#171514] shadow-xs'
+                    ? 'bg-[#FAF5ED] text-[#2B1810] shadow-xs'
                     : variant === 'dark'
-                      ? 'text-white/80 hover:text-white'
-                      : 'text-[#332e2a] hover:text-[#171514]'
+                      ? 'text-[#F1E6D6]/80 hover:text-[#F1E6D6]'
+                      : 'text-[#4A3327] hover:text-[#2B1810]'
                 }`}
               >
                 {opt.label}
@@ -62,12 +62,12 @@ export function AutoSaveToggle({
   return (
     <div className={noDivider ? 'space-y-2' : 'space-y-2 border-t border-black/10 pt-4'}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#171514]">Lưu vào kho ảnh</span>
-        <span className="text-[11px] text-[#4a433d]">
+        <span className="text-xs font-bold text-[#2B1810]">Lưu vào kho ảnh</span>
+        <span className="text-[11px] text-[#63483B]">
           {autoSave ? 'Tự động lưu khi xuất ảnh' : 'Bấm Lưu lại mới lưu'}
         </span>
       </div>
-      <div className="grid grid-cols-2 rounded-full bg-[#c4bdb4] p-1">
+      <div className="grid grid-cols-2 rounded-full bg-[#DFD0BC] p-1">
         {options.map((opt) => {
           const active = autoSave === opt.value
           return (
@@ -78,8 +78,8 @@ export function AutoSaveToggle({
               onClick={() => setAutoSave(opt.value)}
               className={`rounded-full py-1.5 text-xs font-bold transition ${
                 active
-                  ? 'bg-white text-[#171514] shadow-xs'
-                  : 'text-[#332e2a] hover:text-[#171514]'
+                  ? 'bg-[#FAF5ED] text-[#2B1810] shadow-xs'
+                  : 'text-[#4A3327] hover:text-[#2B1810]'
               }`}
             >
               {opt.label}

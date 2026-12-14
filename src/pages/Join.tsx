@@ -32,7 +32,7 @@ export default function Join() {
 
   if (missing) {
     return (
-      <section className="silver-panel mx-auto max-w-xl rounded-2xl p-6 text-sm font-semibold text-[#9e1a22]">
+      <section className="silver-panel mx-auto max-w-xl rounded-2xl p-6 text-sm font-semibold text-[#A62C1E]">
         Không tìm thấy phòng này hoặc phòng đã hết hạn.
       </section>
     )
@@ -54,7 +54,7 @@ export default function Join() {
   if (s.status === 'completed') {
     return (
       <section className="mx-auto max-w-3xl space-y-6 pb-10">
-        <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-[#F1E6D6] sm:text-4xl">
           Dải ảnh chung đã hoàn thành
         </h1>
         <div className="grid gap-6 md:grid-cols-[220px_1fr] md:items-start">
@@ -62,14 +62,14 @@ export default function Join() {
             <CellPicker layout={layout} aCells={s.aCells} photos={s.cells} />
           </div>
           <div className="silver-panel space-y-4 rounded-2xl p-6">
-            <p className="text-sm leading-relaxed text-[#4a433d]">
+            <p className="text-sm leading-relaxed text-[#63483B]">
               Cả hai bạn đã hoàn thành đủ các ô ảnh. Mở trình trang trí để chọn khung và nhận ảnh
               ngay.
             </p>
             <button
               type="button"
               onClick={() => openEditor(s, nav)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#9e1a22] px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#171514]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#FFC83D] px-7 py-3.5 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
             >
               <ArrowRight className="h-4 w-4" /> Tiếp tục chỉnh sửa
             </button>
@@ -99,14 +99,14 @@ export default function Join() {
   return (
     <section className="space-y-3 md:space-y-4">
       {forkNotice && (
-        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#8C4F00]">
           Phòng gốc đã có người hoàn thành trước — hệ thống đã tự tạo một bản hoàn chỉnh riêng cho
           bạn và người gửi link.
         </div>
       )}
 
       {err && (
-        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#9e1a22]">
+        <div className="silver-panel mx-auto max-w-5xl rounded-2xl p-3.5 text-sm font-semibold text-[#A62C1E]">
           {err}
         </div>
       )}
