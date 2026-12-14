@@ -307,31 +307,31 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 stripBlob={stripBlob}
                 light
                 shareStrip
+                extraAction={
+                  <button
+                    type="button"
+                    disabled={!cellBlobs || saveState !== 'idle'}
+                    onClick={() => void saveToHistory()}
+                    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold shadow-lg transition ${
+                      saveState === 'saved'
+                        ? 'bg-emerald-700 text-white'
+                        : 'bg-[#26150E] text-[#F1E6D6] ring-1 ring-[#F1E6D6]/20 hover:bg-[#1D100B] disabled:opacity-65'
+                    }`}
+                  >
+                    {saveState === 'saved' ? (
+                      <Check className="size-4 shrink-0" />
+                    ) : (
+                      <Bookmark className="size-4 shrink-0" />
+                    )}
+                    {saveState === 'saving'
+                      ? 'Đang lưu...'
+                      : saveState === 'saved'
+                        ? 'Đã lưu'
+                        : 'Lưu vào Kho ảnh'}
+                  </button>
+                }
               />
             )}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                disabled={!cellBlobs || saveState !== 'idle'}
-                onClick={() => void saveToHistory()}
-                className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold shadow-lg transition ${
-                  saveState === 'saved'
-                    ? 'bg-emerald-700 text-white'
-                    : 'bg-[#26150E] text-[#F1E6D6] ring-1 ring-[#F1E6D6]/20 hover:bg-[#1D100B] disabled:opacity-65'
-                }`}
-              >
-                {saveState === 'saved' ? (
-                  <Check className="h-4 w-4 shrink-0" />
-                ) : (
-                  <Bookmark className="h-4 w-4 shrink-0" />
-                )}
-                {saveState === 'saving'
-                  ? 'Đang lưu...'
-                  : saveState === 'saved'
-                    ? 'Đã lưu'
-                    : 'Lưu vào Kho ảnh'}
-              </button>
-            </div>
 
             {err && <p role="status" className="text-center text-xs text-white">{err}</p>}
             {!autoSave && saveState === 'idle' && !err && (

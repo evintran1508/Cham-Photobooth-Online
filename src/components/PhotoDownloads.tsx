@@ -1,8 +1,8 @@
 import { Download, Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { triggerBlobDownload } from '../lib/photoDownload'
 
-const actionClass = 'inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold transition disabled:opacity-60'
+const actionClass = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold transition disabled:opacity-60'
 
 function supportsShare(photo: File) {
   try {
@@ -12,11 +12,12 @@ function supportsShare(photo: File) {
   }
 }
 
-export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = false }: {
+export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = false, extraAction }: {
   base: string
   stripBlob: Blob
   light?: boolean
   shareStrip?: boolean
+  extraAction?: ReactNode
 }) {
   const [sharing, setSharing] = useState(false)
   const [error, setError] = useState('')
@@ -45,7 +46,7 @@ export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = fa
 
   return (
     <div className="space-y-2">
-      <div className={`flex flex-wrap gap-2 ${light ? 'justify-center' : ''}`}>
+      <div className={`flex flex-wrap items-center gap-2.5 ${light ? 'justify-center' : ''}`}>
         <button
           type="button"
           className={`${actionClass} ${primary}`}
@@ -60,6 +61,7 @@ export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = fa
             Chia sẻ
           </button>
         )}
+        {extraAction}
       </div>
       {error && <p className="text-center text-xs opacity-85" role="status">{error}</p>}
     </div>
