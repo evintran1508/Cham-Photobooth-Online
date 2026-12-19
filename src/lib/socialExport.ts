@@ -6,6 +6,74 @@ const FORMAT_SIZES: Record<Exclude<SocialFormat, 'original'>, { width: number; h
   post: { width: 1080, height: 1350 },
 }
 
+let cachedLogoPromise: Promise<HTMLImageElement | null> | undefined
+
+export function loadChamLogo(): Promise<HTMLImageElement | null> {
+  if (typeof Image === 'undefined') return Promise.resolve(null)
+  cachedLogoPromise ??= (async () => {
+    try {
+      const img = new Image()
+      img.src = '/cham-logo-white.png'
+      await img.decode()
+      return img
+    } catch {
+      cachedLogoPromise = undefined
+      return null
+    }
+  })()
+  return cachedLogoPromise
+}
+
+function tintLogoCanvas(
+  logo: HTMLImageElement,
+  drawW: number,
+  drawH: number,
+  color: string,
+): HTMLCanvasElement | null {
+  const stamp = document.createElement('canvas')
+  stamp.width = drawW
+  stamp.height = drawH
+  const sctx = stamp.getContext('2d')
+  if (!sctx) return null
+  sctx.imageSmoothingEnabled = true
+  sctx.imageSmoothingQuality = 'high'
+  sctx.drawImage(logo, 0, 0, drawW, drawH)
+  sctx.globalCompositeOperation = 'source-in'
+  sctx.fillStyle = color
+  sctx.fillRect(0, 0, drawW, drawH)
+  return stamp
+}
+
+function drawArtisticCornerLogo(
+  ctx: CanvasRenderingContext2D,
+  logo: HTMLImageElement | null | undefined,
+  format: Exclude<SocialFormat, 'original'>,
+  backdrop: 'cocoa' | 'cream',
+) {
+  if (!logo) return
+  const naturalRatio =
+    logo.naturalWidth > 0 && logo.naturalHeight > 0 ? logo.naturalWidth / logo.naturalHeight : 488 / 564
+  const drawH = format === 'story' ? 340 : 250
+  const drawW = Math.round(drawH * naturalRatio)
+  const cx = format === 'story' ? 175 : 138
+  const cy = format === 'story' ? 190 : 140
+  const angle = -0.18
+
+  const mainColor = backdrop === 'cream' ? '#3B2218' : '#F1E6D6'
+  const tinted = tintLogoCanvas(logo, drawW, drawH, mainColor)
+  if (!tinted) return
+
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.rotate(angle)
+  ctx.shadowColor = backdrop === 'cream' ? 'rgba(59, 34, 24, 0.14)' : 'rgba(0, 0, 0, 0.32)'
+  ctx.shadowBlur = 16
+  ctx.shadowOffsetY = 6
+  ctx.globalAlpha = 0.95
+  ctx.drawImage(tinted, -drawW / 2, -drawH / 2, drawW, drawH)
+  ctx.restore()
+}
+
 function drawWashiTape(ctx: CanvasRenderingContext2D, x: number, y: number, angleRad: number) {
   ctx.save()
   ctx.translate(x, y)
@@ -25,6 +93,7 @@ export function renderSocialCardCanvas(
   stripCanvas: HTMLCanvasElement,
   format: Exclude<SocialFormat, 'original'>,
   backdrop: SocialBackdrop = 'ambient',
+  logoImg?: HTMLImageElement | null,
 ): HTMLCanvasElement {
   const { width, height } = FORMAT_SIZES[format]
   const out = document.createElement('canvas')
@@ -39,9 +108,9 @@ export function renderSocialCardCanvas(
     grad.addColorStop(1, '#E6D6C0')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, width, height)
+    drawArtisticCornerLogo(ctx, logoImg, format, 'cream')
     ctx.fillStyle = 'rgba(59, 34, 24, 0.14)'
     ctx.font = '700 42px sans-serif'
-    ctx.fillText('✦', 82, 130)
     ctx.fillText('★', width - 120, height - 120)
   } else if (backdrop === 'cocoa') {
     const grad = ctx.createRadialGradient(
@@ -57,6 +126,7 @@ export function renderSocialCardCanvas(
     grad.addColorStop(1, '#1E100B')
     ctx.fillStyle = grad
     ctx.fillRect(0, 0, width, height)
+    drawArtisticCornerLogo(ctx, logoImg, format, 'cocoa')
   } else {
     const grad = ctx.createLinearGradient(0, 0, 0, height)
     grad.addColorStop(0, '#3B2218')

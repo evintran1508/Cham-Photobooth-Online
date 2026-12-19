@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Film,
-  Images,
   QrCode,
   RotateCcw,
   X,
@@ -24,6 +23,7 @@ import {
 } from '../../lib/photoDownload'
 import { saveStripRecord } from '../../lib/savedHistory'
 import {
+  loadChamLogo,
   renderSocialCardCanvas,
   type SocialBackdrop,
   type SocialFormat,
@@ -165,15 +165,23 @@ export function DispenserRevealModal({
     if (exportFormat === 'original' || !stripCanvasRef.current) return
     let alive = true
     let nextUrl = ''
-    const cardCanvas = renderSocialCardCanvas(stripCanvasRef.current, exportFormat, socialBackdrop)
-    canvasToBlob(cardCanvas)
-      .then((blob) => {
-        if (!alive) return
-        nextUrl = URL.createObjectURL(blob)
-        setFormattedBlob(blob)
-        setFormattedUrl(nextUrl)
-      })
-      .catch(() => {})
+    const renderCard = async () => {
+      const logoImg =
+        socialBackdrop === 'cocoa' || socialBackdrop === 'cream' ? await loadChamLogo() : null
+      if (!alive || !stripCanvasRef.current) return
+      const cardCanvas = renderSocialCardCanvas(
+        stripCanvasRef.current,
+        exportFormat,
+        socialBackdrop,
+        logoImg,
+      )
+      const blob = await canvasToBlob(cardCanvas)
+      if (!alive) return
+      nextUrl = URL.createObjectURL(blob)
+      setFormattedBlob(blob)
+      setFormattedUrl(nextUrl)
+    }
+    void renderCard().catch(() => {})
     return () => {
       alive = false
       if (nextUrl) URL.revokeObjectURL(nextUrl)
@@ -342,80 +350,360 @@ export function DispenserRevealModal({
         </button>
       </div>
 
-      {/* Brushed Metal Plaque */}
-      <div
-        className="relative mt-11 mb-3 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)] sm:mt-10 sm:mb-4"
-        style={{
-          background: 'linear-gradient(180deg, #F7EFE3 0%, #EFE2D0 55%, #DFD0BC 100%)',
-        }}
-      >
-        <span className="text-[11px] font-extrabold tracking-[0.14em] text-[#2B1810] uppercase">
-          {phase === 'ready' ? 'Ảnh của bạn đã sẵn sàng' : 'Nhận ảnh tại đây'}
-        </span>
-        <ArrowDown className="mt-1 h-4 w-4 text-[#2B1810]" />
-      </div>
-
-      {/* Stainless-Steel Recessed Dispenser Chute */}
-      <div
-        className="relative w-full max-w-[260px] shrink-0 rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,250,242,0.65)] sm:max-w-[290px]"
-        style={{
-          background:
-            'linear-gradient(135deg, #F1E6D6 0%, #B79C82 24%, #E4D4BE 48%, #6E5340 76%, #C9B199 100%)',
-        }}
-      >
+      {/* Centered Dispenser Chute with floating icon-only utilities beside the frame */}
+      <div className="relative z-20 mt-11 flex w-full max-w-2xl flex-col items-center pb-6 sm:mt-10">
+        {/* Brushed Metal Plaque */}
         <div
-          className="relative flex h-[min(340px,42dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(380px,46dvh)]"
+          className="relative mb-3 flex flex-col items-center rounded-sm px-6 py-2.5 text-center shadow-[0_6px_16px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.6)] sm:mb-4"
           style={{
-            background:
-              'linear-gradient(180deg, #160C08 0%, #26150E 14%, #3B2218 52%, #4B2C1F 86%, #1D100B 100%)',
+            background: 'linear-gradient(180deg, #F7EFE3 0%, #EFE2D0 55%, #DFD0BC 100%)',
           }}
         >
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-black/45 to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-black/45 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-5 bg-gradient-to-b from-black via-black/85 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+          <span className="text-[11px] font-extrabold tracking-[0.14em] text-[#2B1810] uppercase">
+            {phase === 'ready' ? 'Ảnh của bạn đã sẵn sàng' : 'Nhận ảnh tại đây'}
+          </span>
+          <ArrowDown className="mt-1 h-4 w-4 text-[#2B1810]" />
+        </div>
 
-          {err && phase === 'preparing' && (
-            <div className="z-40 m-4 rounded-xl bg-rose-950/90 p-3 text-center text-xs font-medium text-rose-100">
-              {err}
-            </div>
-          )}
-
-          {activePreviewUrl && (
-            <motion.div
-              key={replayKey}
-              initial={prefersReducedMotion ? { y: 20, rotate: -1.4 } : { y: '-104%', rotate: 0 }}
-              animate={
-                phase === 'dispensing' || phase === 'ready'
-                  ? { y: 20, rotate: phase === 'ready' && exportFormat === 'original' ? -1.4 : 0 }
-                  : { y: '-104%', rotate: 0 }
-              }
-              transition={
-                prefersReducedMotion
-                  ? { duration: 0 }
-                  : {
-                      y: { duration: phase === 'ready' ? 0.25 : 3.55, ease: [0.24, 0.08, 0.32, 1] },
-                      rotate: { duration: 0.45, ease: 'easeOut' },
-                    }
-              }
-              className="relative z-20 flex max-h-[min(320px,39dvh)] justify-center px-6 sm:max-h-[min(360px,43dvh)]"
+        {/* Stainless-Steel Recessed Dispenser Chute + Side Floating Icon Rail */}
+        <div className="relative flex items-center justify-center">
+          <div
+            className="relative w-[260px] shrink-0 rounded-md p-[14px] shadow-[0_24px_50px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,250,242,0.65)] sm:w-[290px]"
+            style={{
+              background:
+                'linear-gradient(135deg, #F1E6D6 0%, #B79C82 24%, #E4D4BE 48%, #6E5340 76%, #C9B199 100%)',
+            }}
+          >
+            <div
+              className="relative flex h-[min(340px,42dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(390px,48dvh)]"
+              style={{
+                background:
+                  'linear-gradient(180deg, #160C08 0%, #26150E 14%, #3B2218 52%, #4B2C1F 86%, #1D100B 100%)',
+              }}
             >
+              <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-black/45 to-transparent" />
+              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-black/45 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-5 bg-gradient-to-b from-black via-black/85 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+
+              {err && phase === 'preparing' && (
+                <div className="z-40 m-4 rounded-xl bg-rose-950/90 p-3 text-center text-xs font-medium text-rose-100">
+                  {err}
+                </div>
+              )}
+
+              {activePreviewUrl && (
+                <motion.div
+                  key={replayKey}
+                  initial={prefersReducedMotion ? { y: 20, rotate: -1.4 } : { y: '-104%', rotate: 0 }}
+                  animate={
+                    phase === 'dispensing' || phase === 'ready'
+                      ? { y: 20, rotate: phase === 'ready' && exportFormat === 'original' ? -1.4 : 0 }
+                      : { y: '-104%', rotate: 0 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : {
+                          y: { duration: phase === 'ready' ? 0.25 : 3.55, ease: [0.24, 0.08, 0.32, 1] },
+                          rotate: { duration: 0.45, ease: 'easeOut' },
+                        }
+                  }
+                  className="relative z-20 flex max-h-[min(320px,39dvh)] justify-center px-6 sm:max-h-[min(368px,45dvh)]"
+                >
+                  <button
+                    type="button"
+                    aria-label={phase === 'ready' ? 'Phóng to ảnh photobooth' : 'Chạm để xem ngay'}
+                    aria-haspopup={phase === 'ready' ? 'dialog' : undefined}
+                    onClick={() => {
+                      if (phase === 'dispensing') skipDispensing()
+                      else if (phase === 'ready') setViewerOpen(true)
+                    }}
+                    className="cursor-pointer rounded-sm enabled:focus-visible:outline-2 enabled:focus-visible:outline-offset-2 enabled:focus-visible:outline-white"
+                  >
+                    <img
+                      src={activePreviewUrl}
+                      alt="Dải ảnh hoàn chỉnh"
+                      className="max-h-[min(310px,37dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(352px,43dvh)]"
+                    />
+                  </button>
+                </motion.div>
+              )}
+            </div>
+          </div>
+
+          {/* Icon-only utility buttons floating beside the frame (desktop/tablet) */}
+          {phase === 'ready' && (
+            <motion.div
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.22 }}
+              className="absolute left-full top-1/2 ml-3.5 hidden -translate-y-1/2 flex-col gap-2.5 sm:flex"
+            >
+              {canExportVideo && (
+                <button
+                  type="button"
+                  disabled={videoState === 'rendering'}
+                  onClick={() => void handleExportVideo()}
+                  aria-label={
+                    videoState === 'rendering'
+                      ? `Đang dựng video ${videoProgress}%`
+                      : videoResult
+                        ? 'Tải lại video hậu trường'
+                        : 'Video hậu trường'
+                  }
+                  title={
+                    videoState === 'rendering'
+                      ? `Đang dựng video ${videoProgress}%`
+                      : videoResult
+                        ? 'Tải lại video hậu trường'
+                        : 'Video hậu trường'
+                  }
+                  className="grid size-10 place-items-center rounded-full bg-black/40 text-[#FFC83D] ring-1 ring-white/20 transition hover:bg-black/65 hover:ring-[#FFC83D]/50 disabled:opacity-60"
+                >
+                  {videoState === 'rendering' ? (
+                    <span className="text-[10px] font-bold tabular-nums">{videoProgress}%</span>
+                  ) : (
+                    <Film className="size-4" />
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
-                aria-label={phase === 'ready' ? 'Phóng to ảnh photobooth' : 'Chạm để xem ngay'}
-                aria-haspopup={phase === 'ready' ? 'dialog' : undefined}
-                onClick={() => {
-                  if (phase === 'dispensing') skipDispensing()
-                  else if (phase === 'ready') setViewerOpen(true)
-                }}
-                className="cursor-pointer rounded-sm enabled:focus-visible:outline-2 enabled:focus-visible:outline-offset-2 enabled:focus-visible:outline-white"
+                disabled={qrState === 'uploading'}
+                onClick={() => void handleShareQr()}
+                aria-label={qrState === 'uploading' ? 'Đang tạo mã QR' : 'Nhận qua QR'}
+                title={qrState === 'uploading' ? 'Đang tạo mã QR' : 'Nhận qua QR'}
+                className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65 hover:ring-white/40 disabled:opacity-60"
               >
-                <img
-                  src={activePreviewUrl}
-                  alt="Dải ảnh hoàn chỉnh"
-                  className="max-h-[min(310px,37dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(345px,41dvh)]"
-                />
+                <QrCode className="size-4" />
               </button>
+
+              {canCopyImage && (
+                <button
+                  type="button"
+                  onClick={copyToClipboard}
+                  aria-label={copied ? 'Đã sao chép ảnh' : 'Sao chép ảnh'}
+                  title={copied ? 'Đã sao chép ảnh' : 'Sao chép ảnh'}
+                  className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65 hover:ring-white/40"
+                >
+                  {copied ? (
+                    <Check className="size-4 text-emerald-300" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleReplay}
+                aria-label="Xem lại hiệu ứng in"
+                title="Xem lại hiệu ứng in"
+                className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65 hover:ring-white/40"
+              >
+                <RotateCcw className="size-4" />
+              </button>
+            </motion.div>
+          )}
+        </div>
+
+        {/* Bottom controls: format, backdrop, download & save (no blurred box) */}
+        <div className="relative z-30 mt-5 flex min-h-[110px] w-full max-w-md flex-col items-center justify-center">
+          {phase !== 'ready' ? (
+            <div className="flex flex-col items-center gap-2">
+              <p className="text-sm font-semibold tracking-wide text-white/90">
+                {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
+              </p>
+              {phase === 'dispensing' && (
+                <button
+                  type="button"
+                  onClick={skipDispensing}
+                  className="rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/95 ring-1 ring-white/25 transition hover:bg-white/25"
+                >
+                  Chạm để xem ngay
+                </button>
+              )}
+            </div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="flex w-full flex-col items-center gap-3"
+            >
+              {/* Export format segmented control */}
+              <div
+                role="group"
+                aria-label="Tỉ lệ ảnh xuất"
+                className="inline-flex items-center gap-1 rounded-full bg-black/35 p-1 ring-1 ring-white/15"
+              >
+                {[
+                  { id: 'original' as const, label: 'Dải gốc' },
+                  { id: 'story' as const, label: 'Story 9:16' },
+                  { id: 'post' as const, label: 'Bài đăng 4:5' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={exportFormat === opt.id}
+                    onClick={() => setExportFormat(opt.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                      exportFormat === opt.id
+                        ? 'bg-[#F1E6D6] text-[#2B1810] shadow-xs'
+                        : 'text-white/80 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {exportFormat !== 'original' && (
+                <div
+                  role="group"
+                  aria-label="Nền ảnh"
+                  className="flex flex-wrap items-center justify-center gap-1.5"
+                >
+                  {[
+                    {
+                      id: 'ambient' as const,
+                      label: 'Mờ từ ảnh',
+                      swatch: 'bg-gradient-to-br from-[#FFC83D] via-[#B79C82] to-[#3B2218]',
+                    },
+                    {
+                      id: 'cocoa' as const,
+                      label: 'Nền cacao',
+                      swatch: 'bg-[#3B2218] ring-1 ring-white/35',
+                    },
+                    {
+                      id: 'cream' as const,
+                      label: 'Giấy kem',
+                      swatch: 'bg-[#F5ECE0] ring-1 ring-[#3B2218]/25',
+                    },
+                  ].map((bg) => (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      aria-pressed={socialBackdrop === bg.id}
+                      onClick={() => setSocialBackdrop(bg.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                        socialBackdrop === bg.id
+                          ? 'bg-white/20 text-white ring-1 ring-white/35'
+                          : 'text-white/70 hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      <span aria-hidden="true" className={`size-2.5 rounded-full ${bg.swatch}`} />
+                      {bg.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Primary actions: Download (+ Share) + Save/Open History */}
+              {activeBlob && (
+                <PhotoDownloads
+                  base={activeFilename}
+                  stripBlob={activeBlob}
+                  light
+                  shareStrip
+                  extraAction={
+                    <button
+                      type="button"
+                      disabled={saveState === 'saving' || (saveState === 'idle' && !cellBlobs)}
+                      onClick={() => {
+                        if (saveState === 'saved') {
+                          onClose()
+                          nav('/history')
+                        } else {
+                          void saveToHistory()
+                        }
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold transition ${
+                        saveState === 'saved'
+                          ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/35 hover:bg-emerald-500/30'
+                          : 'bg-black/35 text-[#F1E6D6] ring-1 ring-white/20 hover:bg-black/55 disabled:opacity-55'
+                      }`}
+                    >
+                      {saveState === 'saved' ? (
+                        <Check className="size-4 shrink-0" />
+                      ) : (
+                        <Bookmark className="size-4 shrink-0" />
+                      )}
+                      {saveState === 'saving'
+                        ? 'Đang lưu...'
+                        : saveState === 'saved'
+                          ? 'Đã lưu · Mở kho'
+                          : 'Lưu kho ảnh'}
+                    </button>
+                  }
+                />
+              )}
+
+              {/* Compact icon-only row fallback for narrow mobile screens */}
+              <div className="flex items-center justify-center gap-2.5 sm:hidden">
+                {canExportVideo && (
+                  <button
+                    type="button"
+                    disabled={videoState === 'rendering'}
+                    onClick={() => void handleExportVideo()}
+                    aria-label="Video hậu trường"
+                    title="Video hậu trường"
+                    className="grid size-10 place-items-center rounded-full bg-black/40 text-[#FFC83D] ring-1 ring-white/20 transition hover:bg-black/65 disabled:opacity-60"
+                  >
+                    {videoState === 'rendering' ? (
+                      <span className="text-[10px] font-bold tabular-nums">{videoProgress}%</span>
+                    ) : (
+                      <Film className="size-4" />
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={qrState === 'uploading'}
+                  onClick={() => void handleShareQr()}
+                  aria-label="Nhận qua QR"
+                  title="Nhận qua QR"
+                  className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65 disabled:opacity-60"
+                >
+                  <QrCode className="size-4" />
+                </button>
+
+                {canCopyImage && (
+                  <button
+                    type="button"
+                    onClick={copyToClipboard}
+                    aria-label={copied ? 'Đã sao chép ảnh' : 'Sao chép ảnh'}
+                    title={copied ? 'Đã sao chép ảnh' : 'Sao chép ảnh'}
+                    className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65"
+                  >
+                    {copied ? (
+                      <Check className="size-4 text-emerald-300" />
+                    ) : (
+                      <Copy className="size-4" />
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleReplay}
+                  aria-label="Xem lại hiệu ứng in"
+                  title="Xem lại hiệu ứng in"
+                  className="grid size-10 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 transition hover:bg-black/65"
+                >
+                  <RotateCcw className="size-4" />
+                </button>
+              </div>
+
+              {err && <p role="status" className="text-center text-xs text-rose-200">{err}</p>}
+              {!autoSave && saveState === 'idle' && !err && (
+                <p className="text-center text-[11px] text-white/80">
+                  Lưu kho ảnh để tải từng ảnh đơn sau này.
+                </p>
+              )}
             </motion.div>
           )}
         </div>
@@ -428,193 +716,6 @@ export function DispenserRevealModal({
           onClose={() => setViewerOpen(false)}
         />
       )}
-
-      {/* Status while dispensing OR Format switcher + Download & Share actions once revealed */}
-      <div className="relative z-30 mt-4 flex min-h-[120px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">
-        {phase !== 'ready' ? (
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-sm font-semibold tracking-wide text-white/90">
-              {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
-            </p>
-            {phase === 'dispensing' && (
-              <button
-                type="button"
-                onClick={skipDispensing}
-                className="rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/95 ring-1 ring-white/25 transition hover:bg-white/25"
-              >
-                Chạm để xem ngay
-              </button>
-            )}
-          </div>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="flex w-full flex-col items-center gap-3"
-          >
-            {/* Export format switcher: Original / Story 9:16 / Post 4:5 */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              {[
-                { id: 'original' as const, label: 'Dải gốc' },
-                { id: 'story' as const, label: 'Story 9:16' },
-                { id: 'post' as const, label: 'Bài đăng 4:5' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={exportFormat === opt.id}
-                  onClick={() => setExportFormat(opt.id)}
-                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
-                    exportFormat === opt.id
-                      ? 'bg-[#FFC83D] text-[#3B2218]'
-                      : 'bg-black/35 text-white/90 ring-1 ring-white/20 hover:bg-black/50'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {exportFormat !== 'original' && (
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                {[
-                  { id: 'ambient' as const, label: 'Mờ từ ảnh' },
-                  { id: 'cocoa' as const, label: 'Nền cacao' },
-                  { id: 'cream' as const, label: 'Giấy kem' },
-                ].map((bg) => (
-                  <button
-                    key={bg.id}
-                    type="button"
-                    aria-pressed={socialBackdrop === bg.id}
-                    onClick={() => setSocialBackdrop(bg.id)}
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
-                      socialBackdrop === bg.id
-                        ? 'bg-[#F1E6D6] text-[#2B1810]'
-                        : 'bg-white/12 text-white/85 hover:bg-white/20'
-                    }`}
-                  >
-                    {bg.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {activeBlob && (
-              <PhotoDownloads
-                base={activeFilename}
-                stripBlob={activeBlob}
-                light
-                shareStrip
-                extraAction={
-                  <button
-                    type="button"
-                    disabled={!cellBlobs || saveState !== 'idle'}
-                    onClick={() => void saveToHistory()}
-                    className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold shadow-lg transition ${
-                      saveState === 'saved'
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-[#26150E] text-[#F1E6D6] ring-1 ring-[#F1E6D6]/20 hover:bg-[#1D100B] disabled:opacity-65'
-                    }`}
-                  >
-                    {saveState === 'saved' ? (
-                      <Check className="size-4 shrink-0" />
-                    ) : (
-                      <Bookmark className="size-4 shrink-0" />
-                    )}
-                    {saveState === 'saving'
-                      ? 'Đang lưu...'
-                      : saveState === 'saved'
-                        ? 'Đã lưu'
-                        : 'Lưu vào Kho ảnh'}
-                  </button>
-                }
-              />
-            )}
-
-            {err && <p role="status" className="text-center text-xs text-white">{err}</p>}
-            {!autoSave && saveState === 'idle' && !err && (
-              <p className="text-center text-xs text-white/90">
-                Lưu vào Kho ảnh để tải từng ảnh đơn sau này.
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {canExportVideo && (
-                <button
-                  type="button"
-                  disabled={videoState === 'rendering'}
-                  onClick={() => void handleExportVideo()}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#F1E6D6]/18 px-3.5 text-xs font-semibold text-[#FFC83D] ring-1 ring-[#FFC83D]/35 backdrop-blur-md transition hover:bg-[#FFC83D] hover:text-[#3B2218] disabled:opacity-60"
-                >
-                  <Film className="h-4 w-4 shrink-0" />
-                  <span>
-                    {videoState === 'rendering'
-                      ? `Đang dựng ${videoProgress}%`
-                      : videoResult
-                        ? 'Tải lại video'
-                        : 'Video hậu trường'}
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={qrState === 'uploading'}
-                onClick={() => void handleShareQr()}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 disabled:opacity-60"
-              >
-                <QrCode className="h-4 w-4 shrink-0" />
-                <span>{qrState === 'uploading' ? 'Đang tạo QR...' : 'Nhận qua QR'}</span>
-              </button>
-
-              {saveState === 'saved' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose()
-                    nav('/history')
-                  }}
-                  aria-label="Xem kho ảnh"
-                  title="Xem kho ảnh"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white/18 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-white/28 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
-                >
-                  <Images className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                  <span className="hidden sm:inline">Xem kho ảnh</span>
-                </button>
-              )}
-
-              {canCopyImage && (
-                <button
-                  type="button"
-                  onClick={copyToClipboard}
-                  aria-label={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
-                  title={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 shrink-0 text-emerald-400 sm:h-3.5 sm:w-3.5" />
-                  ) : (
-                    <Copy className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                  )}
-                  <span className="hidden sm:inline">{copied ? 'Đã sao chép' : 'Sao chép ảnh'}</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleReplay}
-                aria-label="Xem lại"
-                title="Xem lại"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
-              >
-                <RotateCcw className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                <span className="hidden sm:inline">Xem lại</span>
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </div>
 
       {/* Inline Scan-to-Phone QR Modal */}
       {qrData && (

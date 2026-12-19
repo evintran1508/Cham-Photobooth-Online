@@ -12,11 +12,19 @@ function supportsShare(photo: File) {
   }
 }
 
-export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = false, extraAction }: {
+export function PhotoDownloads({
+  base,
+  stripBlob,
+  light = false,
+  shareStrip = false,
+  fullWidth = false,
+  extraAction,
+}: {
   base: string
   stripBlob: Blob
   light?: boolean
   shareStrip?: boolean
+  fullWidth?: boolean
   extraAction?: ReactNode
 }) {
   const [sharing, setSharing] = useState(false)
@@ -83,18 +91,27 @@ export function PhotoDownloads({ base, stripBlob, light = false, shareStrip = fa
   }
 
   return (
-    <div className="space-y-2">
-      <div className={`flex flex-wrap items-center gap-2.5 ${light ? 'justify-center' : ''}`}>
+    <div className={fullWidth ? 'w-full space-y-2' : 'space-y-2'}>
+      <div
+        className={`flex items-center gap-2 ${
+          fullWidth ? 'w-full flex-wrap sm:flex-nowrap' : `flex-wrap ${light ? 'justify-center' : ''}`
+        }`}
+      >
         <button
           type="button"
-          className={`${actionClass} ${primary}`}
+          className={`${actionClass} ${primary} ${fullWidth ? 'h-11 min-w-[110px] flex-1' : ''}`}
           onClick={() => void handleDownload()}
         >
           <Download className="size-4 shrink-0" />
           Tải Ảnh
         </button>
         {sharePhoto && supportsShare(sharePhoto) && (
-          <button type="button" disabled={sharing} className={`${actionClass} ${secondary}`} onClick={() => void share(sharePhoto)}>
+          <button
+            type="button"
+            disabled={sharing}
+            className={`${actionClass} ${secondary} ${fullWidth ? 'h-11 shrink-0' : ''}`}
+            onClick={() => void share(sharePhoto)}
+          >
             <Share2 className="size-4 shrink-0" />
             Chia sẻ
           </button>
