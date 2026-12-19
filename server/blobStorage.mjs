@@ -2,8 +2,16 @@ import { BlobNotFoundError, copy, get, head, issueSignedToken, presignUrl } from
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 
-const photoRoute = /^\/api\/uploads\/([a-z0-9]{10,16})\/(a-\d+|b-[a-f0-9]{8}-\d+)\.(jpg|webp)$/
+const photoRoute = /^\/api\/uploads\/([a-z0-9]{10,16})\/(a-\d+|b-[a-f0-9]{8}-\d+|exp-strip|exp-video)\.(jpg|webp|png|mp4|webm)$/
 const ttlDays = 7
+
+function mimeForFilename(filename) {
+  if (filename.endsWith('.png')) return 'image/png'
+  if (filename.endsWith('.webp')) return 'image/webp'
+  if (filename.endsWith('.mp4')) return 'video/mp4'
+  if (filename.endsWith('.webm')) return 'video/webm'
+  return 'image/jpeg'
+}
 
 export function createBlobStorage({ token, maxUploadBytes }) {
   const access = 'private'
@@ -12,13 +20,13 @@ export function createBlobStorage({ token, maxUploadBytes }) {
 
   return {
     mode: 'blob',
-    async createUploadSlot(id, filename, contentType) {
+    async createUploadSlot(id, filename, contentType, ttlDaysOverride = ttlDays) {
       const path = pathname(id, filename)
       const validUntil = Date.now() + 5 * 60 * 1000
       const limits = { validUntil, allowedContentTypes: [contentType], maximumSizeInBytes: maxUploadBytes }
       const credentials = await issueSignedToken({ token, pathname: path, operations: ['put'], ...limits })
       const { presignedUrl } = await presignUrl(credentials, {
-        operation: 'put', pathname: path, access, ttlDays, ...limits,
+        operation: 'put', pathname: path, access, ttlDays: ttlDaysOverride, ...limits,
       })
       return { uploadUrl: presignedUrl, publicUrl: photoUrl(id, filename), contentType }
     },
@@ -33,7 +41,7 @@ export function createBlobStorage({ token, maxUploadBytes }) {
       res.setHeader('Access-Control-Allow-Origin', '*')
       res.setHeader('Cache-Control', 'private, no-store')
       res.setHeader('X-Content-Type-Options', 'nosniff')
-      res.setHeader('Content-Type', filename.endsWith('.webp') ? 'image/webp' : 'image/jpeg')
+      res.setHeader('Content-Type', mimeForFilename(filename))
       await pipeline(Readable.fromWeb(photo.stream), res)
       return true
     },

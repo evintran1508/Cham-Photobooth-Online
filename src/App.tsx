@@ -14,6 +14,7 @@ const Editor = lazy(() => import('./pages/Editor'))
 const History = lazy(() => import('./pages/History'))
 const Share = lazy(() => import('./pages/Share'))
 const Join = lazy(() => import('./pages/Join'))
+const DownloadExport = lazy(() => import('./pages/DownloadExport'))
 
 function PageLoadingFallback() {
   return (
@@ -132,6 +133,7 @@ export default function App() {
                 <Route path="/history" element={<History />} />
                 <Route path="/share/:id" element={<Share />} />
                 <Route path="/join/:id" element={<Join />} />
+                <Route path="/dl/:id" element={<DownloadExport />} />
               </Routes>
             </Suspense>
           </RouteErrorBoundary>

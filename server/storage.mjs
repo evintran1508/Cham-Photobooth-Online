@@ -3,11 +3,13 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createBlobStorage } from './blobStorage.mjs'
 
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 const ALLOWED_TYPES = new Map([
   ['image/jpeg', 'jpg'],
   ['image/webp', 'webp'],
   ['image/png', 'png'],
+  ['video/mp4', 'mp4'],
+  ['video/webm', 'webm'],
 ])
 const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/
 
@@ -39,13 +41,26 @@ export function detectImageMime(buf) {
   return null
 }
 
+export function detectMediaMime(buf) {
+  const imageMime = detectImageMime(buf)
+  if (imageMime) return imageMime
+  if (!buf || buf.length < 12) return null
+  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') {
+    return 'video/mp4'
+  }
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return 'video/webm'
+  }
+  return null
+}
+
 async function readBinaryBody(req, maxBytes = MAX_UPLOAD_BYTES) {
   let size = 0
   const chunks = []
   for await (const chunk of req) {
     size += chunk.length
     if (size > maxBytes) {
-      throw Object.assign(new Error('File exceeds 8MB limit'), { status: 413 })
+      throw Object.assign(new Error('File exceeds 12MB limit'), { status: 413 })
     }
     chunks.push(chunk)
   }
@@ -222,11 +237,11 @@ export function createStorage(options = {}) {
         return true
       }
 
-      const detected = detectImageMime(buf)
+      const detected = detectMediaMime(buf)
       if (!detected || (payload.contentType && detected !== payload.contentType) || (ct && detected !== ct)) {
         res.statusCode = 400
         res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify({ error: 'Invalid image file signature' }))
+        res.end(JSON.stringify({ error: 'Invalid media file signature' }))
         return true
       }
 
@@ -251,7 +266,16 @@ export function createStorage(options = {}) {
       try {
         const buf = await readFile(filePath)
         const ext = path.extname(filename).toLowerCase()
-        const mime = ext === '.webp' ? 'image/webp' : ext === '.png' ? 'image/png' : 'image/jpeg'
+        const mime =
+          ext === '.webp'
+            ? 'image/webp'
+            : ext === '.png'
+              ? 'image/png'
+              : ext === '.mp4'
+                ? 'video/mp4'
+                : ext === '.webm'
+                  ? 'video/webm'
+                  : 'image/jpeg'
         res.statusCode = 200
         res.setHeader('Access-Control-Allow-Origin', '*')
         res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Emitter } from '@socket.io/redis-emitter'
 import { createSessionStore } from './sessionStore.mjs'
+import { createExportStore } from './extraStores.mjs'
 import { attachSocketServer } from './socketServer.mjs'
 import { createStorage } from './storage.mjs'
 import { createRedisRecords, getRedis, SOCKET_REDIS_KEY } from './redis.mjs'
@@ -183,7 +184,13 @@ export function createPhotoboothServer(options = {}) {
   const storage = createStorage({ uploadsDir, forceLocal: options.forceLocal })
   const redis = options.forceLocal ? undefined : getRedis()
   const records = redis && createRedisRecords(redis, 'cham:relay:')
+  const exportRecords = redis && createRedisRecords(redis, 'cham:export:')
   const store = createSessionStore({ dataDir, storage, records })
+  const exportStore = createExportStore({
+    dataDir: path.join(dataDir, 'exports'),
+    storage,
+    records: exportRecords,
+  })
   const sessionCreateLimiter = createRateLimiter(
     options.rateLimits?.sessionCreate ?? { windowMs: 60_000, max: 30 },
   )
@@ -202,8 +209,10 @@ export function createPhotoboothServer(options = {}) {
   let cleanupTimer = null
   if (shouldEnableCleanup && !records) {
     store.cleanupExpired()
+    exportStore.cleanupExpired()
     cleanupTimer = setInterval(() => {
       store.cleanupExpired()
+      exportStore.cleanupExpired()
     }, 3600 * 1000)
     cleanupTimer.unref()
   }
@@ -246,7 +255,9 @@ export function createPhotoboothServer(options = {}) {
 
       if (process.env.VERCEL_ENV === 'production' && !options.forceLocal &&
           (!records || storage.mode !== 'blob') &&
-          (pathname.startsWith('/api/sessions') || pathname.startsWith('/api/uploads/'))) {
+          (pathname.startsWith('/api/sessions') ||
+            pathname.startsWith('/api/uploads/') ||
+            pathname.startsWith('/api/exports'))) {
         return sendJson(res, 503, { error: 'Relay storage is temporarily unavailable' })
       }
 
@@ -313,6 +324,31 @@ export function createPhotoboothServer(options = {}) {
         const session = await store.getSession(getMatch[1])
         if (!session) return sendJson(res, 404, { error: 'Session not found' })
         return sendJson(res, 200, session)
+      }
+
+      // POST /api/exports -> allocate 24h QR download slots
+      if (pathname === '/api/exports' && req.method === 'POST') {
+        if (!enforceRateLimit(sessionCreateLimiter, req, res)) return
+        const body = await readJsonBody(req)
+        const created = await exportStore.createExport(body)
+        return sendJson(res, 201, created)
+      }
+
+      // POST /api/exports/:id/publish
+      const expPubMatch = pathname.match(/^\/api\/exports\/([a-z0-9]+)\/publish$/)
+      if (expPubMatch && req.method === 'POST') {
+        if (!enforceRateLimit(uploadWriteLimiter, req, res)) return
+        const body = await readJsonBody(req)
+        const rec = await exportStore.publishExport(expPubMatch[1], body)
+        return sendJson(res, 200, rec)
+      }
+
+      // GET /api/exports/:id
+      const expGetMatch = pathname.match(/^\/api\/exports\/([a-z0-9]+)$/)
+      if (expGetMatch && req.method === 'GET') {
+        const rec = await exportStore.getExport(expGetMatch[1])
+        if (!rec) return sendJson(res, 404, { error: 'Export not found or expired' })
+        return sendJson(res, 200, rec)
       }
 
       if (pathname.startsWith('/api/') || !shouldServeStatic) {

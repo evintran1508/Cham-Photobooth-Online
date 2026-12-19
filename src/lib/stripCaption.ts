@@ -9,7 +9,11 @@ export const STRIP_BRAND_PARTS = [
 export function stripCaptionText(caption?: string) {
   const original = typeof caption === 'string' ? caption : ''
   const text = original.trim()
-  if (!text || /^(CHẠM|SNAPORA) · MEMORIES$/i.test(text) || text.toLowerCase() === DEFAULT_STRIP_CAPTION.toLowerCase()) {
+  if (
+    !text ||
+    /^(CHẠM|SNAPORA) · MEMORIES$/i.test(text) ||
+    text.toLowerCase() === DEFAULT_STRIP_CAPTION.toLowerCase()
+  ) {
     return DEFAULT_STRIP_CAPTION
   }
   return original
@@ -18,12 +22,14 @@ export function stripCaptionText(caption?: string) {
 let brandImages: Promise<HTMLImageElement[]> | undefined
 
 export function loadStripBrand() {
-  brandImages ??= Promise.all(STRIP_BRAND_PARTS.map(async ({ src }) => {
-    const image = new Image()
-    image.src = src
-    await image.decode()
-    return image
-  })).catch((error) => {
+  brandImages ??= Promise.all(
+    STRIP_BRAND_PARTS.map(async ({ src }) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      return image
+    }),
+  ).catch((error) => {
     brandImages = undefined
     throw error
   })
@@ -39,7 +45,7 @@ export function drawStripBrand(
 ) {
   const gap = 10
   const height = STRIP_BRAND_PARTS[0].displayHeight
-  const widths = STRIP_BRAND_PARTS.map((part) => part.width / part.height * part.displayHeight)
+  const widths = STRIP_BRAND_PARTS.map((part) => (part.width / part.height) * part.displayHeight)
   const width = Math.ceil(widths[0] + gap + widths[1])
   const stamp = document.createElement('canvas')
   stamp.width = width * 2
@@ -51,9 +57,14 @@ export function drawStripBrand(
   STRIP_BRAND_PARTS.forEach((part, index) => {
     stampCtx.drawImage(
       images[index],
-      0, 0, part.width, part.height,
-      index === 0 ? 0 : widths[0] + gap, (height - part.displayHeight) / 2,
-      widths[index], part.displayHeight,
+      0,
+      0,
+      part.width,
+      part.height,
+      index === 0 ? 0 : widths[0] + gap,
+      (height - part.displayHeight) / 2,
+      widths[index],
+      part.displayHeight,
     )
   })
   stampCtx.globalCompositeOperation = 'source-in'

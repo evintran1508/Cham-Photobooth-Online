@@ -574,3 +574,62 @@ test('attachSocketServer rejects connection when requireRedis is true without Re
     await bundle.io.close()
   }
 })
+
+const FAKE_PNG = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+])
+const FAKE_MP4 = Buffer.from([
+  0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32, 0x00, 0x00, 0x00, 0x00,
+  0x6d, 0x70, 0x34, 0x32,
+])
+
+test('QR exports API uploads and serves PNG strip + MP4 BTS video', async () => {
+  const srv = await startTestServer()
+  try {
+    const createRes = await fetch(`${srv.baseUrl}/api/exports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hasVideo: true, videoContentType: 'video/mp4' }),
+    })
+    assert.equal(createRes.status, 201)
+    const created = await createRes.json()
+    assert.ok(created.uploadUrls.image?.uploadUrl)
+    assert.ok(created.uploadUrls.video?.uploadUrl)
+
+    const imgPut = await fetch(`${srv.baseUrl}${created.uploadUrls.image.uploadUrl}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/png' },
+      body: FAKE_PNG,
+    })
+    assert.equal(imgPut.status, 200)
+
+    const vidPut = await fetch(`${srv.baseUrl}${created.uploadUrls.video.uploadUrl}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'video/mp4' },
+      body: FAKE_MP4,
+    })
+    assert.equal(vidPut.status, 200)
+
+    const pubRes = await fetch(`${srv.baseUrl}/api/exports/${created.id}/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageUrl: created.uploadUrls.image.publicUrl,
+        videoUrl: created.uploadUrls.video.publicUrl,
+      }),
+    })
+    assert.equal(pubRes.status, 200)
+
+    const fetched = await fetch(`${srv.baseUrl}/api/exports/${created.id}`).then((r) => r.json())
+    assert.equal(fetched.status, 'ready')
+    assert.equal(fetched.videoExt, 'mp4')
+
+    const servedImg = await fetch(`${srv.baseUrl}${fetched.imageUrl}`)
+    assert.equal(servedImg.headers.get('content-type'), 'image/png')
+    const servedVid = await fetch(`${srv.baseUrl}${fetched.videoUrl}`)
+    assert.equal(servedVid.headers.get('content-type'), 'video/mp4')
+  } finally {
+    await srv.close()
+  }
+})

@@ -16,6 +16,7 @@ interface StoredSettings {
   liveStyle?: LiveStyle
   countdown?: number
   filterId?: string
+  filterIntensity?: number
   aCells?: number[]
   soundEnabled?: boolean
   autoSave?: boolean
@@ -46,6 +47,7 @@ function saveStoredSettings(state: BoothState) {
       liveStyle: state.liveStyle,
       countdown: state.countdown,
       filterId: state.filterId,
+      filterIntensity: state.filterIntensity,
       aCells: state.aCells,
       soundEnabled: state.soundEnabled,
       autoSave: state.autoSave,
@@ -71,11 +73,14 @@ interface BoothState {
   liveStyle: LiveStyle
   countdown: number
   filterId: string
+  filterIntensity: number
   /** cells person A shoots in relay mode; the rest belong to B */
   aCells: number[]
   /** final photos, one per cell, raw (mirrored, unfiltered) */
   photos: string[]
   photosHydrated: boolean
+  /** in-memory motion clip frames captured right before each shutter */
+  motionClips: Record<number, string[]>
   soundEnabled: boolean
   autoSave: boolean
   poseGuideEnabled: boolean
@@ -86,8 +91,10 @@ interface BoothState {
   setLiveStyle: (s: LiveStyle) => void
   setCountdown: (n: number) => void
   setFilter: (id: string) => void
+  setFilterIntensity: (v: number) => void
   setACells: (c: number[]) => void
   setPhotos: (p: string[]) => void
+  setMotionClips: (clips: Record<number, string[]>) => void
   setSoundEnabled: (v: boolean) => void
   setAutoSave: (v: boolean) => void
   setPoseGuideEnabled: (enabled: boolean) => void
@@ -111,12 +118,17 @@ export const useBooth = create<BoothState>((set) => {
     liveStyle: 'alternating',
     countdown: normalizeCountdown(initial.countdown),
     filterId: initial.filterId || 'none',
+    filterIntensity:
+      typeof initial.filterIntensity === 'number' && Number.isFinite(initial.filterIntensity)
+        ? Math.max(0, Math.min(1, initial.filterIntensity))
+        : 1,
     aCells:
       Array.isArray(initial.aCells) && initial.aCells.length > 0
         ? initial.aCells
         : alternate(initialLayout),
     photos: [],
     photosHydrated: !canUseIndexedDb,
+    motionClips: {},
     soundEnabled: initial.soundEnabled ?? true,
     autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? true,
@@ -130,6 +142,7 @@ export const useBooth = create<BoothState>((set) => {
         return {
           layoutId,
           photos: options?.keepPhotos ? state.photos : [],
+          motionClips: options?.keepPhotos ? state.motionClips : {},
           photosHydrated: options?.keepPhotos ? state.photosHydrated : true,
           aCells: alternate(layoutId),
         }
@@ -139,12 +152,15 @@ export const useBooth = create<BoothState>((set) => {
     setLiveStyle: (liveStyle) => update(() => ({ liveStyle })),
     setCountdown: (countdown) => update(() => ({ countdown: normalizeCountdown(countdown) })),
     setFilter: (filterId) => update(() => ({ filterId })),
+    setFilterIntensity: (v) =>
+      update(() => ({ filterIntensity: Math.max(0, Math.min(1, v)) })),
     setACells: (aCells) => update(() => ({ aCells })),
     setPhotos: (photos) => {
       draftVersion++
       void saveDraftPhotos(photos).catch(() => {})
       set({ photos, photosHydrated: true })
     },
+    setMotionClips: (motionClips) => set({ motionClips }),
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
     setAutoSave: (autoSave) => update(() => ({ autoSave })),
     setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),

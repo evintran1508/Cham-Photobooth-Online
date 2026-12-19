@@ -5,16 +5,29 @@ import {
   Bookmark,
   Check,
   Copy,
+  Film,
   Images,
+  QrCode,
   RotateCcw,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { CopyTextButton } from '../../components/CopyTextButton'
 import { PhotoDownloads } from '../../components/PhotoDownloads'
 import { PhotoViewer } from '../../components/PhotoViewer'
-import { copyPngBlobToClipboard, supportsClipboardImageWrite } from '../../lib/photoDownload'
+import { createQrExport } from '../../lib/api'
+import {
+  copyPngBlobToClipboard,
+  supportsClipboardImageWrite,
+  triggerBlobDownload,
+} from '../../lib/photoDownload'
 import { saveStripRecord } from '../../lib/savedHistory'
+import {
+  renderSocialCardCanvas,
+  type SocialBackdrop,
+  type SocialFormat,
+} from '../../lib/socialExport'
 import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
   canvasToBlob,
@@ -25,10 +38,15 @@ import { useBooth } from '../../store'
 
 interface DispenserRevealModalProps {
   renderInput: RenderStripInput
+  motionClips?: Record<number, string[]>
   onClose: () => void
 }
 
-export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealModalProps) {
+export function DispenserRevealModal({
+  renderInput,
+  motionClips,
+  onClose,
+}: DispenserRevealModalProps) {
   const nav = useNavigate()
   const autoSave = useBooth((s) => s.autoSave)
   const soundEnabled = useBooth((s) => s.soundEnabled)
@@ -36,12 +54,26 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const [cellBlobs, setCellBlobs] = useState<Blob[] | null>(null)
   const [filename] = useState(() => `cham-${Date.now()}`)
   const [previewUrl, setPreviewUrl] = useState('')
+  const [exportFormat, setExportFormat] = useState<SocialFormat>('original')
+  const [socialBackdrop, setSocialBackdrop] = useState<SocialBackdrop>('ambient')
+  const [formattedBlob, setFormattedBlob] = useState<Blob | null>(null)
+  const [formattedUrl, setFormattedUrl] = useState('')
   const [viewerOpen, setViewerOpen] = useState(false)
   const [phase, setPhase] = useState<'preparing' | 'dispensing' | 'ready'>('preparing')
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [copied, setCopied] = useState(false)
   const [replayKey, setReplayKey] = useState(0)
   const [err, setErr] = useState('')
+
+  const [videoState, setVideoState] = useState<'idle' | 'rendering' | 'ready' | 'error'>('idle')
+  const [videoProgress, setVideoProgress] = useState(0)
+  const [videoResult, setVideoResult] = useState<{ blob: Blob; ext: 'mp4' | 'webm' } | null>(null)
+
+  const [qrState, setQrState] = useState<'idle' | 'uploading' | 'ready' | 'error'>('idle')
+  const [qrData, setQrData] = useState<{ url: string; qrImage: string } | null>(null)
+  const qrDialogRef = useRef<HTMLDialogElement>(null)
+
+  const stripCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const renderInputRef = useRef(renderInput)
   const savedRef = useRef(false)
   const soundRef = useRef(soundEnabled)
@@ -50,6 +82,14 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
   const canCopyImage = supportsClipboardImageWrite()
+  const hasMotionFrames =
+    Boolean(motionClips) &&
+    Object.values(motionClips ?? {}).some((frames) => Array.isArray(frames) && frames.length >= 2)
+  const canExportVideo =
+    hasMotionFrames &&
+    typeof MediaRecorder !== 'undefined' &&
+    typeof HTMLCanvasElement !== 'undefined' &&
+    typeof HTMLCanvasElement.prototype.captureStream === 'function'
 
   useEffect(() => {
     soundRef.current = soundEnabled
@@ -67,11 +107,11 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !viewerOpen) onClose()
+      if (e.key === 'Escape' && !viewerOpen && qrState !== 'ready') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, viewerOpen])
+  }, [onClose, qrState, viewerOpen])
 
   useEffect(() => {
     let alive = true
@@ -79,6 +119,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
     renderStripPackage({ ...renderInputRef.current, pixelRatio: 2 })
       .then(async ({ stripCanvas: canvas, cellCanvases: cells }) => {
+        stripCanvasRef.current = canvas
         const png = await canvasToBlob(canvas)
         if (!alive) return
         url = URL.createObjectURL(png)
@@ -100,7 +141,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           try {
             outputs.push(await canvasToBlob(cell))
           } catch {
-            // Keep the strip and the successfully encoded photos available.
+            // Keep the strip and successfully encoded photos available.
           }
         }
         if (alive) setCellBlobs(outputs)
@@ -119,8 +160,35 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     }
   }, [prefersReducedMotion, replayKey])
 
+  // Render Story 9:16 or Post 4:5 card whenever format/backdrop changes
+  useEffect(() => {
+    if (exportFormat === 'original' || !stripCanvasRef.current) return
+    let alive = true
+    let nextUrl = ''
+    const cardCanvas = renderSocialCardCanvas(stripCanvasRef.current, exportFormat, socialBackdrop)
+    canvasToBlob(cardCanvas)
+      .then((blob) => {
+        if (!alive) return
+        nextUrl = URL.createObjectURL(blob)
+        setFormattedBlob(blob)
+        setFormattedUrl(nextUrl)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+      if (nextUrl) URL.revokeObjectURL(nextUrl)
+    }
+  }, [exportFormat, socialBackdrop, stripBlob])
+
+  useEffect(() => {
+    const dialog = qrDialogRef.current
+    if (!dialog) return
+    if (qrState === 'ready' && qrData && !dialog.open) dialog.showModal()
+    else if (qrState !== 'ready' && dialog.open) dialog.close()
+  }, [qrData, qrState])
+
   const persistToHistory = useCallback(
-    async (stripBlob: Blob, cellBlobs: Blob[]) => {
+    async (targetStripBlob: Blob, targetCellBlobs: Blob[]) => {
       if (savedRef.current) return
       savedRef.current = true
       setSaveState('saving')
@@ -133,8 +201,8 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           filterId: meta.filter.id,
           caption: meta.caption,
           dateText: meta.dateText,
-          stripBlob,
-          cellBlobs,
+          stripBlob: targetStripBlob,
+          cellBlobs: targetCellBlobs,
         })
         setSaveState('saved')
       } catch {
@@ -152,6 +220,11 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     }
   }, [autoSave, cellBlobs, persistToHistory, stripBlob])
 
+  const activeBlob = exportFormat === 'original' ? stripBlob : formattedBlob ?? stripBlob
+  const activePreviewUrl = exportFormat === 'original' ? previewUrl : formattedUrl || previewUrl
+  const activeFilename =
+    exportFormat === 'original' ? filename : `${filename}-${exportFormat}`
+
   const saveToHistory = async () => {
     if (!stripBlob || !cellBlobs || saveState !== 'idle') return
     await persistToHistory(stripBlob, cellBlobs)
@@ -167,16 +240,57 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   }
 
   const copyToClipboard = async () => {
-    if (!stripBlob || !canCopyImage) {
+    if (!activeBlob || !canCopyImage) {
       setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải Ảnh.')
       return
     }
     try {
-      await copyPngBlobToClipboard(stripBlob)
+      await copyPngBlobToClipboard(activeBlob)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
       setErr('Không thể sao chép trực tiếp. Hãy dùng nút Tải Ảnh.')
+    }
+  }
+
+  const handleExportVideo = async () => {
+    if (!motionClips) return
+    if (videoResult) {
+      triggerBlobDownload(videoResult.blob, `${filename}-bts.${videoResult.ext}`)
+      return
+    }
+    setErr('')
+    setVideoState('rendering')
+    setVideoProgress(0)
+    try {
+      const { renderBtsVideoBlob } = await import('../../lib/btsVideo')
+      const res = await renderBtsVideoBlob(renderInputRef.current, motionClips, setVideoProgress)
+      setVideoResult(res)
+      setVideoState('ready')
+      triggerBlobDownload(res.blob, `${filename}-bts.${res.ext}`)
+    } catch {
+      setVideoState('error')
+      setErr('Không tạo được video hậu trường trên trình duyệt này.')
+    }
+  }
+
+  const handleShareQr = async () => {
+    if (!activeBlob) return
+    if (qrData) {
+      setQrState('ready')
+      return
+    }
+    setErr('')
+    setQrState('uploading')
+    try {
+      const exported = await createQrExport(activeBlob, videoResult)
+      const { toDataURL } = await import('qrcode')
+      const qrImage = await toDataURL(exported.url, { width: 360, margin: 4 })
+      setQrData({ url: exported.url, qrImage })
+      setQrState('ready')
+    } catch {
+      setQrState('error')
+      setErr('Chưa tạo được mã QR tải ảnh. Hãy thử lại hoặc dùng nút Tải Ảnh.')
     }
   }
 
@@ -186,6 +300,9 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     setStripBlob(null)
     setCellBlobs(null)
     setPreviewUrl('')
+    setExportFormat('original')
+    setFormattedBlob(null)
+    setFormattedUrl('')
     setPhase('preparing')
     setReplayKey((k) => k + 1)
   }
@@ -246,22 +363,16 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             'linear-gradient(135deg, #F1E6D6 0%, #B79C82 24%, #E4D4BE 48%, #6E5340 76%, #C9B199 100%)',
         }}
       >
-        {/* Inner Deep Metallic Cavity */}
         <div
-          className="relative flex h-[min(360px,45dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(400px,50dvh)]"
+          className="relative flex h-[min(340px,42dvh)] w-full items-start justify-center overflow-hidden rounded-[3px] shadow-[inset_0_12px_28px_rgba(0,0,0,0.85),inset_8px_0_18px_rgba(0,0,0,0.5),inset_-8px_0_18px_rgba(0,0,0,0.5)] sm:h-[min(380px,46dvh)]"
           style={{
             background:
               'linear-gradient(180deg, #160C08 0%, #26150E 14%, #3B2218 52%, #4B2C1F 86%, #1D100B 100%)',
           }}
         >
-          {/* Side Recessed Walls Shading */}
           <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-gradient-to-r from-black/45 to-transparent" />
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-gradient-to-l from-black/45 to-transparent" />
-
-          {/* Top Dark Feed Slit */}
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-5 bg-gradient-to-b from-black via-black/85 to-transparent" />
-
-          {/* Bottom Tray Shelf Lip */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-6 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
 
           {err && phase === 'preparing' && (
@@ -270,14 +381,13 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             </div>
           )}
 
-          {/* Sliding Photo Strip */}
-          {previewUrl && (
+          {activePreviewUrl && (
             <motion.div
               key={replayKey}
               initial={prefersReducedMotion ? { y: 20, rotate: -1.4 } : { y: '-104%', rotate: 0 }}
               animate={
                 phase === 'dispensing' || phase === 'ready'
-                  ? { y: 20, rotate: phase === 'ready' ? -1.4 : 0 }
+                  ? { y: 20, rotate: phase === 'ready' && exportFormat === 'original' ? -1.4 : 0 }
                   : { y: '-104%', rotate: 0 }
               }
               transition={
@@ -288,7 +398,7 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                       rotate: { duration: 0.45, ease: 'easeOut' },
                     }
               }
-              className="relative z-20 flex max-h-[min(340px,42dvh)] justify-center px-6 sm:max-h-[min(380px,47dvh)]"
+              className="relative z-20 flex max-h-[min(320px,39dvh)] justify-center px-6 sm:max-h-[min(360px,43dvh)]"
             >
               <button
                 type="button"
@@ -298,12 +408,12 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                   if (phase === 'dispensing') skipDispensing()
                   else if (phase === 'ready') setViewerOpen(true)
                 }}
-                className="rounded-sm cursor-pointer enabled:focus-visible:outline-2 enabled:focus-visible:outline-offset-2 enabled:focus-visible:outline-white"
+                className="cursor-pointer rounded-sm enabled:focus-visible:outline-2 enabled:focus-visible:outline-offset-2 enabled:focus-visible:outline-white"
               >
                 <img
-                  src={previewUrl}
+                  src={activePreviewUrl}
                   alt="Dải ảnh hoàn chỉnh"
-                  className="max-h-[min(330px,40dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(365px,45dvh)]"
+                  className="max-h-[min(310px,37dvh)] w-auto rounded-[2px] shadow-[0_14px_26px_rgba(0,0,0,0.65)] sm:max-h-[min(345px,41dvh)]"
                 />
               </button>
             </motion.div>
@@ -312,11 +422,15 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       </div>
 
       {viewerOpen && phase === 'ready' && (
-        <PhotoViewer src={previewUrl} title="Ảnh photobooth" onClose={() => setViewerOpen(false)} />
+        <PhotoViewer
+          src={activePreviewUrl}
+          title="Ảnh photobooth"
+          onClose={() => setViewerOpen(false)}
+        />
       )}
 
-      {/* Status while dispensing OR Download & Save actions once revealed */}
-      <div className="relative z-30 mt-5 flex min-h-[104px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">
+      {/* Status while dispensing OR Format switcher + Download & Share actions once revealed */}
+      <div className="relative z-30 mt-4 flex min-h-[120px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">
         {phase !== 'ready' ? (
           <div className="flex flex-col items-center gap-2">
             <p className="text-sm font-semibold tracking-wide text-white/90">
@@ -339,10 +453,57 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             transition={{ duration: 0.25 }}
             className="flex w-full flex-col items-center gap-3"
           >
-            {stripBlob && (
+            {/* Export format switcher: Original / Story 9:16 / Post 4:5 */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {[
+                { id: 'original' as const, label: 'Dải gốc' },
+                { id: 'story' as const, label: 'Story 9:16' },
+                { id: 'post' as const, label: 'Bài đăng 4:5' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={exportFormat === opt.id}
+                  onClick={() => setExportFormat(opt.id)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    exportFormat === opt.id
+                      ? 'bg-[#FFC83D] text-[#3B2218]'
+                      : 'bg-black/35 text-white/90 ring-1 ring-white/20 hover:bg-black/50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {exportFormat !== 'original' && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {[
+                  { id: 'ambient' as const, label: 'Mờ từ ảnh' },
+                  { id: 'cocoa' as const, label: 'Nền cacao' },
+                  { id: 'cream' as const, label: 'Giấy kem' },
+                ].map((bg) => (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    aria-pressed={socialBackdrop === bg.id}
+                    onClick={() => setSocialBackdrop(bg.id)}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                      socialBackdrop === bg.id
+                        ? 'bg-[#F1E6D6] text-[#2B1810]'
+                        : 'bg-white/12 text-white/85 hover:bg-white/20'
+                    }`}
+                  >
+                    {bg.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {activeBlob && (
               <PhotoDownloads
-                base={filename}
-                stripBlob={stripBlob}
+                base={activeFilename}
+                stripBlob={activeBlob}
                 light
                 shareStrip
                 extraAction={
@@ -379,6 +540,34 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
             )}
 
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {canExportVideo && (
+                <button
+                  type="button"
+                  disabled={videoState === 'rendering'}
+                  onClick={() => void handleExportVideo()}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#F1E6D6]/18 px-3.5 text-xs font-semibold text-[#FFC83D] ring-1 ring-[#FFC83D]/35 backdrop-blur-md transition hover:bg-[#FFC83D] hover:text-[#3B2218] disabled:opacity-60"
+                >
+                  <Film className="h-4 w-4 shrink-0" />
+                  <span>
+                    {videoState === 'rendering'
+                      ? `Đang dựng ${videoProgress}%`
+                      : videoResult
+                        ? 'Tải lại video'
+                        : 'Video hậu trường'}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={qrState === 'uploading'}
+                onClick={() => void handleShareQr()}
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 px-3.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 disabled:opacity-60"
+              >
+                <QrCode className="h-4 w-4 shrink-0" />
+                <span>{qrState === 'uploading' ? 'Đang tạo QR...' : 'Nhận qua QR'}</span>
+              </button>
+
               {saveState === 'saved' && (
                 <button
                   type="button"
@@ -426,6 +615,52 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           </motion.div>
         )}
       </div>
+
+      {/* Inline Scan-to-Phone QR Modal */}
+      {qrData && (
+        <dialog
+          ref={qrDialogRef}
+          aria-label="Mã QR tải ảnh nhanh"
+          onCancel={(e) => {
+            e.preventDefault()
+            setQrState('idle')
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrState('idle')
+          }}
+          className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl bg-transparent p-0 backdrop:bg-black/70"
+        >
+          <div className="silver-panel space-y-4 rounded-3xl p-5 text-center text-[#2B1810]">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold">Quét QR lấy ảnh sang điện thoại</h2>
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setQrState('idle')}
+                className="grid size-9 place-items-center rounded-full bg-[#FAF5ED] ring-1 ring-[#3B2218]/12"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <img
+              src={qrData.qrImage}
+              alt="Mã QR tải ảnh"
+              className="mx-auto aspect-square w-52 rounded-xl bg-white p-1"
+            />
+            <p className="text-xs text-[#63483B]">
+              Link hết hạn tự động sau 24 giờ{videoResult ? ' · Đã kèm video hậu trường' : ''}.
+            </p>
+            <div className="flex items-center gap-2 rounded-xl bg-[#FAF5ED] p-2.5 ring-1 ring-[#3B2218]/12">
+              <p className="min-w-0 flex-1 select-all break-all font-mono text-[11px]">{qrData.url}</p>
+              <CopyTextButton
+                value={qrData.url}
+                subject="link tải ảnh"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FFC83D] text-[#3B2218]"
+              />
+            </div>
+          </div>
+        </dialog>
+      )}
     </div>
   )
 }

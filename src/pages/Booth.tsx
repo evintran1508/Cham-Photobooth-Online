@@ -8,7 +8,19 @@ import { useBooth } from '../store'
 
 export default function Booth() {
   const nav = useNavigate()
-  const { layoutId, frameId, mode, aCells, filterId, countdown, setPhotos } = useBooth()
+  const {
+    layoutId,
+    frameId,
+    mode,
+    aCells,
+    filterId,
+    countdown,
+    photos,
+    photosHydrated,
+    motionClips,
+    setPhotos,
+    setMotionClips,
+  } = useBooth()
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
   const isRelay = mode === 'relay'
@@ -19,8 +31,13 @@ export default function Booth() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
-  const finish = async (shots: Record<number, string>, posePlan: PoseRound[]) => {
+  const finish = async (
+    shots: Record<number, string>,
+    posePlan: PoseRound[],
+    clips?: Record<number, string[]>,
+  ) => {
     if (!isRelay) {
+      setMotionClips(clips ?? {})
       setPhotos(Array.from({ length: total }, (_, i) => shots[i]))
       nav('/edit')
       return
@@ -50,6 +67,24 @@ export default function Booth() {
     }
   }
 
+  if (!isRelay && !photosHydrated) {
+    return (
+      <section className="mx-auto max-w-5xl space-y-4">
+        <div className="h-12 w-full animate-pulse rounded-2xl bg-white/15" />
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="h-[420px] animate-pulse rounded-2xl bg-white/15" />
+          <div className="h-[420px] animate-pulse rounded-2xl bg-white/15" />
+        </div>
+      </section>
+    )
+  }
+
+  const hasRestorablePhotos = !isRelay && photos.length === total && photos.every(Boolean)
+  const initialShots = hasRestorablePhotos
+    ? Object.fromEntries(photos.map((photo, idx) => [idx, photo]))
+    : undefined
+  const initialClips = hasRestorablePhotos ? motionClips : undefined
+
   return (
     <section className="space-y-3 md:space-y-4">
       {err && (
@@ -61,10 +96,16 @@ export default function Booth() {
       <BoothSession
         indices={indices}
         relayFirstCells={isRelay ? indices : undefined}
+        initialShots={initialShots}
+        initialClips={initialClips}
         busy={busy}
         modeLabel={isRelay ? 'Relay' : 'Solo'}
         otherOwnerLabel="Phần bạn kia"
-        onExit={() => nav('/setup')}
+        onExit={() => {
+          setPhotos([])
+          setMotionClips({})
+          nav('/setup')
+        }}
         exitLabel="Thoát về chọn khung"
         onFinish={finish}
         finishLabel={isRelay ? 'Tạo link gửi bạn' : 'Chỉnh sửa & xuất ảnh'}

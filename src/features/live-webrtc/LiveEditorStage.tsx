@@ -3,14 +3,17 @@ import type Konva from 'konva'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { DispenserRevealModal } from '../export-reveal/DispenserRevealModal'
+import { DoodleSection } from '../frames-filters/DoodleSection'
 import { FilterPickerSection } from '../frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../frames-filters/FramePickerSections'
+import { KonvaDoodleLayer } from '../frames-filters/KonvaDoodleLayer'
 import {
   computeCoverCrop,
   useFilteredCanvases,
   useFrameCanvases,
   useOverlayImage,
 } from '../frames-filters/useStripPreviewCanvases'
+import type { DoodleStroke } from '../../lib/doodle'
 import { getFilter } from '../../lib/filters'
 import {
   getFrameGeometry,
@@ -96,17 +99,30 @@ export function LiveEditorStage({
   onClearFinalExport,
   onReturnToBooth,
 }: LiveEditorStageProps) {
-  const { frameId, setFrameId, filterId, setFilter } = useBooth()
+  const { frameId, setFrameId, filterId, setFilter, filterIntensity, setFilterIntensity } =
+    useBooth()
   const canEdit = editorRole === 'both' || editorRole === role
 
   const activeFrameId = !canEdit && editorDraft ? editorDraft.frameId : frameId
   const activeFilterId = !canEdit && editorDraft ? editorDraft.filterId : filterId
+  const activeFilterIntensity =
+    !canEdit && editorDraft?.filterIntensity !== undefined
+      ? editorDraft.filterIntensity
+      : filterIntensity
 
   const [localOrder, setLocalOrder] = useState<number[]>(() => photos.map((_, i) => i))
   const [localDecorSeed, setLocalDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
+  const [localStrokes, setLocalStrokes] = useState<DoodleStroke[]>([])
+  const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null)
+  const [drawingMode, setDrawingMode] = useState(false)
+  const [brushColor, setBrushColor] = useState('#171514')
+  const [brushWidth, setBrushWidth] = useState(4)
+  const isDrawingRef = useRef(false)
+
   const order = !canEdit && editorDraft?.order?.length === photos.length ? editorDraft.order : localOrder
   const activeDecorSeed =
     !canEdit && editorDraft?.decorSeed !== undefined ? editorDraft.decorSeed : localDecorSeed
+  const activeStrokes = !canEdit && editorDraft?.strokes ? editorDraft.strokes : localStrokes
   const [dateText] = useState(() => new Date().toLocaleDateString('vi-VN'))
 
   const theme = getFrameTheme(activeFrameId, layout.id)
@@ -117,10 +133,17 @@ export function LiveEditorStage({
   const { width, height, cells } = getFrameGeometry(layout, theme)
 
   const stageRef = useRef<Konva.Stage>(null)
-  const imgs = useFilteredCanvases(photos, filter)
+  const imgs = useFilteredCanvases(photos, filter, activeFilterIntensity)
   const overlayImg = useOverlayImage(theme.kind === 'special' ? theme.overlayUrl : undefined)
   const viewport = useViewportSize()
-  const scale = computePreviewScale(width, height, viewport, 340)
+  const scale = computePreviewScale(
+    width,
+    height,
+    viewport.width < 768
+      ? { width: viewport.width, height: Math.min(viewport.height, 560) }
+      : viewport,
+    340,
+  )
 
   const setLocalVideoNode = useCallback(
     (el: HTMLVideoElement | null) => {
@@ -141,9 +164,11 @@ export function LiveEditorStage({
     onSyncDraft({
       frameId: next.frameId ?? frameId,
       filterId: next.filterId ?? filterId,
+      filterIntensity: next.filterIntensity ?? filterIntensity,
       caption: DEFAULT_STRIP_CAPTION,
       order: next.order ?? localOrder,
       decorSeed: next.decorSeed ?? localDecorSeed,
+      strokes: next.strokes ?? localStrokes,
     })
   }
 
@@ -174,6 +199,45 @@ export function LiveEditorStage({
       setLocalOrder(next)
       pushDraft({ order: next })
     }
+  }
+
+  const getStagePointer = () => {
+    const pos = stageRef.current?.getPointerPosition()
+    if (!pos) return null
+    return { x: pos.x / scale, y: pos.y / scale }
+  }
+
+  const handleDrawStart = () => {
+    if (!canEdit || !drawingMode) return
+    const pt = getStagePointer()
+    if (!pt) return
+    isDrawingRef.current = true
+    setActiveStroke({
+      id: `stroke-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      color: brushColor,
+      width: brushWidth,
+      points: [pt.x, pt.y, pt.x + 0.1, pt.y + 0.1],
+    })
+  }
+
+  const handleDrawMove = () => {
+    if (!canEdit || !drawingMode || !isDrawingRef.current) return
+    const pt = getStagePointer()
+    if (!pt) return
+    setActiveStroke((prev) =>
+      prev ? { ...prev, points: [...prev.points, pt.x, pt.y] } : null,
+    )
+  }
+
+  const handleDrawEnd = () => {
+    if (!isDrawingRef.current) return
+    isDrawingRef.current = false
+    if (activeStroke && activeStroke.points.length >= 4) {
+      const next = [...localStrokes, activeStroke]
+      setLocalStrokes(next)
+      pushDraft({ strokes: next })
+    }
+    setActiveStroke(null)
   }
 
   const assignedEditorLabel =
@@ -240,12 +304,14 @@ export function LiveEditorStage({
       </div>
 
       <div className="grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-start lg:gap-8">
-        {/* Left: Live Konva Photostrip */}
-        <div className="flex flex-col items-center md:sticky md:top-20">
+        {/* Left: Live Sticky Konva Photostrip */}
+        <div className="sticky top-[54px] z-20 -mx-3.5 flex flex-col items-center bg-[#3B2218]/92 px-3.5 py-2 backdrop-blur-md md:top-20 md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
           <div className="silver-bezel rounded-2xl p-2 sm:p-3">
-            <div className="rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
+            <div className="rounded-xl bg-[#1D100B] p-2 shadow-[inset_0_8px_24px_rgba(0,0,0,0.78)] sm:p-3.5">
               <div
-                className="relative overflow-hidden rounded-sm shadow-[0_14px_30px_rgba(0,0,0,0.55)]"
+                className={`relative overflow-hidden rounded-sm shadow-[0_14px_30px_rgba(0,0,0,0.55)] ${
+                  canEdit && drawingMode ? 'cursor-crosshair touch-none' : ''
+                }`}
                 style={{ width: width * scale, height: height * scale }}
               >
                 <Stage
@@ -254,6 +320,13 @@ export function LiveEditorStage({
                   height={height * scale}
                   scaleX={scale}
                   scaleY={scale}
+                  onMouseDown={handleDrawStart}
+                  onMouseMove={handleDrawMove}
+                  onMouseUp={handleDrawEnd}
+                  onMouseLeave={handleDrawEnd}
+                  onTouchStart={handleDrawStart}
+                  onTouchMove={handleDrawMove}
+                  onTouchEnd={handleDrawEnd}
                 >
                   <Layer>
                     <KImage image={bgCanvas} x={0} y={0} width={width} height={height} listening={false} />
@@ -273,7 +346,7 @@ export function LiveEditorStage({
                             height={p.h}
                             crop={crop}
                             cornerRadius={theme.cellRadius}
-                            draggable={canEdit}
+                            draggable={canEdit && !drawingMode}
                             onDragStart={(e) => e.target.moveToTop()}
                             onDragEnd={(e) => swapCells(i, e.target)}
                           />
@@ -328,14 +401,15 @@ export function LiveEditorStage({
                         />
                       </>
                     )}
+                    <KonvaDoodleLayer strokes={activeStrokes} activeStroke={activeStroke} />
                   </Layer>
                 </Stage>
               </div>
             </div>
           </div>
           {canEdit && (
-            <p className="mt-3 text-center text-xs font-medium text-[#D8C4AE]">
-              Kéo ảnh giữa các ô để đổi vị trí.
+            <p className="mt-2 hidden text-center text-xs font-medium text-[#D8C4AE] md:block">
+              {drawingMode ? 'Kéo trực tiếp lên dải ảnh để ký tay.' : 'Kéo ảnh giữa các ô để đổi vị trí.'}
             </p>
           )}
         </div>
@@ -365,6 +439,32 @@ export function LiveEditorStage({
                 setFilter(id)
                 pushDraft({ filterId: id })
               }}
+              samplePhoto={photos[0]}
+              intensity={activeFilterIntensity}
+              onChangeIntensity={(v) => {
+                setFilterIntensity(v)
+                pushDraft({ filterIntensity: v })
+              }}
+            />
+
+            <DoodleSection
+              frameFgColor={theme.fg}
+              drawingMode={drawingMode}
+              onToggleDrawingMode={setDrawingMode}
+              brushColor={brushColor}
+              onChangeBrushColor={setBrushColor}
+              brushWidth={brushWidth}
+              onChangeBrushWidth={setBrushWidth}
+              strokesCount={localStrokes.length}
+              onUndoStroke={() => {
+                const next = localStrokes.slice(0, -1)
+                setLocalStrokes(next)
+                pushDraft({ strokes: next })
+              }}
+              onClearStrokes={() => {
+                setLocalStrokes([])
+                pushDraft({ strokes: [] })
+              }}
             />
 
             <div className="border-t border-[#3B2218]/12 pt-5">
@@ -372,13 +472,16 @@ export function LiveEditorStage({
                 type="button"
                 onClick={() => {
                   unlockAudio()
+                  setDrawingMode(false)
                   onCompleteEdit({
                     frameId: theme.id,
                     filterId: activeFilterId,
+                    filterIntensity: activeFilterIntensity,
                     caption: DEFAULT_STRIP_CAPTION,
                     order: localOrder,
                     decorSeed: localDecorSeed,
                     dateText,
+                    strokes: localStrokes,
                   })
                 }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FFC83D] px-6 py-3.5 text-sm font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] hover:shadow-[0_6px_16px_-4px_rgba(245,180,17,0.5)] active:bg-[#E5A300]"
@@ -396,7 +499,7 @@ export function LiveEditorStage({
               {assignedEditorLabel} đang chỉnh khung và xuất ảnh
             </h2>
             <p className="text-sm leading-relaxed text-[#63483B]">
-              Mọi thay đổi khung, bộ lọc màu và chú thích của {assignedEditorLabel} sẽ cập nhật
+              Mọi thay đổi khung, bộ lọc màu và nét ký tay của {assignedEditorLabel} sẽ cập nhật
               ngay bên trái. Khi hoàn tất, khe máy in sẽ nhả ảnh để bạn tải về trực tiếp.
             </p>
           </aside>
@@ -409,11 +512,13 @@ export function LiveEditorStage({
             layout,
             frame: revealFrame,
             filter: revealFilter,
+            filterIntensity: finalExport.filterIntensity ?? activeFilterIntensity,
             photos,
             order: finalExport.order.length === n ? finalExport.order : order,
             caption: finalExport.caption || DEFAULT_STRIP_CAPTION,
             dateText: finalExport.dateText,
             decorSeed: finalExport.decorSeed ?? activeDecorSeed,
+            strokes: finalExport.strokes ?? activeStrokes,
           }}
           onClose={onClearFinalExport}
         />

@@ -1,4 +1,4 @@
-import { FOOTER, HEADER_PAD, PAD, stripSize, type Layout } from './layouts'
+import { FOOTER, HEADER_PAD, PAD, stripSize, type Layout } from './layouts.ts'
 
 export interface FrameSlot {
   x: number

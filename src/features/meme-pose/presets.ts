@@ -63,6 +63,31 @@ export const SOLO_IDS = [
 ]
 export const COUPLE_IDS = MEME_PRESETS.map((pose) => pose.id).filter((id) => !SOLO_IDS.includes(id))
 
+export interface PosePack {
+  id: string
+  label: string
+  ids: string[]
+}
+
+export const POSE_PACKS: PosePack[] = [
+  { id: 'all', label: 'Tất cả', ids: MEME_PRESETS.map((p) => p.id) },
+  {
+    id: 'couple-fun',
+    label: 'Cặp đôi lầy lội',
+    ids: COUPLE_IDS.slice(0, 10),
+  },
+  {
+    id: 'y2k-bold',
+    label: 'Tự tin Y2K',
+    ids: ['pose-12', 'pose-13', 'pose-14', 'pose-18', 'pose-19', 'pose-25', 'pose-26', 'pose-27', 'pose-28'],
+  },
+  {
+    id: 'cute',
+    label: 'Dễ thương',
+    ids: ['pose-29', 'pose-30', 'pose-31', 'pose-32', 'pose-33', 'pose-34', 'pose-35', 'pose-36', ...COUPLE_IDS.slice(10)],
+  },
+]
+
 // One image shared by two cells is a couple pose. Two images are individual poses.
 export interface PoseRound {
   cells: number[]

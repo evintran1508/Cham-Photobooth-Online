@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { cellCount, getLayout } from '../../lib/layouts'
 import { createSocket } from '../../lib/socket'
 import { playRoomJoin, playRoomLeave, unlockAudio } from '../../lib/sound'
+import type { DoodleStroke } from '../../lib/doodle'
 import { useBooth } from '../../store'
 import { decodeCaptureJPEG, useLiveCapture, type CaptureUpdate } from './useLiveCapture'
 
@@ -27,9 +28,11 @@ export interface LiveSettings {
 export interface EditorDraft {
   frameId: string
   filterId: string
+  filterIntensity?: number
   caption: string
   order: number[]
   decorSeed?: number
+  strokes?: DoodleStroke[]
 }
 
 export interface FinalExportPayload extends EditorDraft {

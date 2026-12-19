@@ -302,30 +302,50 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on('live:editor-sync', ({ roomId, frameId, filterId, caption, order, decorSeed }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      socket.to(`live:${code}`).emit('live:editor-synced', {
-        frameId,
-        filterId,
-        caption,
-        order,
-        decorSeed,
-      })
-    })
+    socket.on(
+      'live:editor-sync',
+      ({ roomId, frameId, filterId, filterIntensity, caption, order, decorSeed, strokes }) => {
+        const code = joinedRoom(roomId)
+        if (!code) return
+        socket.to(`live:${code}`).emit('live:editor-synced', {
+          frameId,
+          filterId,
+          filterIntensity,
+          caption,
+          order,
+          decorSeed,
+          strokes: Array.isArray(strokes) ? strokes.slice(0, 40) : undefined,
+        })
+      },
+    )
 
-    socket.on('live:editor-complete', ({ roomId, frameId, filterId, caption, order, decorSeed, dateText }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      io.to(`live:${code}`).emit('live:editor-completed', {
+    socket.on(
+      'live:editor-complete',
+      ({
+        roomId,
         frameId,
         filterId,
+        filterIntensity,
         caption,
         order,
         decorSeed,
         dateText,
-      })
-    })
+        strokes,
+      }) => {
+        const code = joinedRoom(roomId)
+        if (!code) return
+        io.to(`live:${code}`).emit('live:editor-completed', {
+          frameId,
+          filterId,
+          filterIntensity,
+          caption,
+          order,
+          decorSeed,
+          dateText,
+          strokes: Array.isArray(strokes) ? strokes.slice(0, 40) : undefined,
+        })
+      },
+    )
 
     socket.on('live:return-to-booth', ({ roomId }) => {
       const code = joinedRoom(roomId)

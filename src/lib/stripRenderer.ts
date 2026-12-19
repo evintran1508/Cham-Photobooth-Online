@@ -1,3 +1,4 @@
+import type { DoodleStroke } from './doodle'
 import { ensureFilterLoaded, renderFilteredImage, type PhotoFilter } from './filters'
 import {
   drawFrameBackground,
@@ -12,12 +13,14 @@ export interface RenderStripInput {
   layout: Layout
   frame: FrameTheme
   filter: PhotoFilter
+  filterIntensity?: number
   photos: string[]
   order?: number[]
   caption: string
   dateText: string
   decorSeed?: number
   pixelRatio?: number
+  strokes?: DoodleStroke[]
 }
 
 export interface RenderStripPackageResult {
@@ -37,17 +40,37 @@ export function loadImageSafe(src: string): Promise<HTMLImageElement> {
   })
 }
 
+export function drawDoodleStrokes(ctx: CanvasRenderingContext2D, strokes: DoodleStroke[]) {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const stroke of strokes) {
+    if (!stroke.points || stroke.points.length < 4) continue
+    ctx.beginPath()
+    ctx.strokeStyle = stroke.color
+    ctx.lineWidth = stroke.width
+    ctx.moveTo(stroke.points[0], stroke.points[1])
+    for (let i = 2; i < stroke.points.length; i += 2) {
+      ctx.lineTo(stroke.points[i], stroke.points[i + 1])
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 export async function renderStripPackage(input: RenderStripInput): Promise<RenderStripPackageResult> {
   const {
     layout,
     frame,
     filter,
+    filterIntensity = 1,
     photos,
     order,
     caption,
     dateText,
     decorSeed,
     pixelRatio = 2,
+    strokes = [],
   } = input
 
   await document.fonts?.ready.catch(() => {})
@@ -106,7 +129,7 @@ export async function renderStripPackage(input: RenderStripInput): Promise<Rende
     const cellCanvas = document.createElement('canvas')
     cellCanvas.width = targetW
     cellCanvas.height = targetH
-    renderFilteredImage(img, cellCanvas, filter, sw, sh, sx, sy)
+    renderFilteredImage(img, cellCanvas, filter, sw, sh, sx, sy, filterIntensity)
 
     ctx.save()
     ctx.beginPath()
@@ -142,6 +165,9 @@ export async function renderStripPackage(input: RenderStripInput): Promise<Rende
     ctx.fillText(dateText, width / 2, height - FOOTER + 60, width - PAD * 2)
     ctx.restore()
   }
+
+  // 4. Handwritten doodle strokes on top
+  if (strokes.length > 0) drawDoodleStrokes(ctx, strokes)
 
   return { stripCanvas: canvas, cellCanvases }
 }

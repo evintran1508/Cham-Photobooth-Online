@@ -21,7 +21,12 @@ export function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH:
   return { x: 0, y: (srcH - cropH) / 2, width: srcW, height: cropH }
 }
 
-export function useFilteredCanvases(photos: string[], filter: PhotoFilter, maxPreviewDim = 520) {
+export function useFilteredCanvases(
+  photos: string[],
+  filter: PhotoFilter,
+  intensity = 1,
+  maxPreviewDim = 520,
+) {
   const [imgs, setImgs] = useState<HTMLCanvasElement[]>([])
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map())
 
@@ -49,7 +54,7 @@ export function useFilteredCanvases(photos: string[], filter: PhotoFilter, maxPr
       if (!alive) return
 
       const out: HTMLCanvasElement[] = []
-      const shouldYield = Boolean(filter.lutUrl) && loadedImages.length > 2
+      const shouldYield = Boolean(filter.lutUrl) && loadedImages.length > 2 && intensity > 0
 
       for (const im of loadedImages) {
         if (!alive) return
@@ -59,7 +64,7 @@ export function useFilteredCanvases(photos: string[], filter: PhotoFilter, maxPr
         const c = document.createElement('canvas')
         c.width = Math.max(1, Math.round(natW * scale))
         c.height = Math.max(1, Math.round(natH * scale))
-        renderFilteredImage(im, c, filter)
+        renderFilteredImage(im, c, filter, undefined, undefined, 0, 0, intensity)
         out.push(c)
 
         if (shouldYield) {
@@ -75,7 +80,7 @@ export function useFilteredCanvases(photos: string[], filter: PhotoFilter, maxPr
     return () => {
       alive = false
     }
-  }, [filter, maxPreviewDim, photos])
+  }, [filter, intensity, maxPreviewDim, photos])
 
   return imgs
 }

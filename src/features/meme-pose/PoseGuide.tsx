@@ -1,6 +1,14 @@
-import { Eye, EyeOff, X } from 'lucide-react'
+import { Eye, EyeOff, Shuffle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { COUPLE_IDS, poseImage, shuffled, SOLO_IDS, type PoseRound } from './presets'
+import {
+  buildPoseRounds,
+  COUPLE_IDS,
+  POSE_PACKS,
+  poseImage,
+  shuffled,
+  SOLO_IDS,
+  type PoseRound,
+} from './presets'
 import { PosePromptModal } from './PosePromptModal'
 import { useBooth } from '../../store'
 
@@ -20,6 +28,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
   const update = useBooth((s) => s.setPoseGuideEnabled)
   const [prompt, setPrompt] = useState(promptOnMount)
   const [coupleTab, setCoupleTab] = useState(false)
+  const [packId, setPackId] = useState('all')
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [custom, setCustom] = useState<{ id: string; couple: boolean }[]>([])
@@ -49,10 +58,25 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
   if (!round || !current || cell === null) return null
 
   const toggleLabel = enabled ? 'Tắt gợi ý tạo dáng' : 'Bật gợi ý tạo dáng'
-  const choices = (asCouple: boolean) => [
-    ...(asCouple ? COUPLE_IDS : SOLO_IDS),
-    ...custom.filter((p) => p.couple === asCouple).map((p) => p.id),
-  ]
+  const choices = (asCouple: boolean) => {
+    const base = [
+      ...(asCouple ? COUPLE_IDS : SOLO_IDS),
+      ...custom.filter((p) => p.couple === asCouple).map((p) => p.id),
+    ]
+    if (packId === 'all') return base
+    const pack = POSE_PACKS.find((p) => p.id === packId)
+    if (!pack) return base
+    const filtered = base.filter((id) => pack.ids.includes(id))
+    return filtered.length > 0 ? filtered : base
+  }
+  const shuffleAllRounds = () => {
+    if (!canEdit || !onChange) return
+    const totalCells = Math.max(0, ...rounds.flatMap((r) => r.cells)) + 1
+    const first = rounds.some((r) => r.cells.length === 2)
+      ? rounds.map((r) => r.cells[0]).filter((c): c is number => c !== undefined)
+      : undefined
+    onChange(buildPoseRounds(totalCells, first))
+  }
   const select = (id: string, asCouple: boolean) => {
     if (!canEdit || !onChange) return
     const shareAcrossPair = asCouple && paired && !partnerTaken
@@ -186,6 +210,19 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          {POSE_PACKS.map((pack) => (
+            <button
+              key={pack.id}
+              type="button"
+              aria-pressed={packId === pack.id}
+              onClick={() => setPackId(pack.id)}
+              className="rounded-full bg-[#DFD0BC]/70 px-3 py-1 text-[11px] font-bold text-[#2B1810] transition hover:bg-[#FFF4D1] aria-pressed:bg-[#FFC83D] aria-pressed:text-[#3B2218]"
+            >
+              {pack.label}
+            </button>
+          ))}
+        </div>
         <div className="grid max-h-[42dvh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
           {choices(coupleTab).map((id, i) => (
             <button
@@ -212,16 +249,25 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
           ))}
         </div>
         {canEdit ? (
-          <div className="flex flex-wrap gap-3 text-sm font-semibold">
+          <div className="flex flex-wrap gap-2.5 text-xs font-bold">
             <button
               type="button"
               onClick={() =>
                 select(shuffled(choices(coupleTab).filter((id) => id !== current))[0], coupleTab)
               }
+              className="rounded-full bg-[#FAF5ED] px-3 py-1.5 ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]"
             >
               Đổi ngẫu nhiên
             </button>
-            <label className="cursor-pointer">
+            <button
+              type="button"
+              onClick={shuffleAllRounds}
+              className="inline-flex items-center gap-1 rounded-full bg-[#FAF5ED] px-3 py-1.5 ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]"
+            >
+              <Shuffle className="size-3.5" />
+              Xáo ngẫu nhiên cả bộ
+            </button>
+            <label className="cursor-pointer rounded-full bg-[#FAF5ED] px-3 py-1.5 ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]">
               {shared ? 'Thêm ảnh mẫu cho hai người' : 'Thêm ảnh riêng'}
               <input
                 className="sr-only"

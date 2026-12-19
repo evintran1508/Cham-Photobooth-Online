@@ -6,13 +6,16 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Sun,
   SwitchCamera,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
+import { getFilter, getFilterPreviewCss } from '../../lib/filters'
 import { cellCount, cellPositionPercent, FOOTER, type Layout } from '../../lib/layouts'
+import { useBooth } from '../../store'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureResults } from '../camera/CaptureResults'
 import { CaptureTurnIndicator } from '../camera/CaptureTurnIndicator'
@@ -229,6 +232,10 @@ export function LiveCallStage({
   const [showFullStripMobile, setShowFullStripMobile] = useState(false)
   const [dragFromCell, setDragFromCell] = useState<number | null>(null)
   const [dragOverCell, setDragOverCell] = useState<number | null>(null)
+  const [ringLight, setRingLight] = useState(false)
+  const filterId = useBooth((st) => st.filterId)
+  const filterIntensity = useBooth((st) => st.filterIntensity)
+  const liveFilterCss = getFilterPreviewCss(getFilter(filterId), filterIntensity)
   const canDrag = canArrangeTurns && captureReady && !shooting && !captureBusy
   const reorderable = isMobile && canDrag
   const { rootRef, ghostRef, drag } = useMobileTurnDrag(reorderable, layout.id + ':' + showFullStripMobile, onSwapCells)
@@ -250,6 +257,43 @@ export function LiveCallStage({
   })
   const cellPreview = (index: number) => index === activeCell ? capturePreview : null
   const captureDisabled = !captureReady || !peerConnected || captureBusy
+
+  useEffect(() => {
+    if (takenCount === 0) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [takenCount])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return
+      if (e.code === 'Escape' && shooting && !captureBusy && captureReady) {
+        e.preventDefault()
+        onCancelCapture()
+      } else if (e.code === 'Space' && !isMobile && !allDone && !shooting && !captureDisabled) {
+        e.preventDefault()
+        onCaptureCell(nextCell)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    allDone,
+    captureBusy,
+    captureDisabled,
+    captureReady,
+    isMobile,
+    nextCell,
+    onCancelCapture,
+    onCaptureCell,
+    shooting,
+  ])
   const isMyTurn = turnCells[nextCell]?.mine ?? false
   const flashMine = flashCell !== null && turnCells[flashCell]?.mine
   const footerPct = (FOOTER / layout.height) * 100
@@ -308,7 +352,13 @@ export function LiveCallStage({
       }}
     >
       {isMobile ? (
-        <div className="live-call-visual mobile-capture-visual w-full">
+        <div
+          className={`live-call-visual mobile-capture-visual w-full rounded-2xl transition ${
+            ringLight
+              ? 'ring-8 ring-[#FFF8E8] shadow-[0_0_64px_18px_rgba(255,248,232,0.58)]'
+              : ''
+          }`}
+        >
           <MobileCapturePreview
             layout={layout}
             showStrip={showFullStripMobile}
@@ -336,7 +386,7 @@ export function LiveCallStage({
                     playsInline
                     muted
                     className="h-full w-full object-cover"
-                    style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                    style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined, filter: liveFilterCss === 'none' ? undefined : liveFilterCss }}
                   />
                 </div>
                 <div className={`absolute overflow-hidden bg-[#26150E] ${showFullStripMobile
@@ -422,7 +472,13 @@ export function LiveCallStage({
 
         </div>
       ) : (
-        <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
+        <div
+          className={`capture-camera-card silver-bezel rounded-2xl p-2.5 transition lg:p-3 ${
+            ringLight
+              ? 'ring-8 ring-[#FFF8E8] shadow-[0_0_64px_18px_rgba(255,248,232,0.58)]'
+              : ''
+          }`}
+        >
           <div className="capture-camera-screen relative grid gap-2.5 rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] sm:grid-cols-2 lg:gap-3 lg:p-3">
             {/* Local Participant Video */}
             <div
@@ -436,7 +492,7 @@ export function LiveCallStage({
                 playsInline
                 muted
                 className="h-full w-full object-cover"
-                style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined, filter: liveFilterCss === 'none' ? undefined : liveFilterCss }}
               />
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/72 px-2.5 py-1 text-[11px] font-bold text-[#F1E6D6] backdrop-blur-sm">
                 <span>{localRoleLabel}</span>
@@ -543,6 +599,20 @@ export function LiveCallStage({
           <>
             <button
               type="button"
+              aria-pressed={ringLight}
+              onClick={() => setRingLight((v) => !v)}
+              aria-label={ringLight ? 'Tắt đèn màn hình' : 'Bật đèn màn hình'}
+              title={ringLight ? 'Tắt đèn màn hình' : 'Bật đèn màn hình'}
+              className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 transition ${
+                ringLight
+                  ? 'bg-[#FFC83D] text-[#3B2218] ring-[#3B2218]/20'
+                  : 'bg-[#FAF5ED] text-[#2B1810] ring-[#3B2218]/12 hover:bg-white'
+              }`}
+            >
+              <Sun className="size-4" />
+            </button>
+            <button
+              type="button"
               disabled={!hasAudio}
               onClick={onToggleMic}
               aria-label={micLabel}
@@ -580,21 +650,21 @@ export function LiveCallStage({
               type="button"
               disabled={captureDisabled}
               onClick={onCaptureRemaining}
-              aria-label="Chụp tự động"
+              aria-label="Chụp liên tiếp"
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFC83D] px-2 py-2 text-xs font-bold text-[#3B2218] shadow-sm transition-colors hover:bg-[#FFB703] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Play className="size-3.5 shrink-0" />
-              <span>Tự động</span>
+              <span>Liên tiếp</span>
             </button>
             <button
               type="button"
               disabled={captureDisabled}
               onClick={() => onCaptureCell(nextCell)}
-              aria-label="Chụp thủ công"
+              aria-label="Chụp từng tấm"
               className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#3B2218] px-2 py-2 text-xs font-bold text-[#F1E6D6] transition hover:bg-[#4B2C1F] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
             >
               <Camera className="size-4 shrink-0" />
-              <span>Thủ công</span>
+              <span>Từng tấm</span>
             </button>
           </>
         ) : (

@@ -6,6 +6,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Sun,
   SwitchCamera,
   Volume2,
   VolumeX,
@@ -15,11 +16,12 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { AutoSaveToggle } from '../../components/AutoSaveToggle'
 import { ShutterButton } from '../../components/ShutterButton'
 import { StripCaption } from '../../components/StripCaption'
+import { FILTERS, getFilter, getFilterPreviewCss } from '../../lib/filters'
 import { cellCount, cellPositionPercent, FOOTER, getLayout } from '../../lib/layouts'
 import { playBeep, playRoomLeave, playShutter, unlockAudio } from '../../lib/sound'
 import { useIsMobile } from '../../lib/useIsMobile'
 import { useBooth } from '../../store'
-import { captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
+import { captureVideoCanvas, captureVideoFrame, useCamera, type FacingMode } from '../camera/useCamera'
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureRoomHeader } from '../camera/CaptureRoomHeader'
 import { CaptureResults } from '../camera/CaptureResults'
@@ -33,6 +35,10 @@ interface BoothSessionProps {
   indices: number[]
   /** Pre-filled shots from another participant */
   preFilledShots?: Record<number, string>
+  /** Previously captured shots by the current user to restore when returning from Editor */
+  initialShots?: Record<number, string>
+  /** Matching BTS motion clips for restored shots */
+  initialClips?: Record<number, string[]>
   finishLabel: string
   busy?: boolean
   relayFirstCells?: number[]
@@ -41,12 +47,27 @@ interface BoothSessionProps {
   otherOwnerLabel?: string
   onExit?: () => void
   exitLabel?: string
-  onFinish: (shots: Record<number, string>, poses: PoseRound[]) => void
+  onFinish: (
+    shots: Record<number, string>,
+    poses: PoseRound[],
+    clips?: Record<number, string[]>,
+  ) => void
+}
+
+function captureSmallFrame(video: HTMLVideoElement, aspect: number, mirror: boolean): string | null {
+  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null
+  try {
+    return captureVideoCanvas(video, aspect, 420, mirror).toDataURL('image/jpeg', 0.62)
+  } catch {
+    return null
+  }
 }
 
 export function BoothSession({
   indices,
   preFilledShots = {},
+  initialShots,
+  initialClips,
   finishLabel,
   busy = false,
   onFinish,
@@ -61,6 +82,9 @@ export function BoothSession({
     layoutId,
     countdown,
     setCountdown,
+    filterId,
+    setFilter,
+    filterIntensity,
     soundEnabled,
     setSoundEnabled,
   } = useBooth()
@@ -83,14 +107,23 @@ export function BoothSession({
   } = useCamera(facing)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const cancelRef = useRef(false)
+  const ringBufferRef = useRef<string[]>([])
+  const clipsRef = useRef<Record<number, string[]>>({ ...initialClips })
 
-  const [shots, setShots] = useState<Record<number, string>>(() => ({ ...preFilledShots }))
-  const [selectedCell, setSelectedCell] = useState<number>(() => indices[0] ?? 0)
+  const [shots, setShots] = useState<Record<number, string>>(() => ({
+    ...preFilledShots,
+    ...initialShots,
+  }))
+  const [selectedCell, setSelectedCell] = useState<number>(
+    () =>
+      indices.find((idx) => !preFilledShots[idx] && !initialShots?.[idx]) ?? indices[0] ?? 0,
+  )
   const [shooting, setShooting] = useState(false)
   const [countVal, setCountVal] = useState(0)
   const [flash, setFlash] = useState(false)
   const [showFullStrip, setShowFullStrip] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [ringLight, setRingLight] = useState(false)
   const isMobile = useIsMobile()
 
   const takenCount = indices.filter((idx) => Boolean(shots[idx])).length
@@ -106,6 +139,10 @@ export function BoothSession({
       : nextPendingCell
 
   const targetCell = activeCell ?? indices[0] ?? 0
+  const targetAspect = layout.cells[targetCell]?.aspect ?? 4 / 3
+  const activeDeviceLabel = devices.find((d) => d.deviceId === activeDeviceId)?.label ?? ''
+  const mirrorLocal = facing === 'user' && !/\b(back|rear|environment)\b/i.test(activeDeviceLabel)
+  const liveFilterCss = getFilterPreviewCss(getFilter(filterId), filterIntensity)
 
   const setLocalVideoNode = useCallback(
     (el: HTMLVideoElement | null) => {
@@ -119,6 +156,34 @@ export function BoothSession({
   useEffect(() => {
     soundRef.current = soundEnabled
   }, [soundEnabled])
+
+  // Unsaved-changes guard when leaving mid-session
+  useEffect(() => {
+    if (takenCount === 0 || busy) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [busy, takenCount])
+
+  // Lightweight rolling ring buffer for BTS moving photostrip video
+  useEffect(() => {
+    if (!cameraReady || cameraError || allDone) return
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      const video = localVideoRef.current
+      if (!video) return
+      const frame = captureSmallFrame(video, targetAspect, mirrorLocal)
+      if (!frame) return
+      ringBufferRef.current.push(frame)
+      if (ringBufferRef.current.length > 9) {
+        ringBufferRef.current.shift()
+      }
+    }, 160)
+    return () => window.clearInterval(interval)
+  }, [allDone, cameraError, cameraReady, mirrorLocal, targetAspect])
 
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -149,13 +214,17 @@ export function BoothSession({
 
         if (localVideoRef.current) {
           const cellAspect = layout.cells[cellIdx]?.aspect ?? 4 / 3
-          updated[cellIdx] = captureVideoFrame(
+          const snapped = captureVideoFrame(
             localVideoRef.current,
             cellAspect,
             1080,
-            facing === 'user',
+            mirrorLocal,
           )
+          updated[cellIdx] = snapped
           setShots({ ...updated })
+
+          const thumb = captureSmallFrame(localVideoRef.current, cellAspect, mirrorLocal)
+          clipsRef.current[cellIdx] = [...ringBufferRef.current, ...(thumb ? [thumb] : [])]
         }
 
         await wait(220)
@@ -169,11 +238,42 @@ export function BoothSession({
       const remaining = indices.find((idx) => !updated[idx])
       if (remaining !== undefined) setSelectedCell(remaining)
     },
-    [cameraError, countdown, facing, indices, layout, shooting, shots],
+    [cameraError, countdown, indices, layout, mirrorLocal, shooting, shots],
   )
+
+  const handleCancel = useCallback(() => {
+    cancelRef.current = true
+    setCountVal(0)
+    setFlash(false)
+    setShooting(false)
+  }, [])
+
+  // Desktop keyboard shortcuts: Space to snap single cell, Escape to cancel countdown
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (settingsOpen) return
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return
+
+      if (e.code === 'Escape' && shooting) {
+        e.preventDefault()
+        handleCancel()
+        return
+      }
+      if (e.code === 'Space' && !isMobile && !allDone && !shooting && cameraReady && !cameraError) {
+        e.preventDefault()
+        unlockAudio()
+        void runSequence([targetCell])
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [allDone, cameraError, cameraReady, handleCancel, isMobile, runSequence, settingsOpen, shooting, targetCell])
 
   const handleRetakeCell = (cellIdx: number) => {
     if (shooting) return
+    delete clipsRef.current[cellIdx]
     setShots((prev) => {
       const next = { ...prev }
       delete next[cellIdx]
@@ -184,27 +284,32 @@ export function BoothSession({
 
   const handleResetAll = () => {
     if (shooting) return
+    clipsRef.current = {}
     setShots({ ...preFilledShots })
     setSelectedCell(indices[0] ?? 0)
   }
 
-  const handleCancel = () => {
-    cancelRef.current = true
-    setCountVal(0)
-    setFlash(false)
-    setShooting(false)
+  const handleExitClick = () => {
+    if (!onExit) return
+    if (takenCount > 0 && !busy) {
+      const confirmed = window.confirm('Bạn đã chụp ảnh. Thoát bây giờ sẽ mất các ảnh chưa hoàn tất. Tiếp tục thoát?')
+      if (!confirmed) return
+    }
+    unlockAudio()
+    playRoomLeave(soundRef.current)
+    onExit()
   }
 
   const handleFinishClick = () => {
     const mineOnly: Record<number, string> = {}
+    const mineClips: Record<number, string[]> = {}
     for (const idx of indices) {
       if (shots[idx]) mineOnly[idx] = shots[idx]
+      if (clipsRef.current[idx]) mineClips[idx] = clipsRef.current[idx]
     }
-    onFinish(mineOnly, rounds)
+    onFinish(mineOnly, rounds, mineClips)
   }
 
-  const activeDeviceLabel = devices.find((d) => d.deviceId === activeDeviceId)?.label ?? ''
-  const mirrorLocal = facing === 'user' && !/\b(back|rear|environment)\b/i.test(activeDeviceLabel)
   const switchCamera = () => {
     if (!isMobile && devices.length > 1) {
       const idx = devices.findIndex((d) => d.deviceId === activeDeviceId)
@@ -237,6 +342,29 @@ export function BoothSession({
           </select>
         </div>
       )}
+
+      {/* Quick Live Preview Filter */}
+      <div className="space-y-2">
+        <span className="block text-xs font-bold text-[#2B1810]">
+          Xem trước màu lọc (ảnh gốc giữ nguyên)
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilter(f.id)}
+              className={`rounded-full px-3 py-1.5 text-[11px] font-bold transition ${
+                filterId === f.id
+                  ? 'bg-[#3B2218] text-[#FFC83D]'
+                  : 'bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Countdown Timer */}
       <div className="space-y-2">
@@ -277,6 +405,10 @@ export function BoothSession({
     />
   )
 
+  const ringLightClasses = ringLight
+    ? 'ring-8 ring-[#FFF8E8] shadow-[0_0_64px_18px_rgba(255,248,232,0.58)]'
+    : ''
+
   return (
     <div
       className={`mx-auto flex w-full max-w-5xl flex-col items-center md:gap-3.5 md:pb-6 lg:gap-4 lg:pb-8 ${isMobile ? 'mobile-capture-room' : 'wide-capture-room'}`}
@@ -291,11 +423,7 @@ export function BoothSession({
         settingsOpen={settingsOpen}
         onSettings={() => setSettingsOpen(true)}
         exitLabel={exitLabel}
-        onExit={onExit && (() => {
-          unlockAudio()
-          playRoomLeave(soundRef.current)
-          onExit()
-        })}
+        onExit={onExit ? handleExitClick : undefined}
       />
 
       {settingsOpen && (
@@ -326,7 +454,7 @@ export function BoothSession({
         className="capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
       >
         {isMobile ? (
-          <div className="mobile-capture-visual w-full">
+          <div className={`mobile-capture-visual w-full rounded-2xl transition ${ringLightClasses}`}>
             <MobileCapturePreview
               layout={layout}
               showStrip={showFullStrip}
@@ -345,7 +473,10 @@ export function BoothSession({
                   playsInline
                   muted
                   className="h-full w-full object-cover"
-                  style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                  style={{
+                    transform: mirrorLocal ? 'scaleX(-1)' : undefined,
+                    filter: liveFilterCss === 'none' ? undefined : liveFilterCss,
+                  }}
                 />
               }
             >
@@ -407,17 +538,17 @@ export function BoothSession({
                 <StripCaption />
               </div>
             </MobileCapturePreview>
-
           </div>
         ) : (
-          <div className="capture-camera-card silver-bezel rounded-2xl p-2.5 lg:p-3">
+          <div className={`capture-camera-card silver-bezel rounded-2xl p-2.5 transition lg:p-3 ${ringLightClasses}`}>
             <div className="capture-camera-screen rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
-                className={`relative mx-auto aspect-[4/3] w-full max-w-[min(560px,calc(52dvh*4/3))] overflow-hidden rounded-xl bg-[#26150E] transition ${
+                className={`relative mx-auto w-full max-w-[min(560px,calc(52dvh*1.6))] overflow-hidden rounded-xl bg-[#26150E] transition ${
                   !allDone
                     ? 'ring-2 ring-[#FFC83D] ring-offset-2 ring-offset-[#1D100B]'
                     : 'ring-1 ring-[#F1E6D6]/12'
                 }`}
+                style={{ aspectRatio: String(targetAspect), maxHeight: '52dvh' }}
               >
                 <video
                   ref={setLocalVideoNode}
@@ -425,12 +556,21 @@ export function BoothSession({
                   playsInline
                   muted
                   className="h-full w-full object-cover"
-                  style={{ transform: mirrorLocal ? 'scaleX(-1)' : undefined }}
+                  style={{
+                    transform: mirrorLocal ? 'scaleX(-1)' : undefined,
+                    filter: liveFilterCss === 'none' ? undefined : liveFilterCss,
+                  }}
                 />
 
                 {!allDone && (
                   <span className="pointer-events-none absolute right-2.5 bottom-2.5 rounded-full bg-[#FFC83D] px-2.5 py-0.5 text-[11px] font-bold text-[#3B2218]">
                     Lượt {targetCell + 1}
+                  </span>
+                )}
+
+                {filterId !== 'none' && (
+                  <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-[#FFC83D]">
+                    {getFilter(filterId).label}
                   </span>
                 )}
 
@@ -444,6 +584,11 @@ export function BoothSession({
 
                 {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
               </div>
+              {!allDone && !cameraError && (
+                <p className="mt-2 text-center text-[11px] font-medium text-[#D8C4AE]/80">
+                  Mẹo: Bấm phím Space để chụp nhanh từng tấm.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -459,7 +604,9 @@ export function BoothSession({
                     photo,
                     mine,
                     enabled: mine && !shooting,
-                    label: mine ? `${photo ? 'Chụp lại' : 'Chọn'} ô ${index + 1}` : `${otherOwnerLabel}, ô ${index + 1}`,
+                    label: mine
+                      ? `${photo ? 'Chụp lại' : 'Chọn'} ô ${index + 1}`
+                      : `${otherOwnerLabel}, ô ${index + 1}`,
                   }
                 })}
                 activeCell={activeCell}
@@ -476,12 +623,35 @@ export function BoothSession({
         <CaptureDock
           compact={isMobile}
           pose={poseGuide}
-          quickActions={!isMobile && (
-            <button type="button" onClick={switchCamera} aria-label="Đổi camera" title="Đổi camera"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white">
-              <SwitchCamera className="size-4" />
-            </button>
-          )}
+          quickActions={
+            <>
+              <button
+                type="button"
+                aria-pressed={ringLight}
+                onClick={() => setRingLight((v) => !v)}
+                aria-label={ringLight ? 'Tắt đèn màn hình' : 'Bật đèn màn hình'}
+                title={ringLight ? 'Tắt đèn màn hình' : 'Bật đèn màn hình'}
+                className={`grid size-11 shrink-0 place-items-center rounded-full ring-1 transition ${
+                  ringLight
+                    ? 'bg-[#FFC83D] text-[#3B2218] ring-[#3B2218]/20'
+                    : 'bg-[#FAF5ED] text-[#2B1810] ring-[#3B2218]/12 hover:bg-white'
+                }`}
+              >
+                <Sun className="size-4" />
+              </button>
+              {!isMobile && (
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  aria-label="Đổi camera"
+                  title="Đổi camera"
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white"
+                >
+                  <SwitchCamera className="size-4" />
+                </button>
+              )}
+            </>
+          }
         >
           {showShutter && (
             <ShutterButton
@@ -497,7 +667,7 @@ export function BoothSession({
             <>
               <button
                 type="button"
-                aria-label="Chụp tự động"
+                aria-label="Chụp liên tiếp"
                 disabled={!cameraReady || Boolean(cameraError)}
                 onClick={() => {
                   unlockAudio()
@@ -506,11 +676,11 @@ export function BoothSession({
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFC83D] px-2 py-2 text-xs font-bold text-[#3B2218] shadow-sm transition-colors hover:bg-[#FFB703] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
                 <Play className="size-3.5 shrink-0" />
-                <span>Tự động</span>
+                <span>Liên tiếp</span>
               </button>
               <button
                 type="button"
-                aria-label="Chụp thủ công"
+                aria-label="Chụp từng tấm"
                 disabled={!cameraReady || Boolean(cameraError)}
                 onClick={() => {
                   unlockAudio()
@@ -519,7 +689,7 @@ export function BoothSession({
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#3B2218] px-2 py-2 text-xs font-bold text-[#F1E6D6] transition hover:bg-[#4B2C1F] disabled:opacity-50 sm:px-4 sm:text-sm md:flex-none"
               >
                 <Camera className="size-4 shrink-0" />
-                <span>Thủ công</span>
+                <span>Từng tấm</span>
               </button>
             </>
           )}

@@ -12,6 +12,8 @@ export function openEditor(s: SessionData, nav: (to: string) => void) {
     frameId: s.frameId || 'solid-white',
     filterId: s.filterId || 'none',
   })
+  store.setMode('relay')
+  store.setMotionClips({})
   store.setPhotos(Array.from({ length: total }, (_, i) => s.cells[i]))
   nav('/edit')
 }

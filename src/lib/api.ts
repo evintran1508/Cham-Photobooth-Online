@@ -150,3 +150,55 @@ export async function completeRelaySession(
     }),
   )
 }
+
+export interface QrExportData {
+  id: string
+  status: 'ready'
+  imageUrl: string
+  videoUrl: string | null
+  videoExt: 'mp4' | 'webm' | null
+  createdAt: number
+  expiresAt: number
+}
+
+export async function createQrExport(
+  stripBlob: Blob,
+  video?: { blob: Blob; ext: 'mp4' | 'webm' } | null,
+): Promise<{ id: string; url: string; expiresAt: number }> {
+  const videoContentType = video ? (video.ext === 'webm' ? 'video/webm' : 'video/mp4') : undefined
+  const prep = await parseJson<{
+    id: string
+    expiresAt: number
+    uploadUrls: { image: UploadSlot; video?: UploadSlot }
+  }>(
+    await fetch('/api/exports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hasVideo: Boolean(video), videoContentType }),
+    }),
+  )
+
+  const imageUrl = await uploadBlobToSlot(prep.uploadUrls.image, stripBlob)
+  let videoUrl: string | undefined
+  if (video && prep.uploadUrls.video) {
+    videoUrl = await uploadBlobToSlot(prep.uploadUrls.video, video.blob)
+  }
+
+  await parseJson<QrExportData>(
+    await fetch(`/api/exports/${prep.id}/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageUrl, videoUrl }),
+    }),
+  )
+
+  return {
+    id: prep.id,
+    url: `${window.location.origin}/dl/${prep.id}`,
+    expiresAt: prep.expiresAt,
+  }
+}
+
+export function getQrExport(id: string): Promise<QrExportData> {
+  return fetch(`/api/exports/${id}`).then((r) => parseJson<QrExportData>(r))
+}

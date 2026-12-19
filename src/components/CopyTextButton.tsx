@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 export function CopyTextButton({ value, subject, className, labelClassName }: {
   value: string
-  subject: 'mã phòng' | 'link mời'
+  subject: 'mã phòng' | 'link mời' | 'link tải ảnh'
   className: string
   labelClassName?: string
 }) {

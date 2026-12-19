@@ -34,6 +34,8 @@ export default function Setup() {
     setCountdown,
     aCells,
     setACells,
+    setPhotos,
+    setMotionClips,
   } = useBooth()
 
   const layout = getLayout(layoutId)
@@ -60,7 +62,11 @@ export default function Setup() {
   const goCapture = () => {
     if (mode === 'live') nav('/live')
     else if (mode === 'upload') nav('/upload')
-    else nav('/booth')
+    else {
+      setPhotos([])
+      setMotionClips({})
+      nav('/booth')
+    }
   }
 
   return (
@@ -126,57 +132,63 @@ export default function Setup() {
               </div>
             </div>
 
-            <div
-              ref={scrollRef}
-              className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-1 pb-2 touch-pan-x"
-            >
-              {LAYOUTS.map((l) => {
-                const active = l.id === layoutId
-                const scale = Math.min(76 / l.width, 80 / l.height)
-                const boxW = Math.round(l.width * scale)
-                const boxH = Math.round(l.height * scale)
+            <div className="relative">
+              <div
+                ref={scrollRef}
+                className="flex snap-x snap-mandatory gap-3 overflow-x-auto pt-1 pr-6 pb-2 touch-pan-x"
+              >
+                {LAYOUTS.map((l) => {
+                  const active = l.id === layoutId
+                  const scale = Math.min(76 / l.width, 80 / l.height)
+                  const boxW = Math.round(l.width * scale)
+                  const boxH = Math.round(l.height * scale)
 
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    aria-label={`${l.label} · ${l.tag}`}
-                    aria-pressed={active}
-                    onClick={() => setLayout(l.id)}
-                    className={`flex w-[118px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl border-2 p-3 transition duration-150 focus-visible:-outline-offset-4 focus-visible:outline-[#3B2218] sm:w-[134px] ${
-                      active
-                        ? 'border-[#3B2218] bg-[#FFF8E6] ring-2 ring-[#FFC83D] shadow-md'
-                        : 'border-[#3B2218]/12 bg-[#FAF5ED]/80 hover:border-[#3B2218]/45 hover:bg-[#FAF5ED]'
-                    }`}
-                  >
-                    <div className="flex h-[88px] w-full items-center justify-center overflow-hidden">
-                      <div
-                        className="relative shrink-0 overflow-hidden rounded-[3px] bg-[#2B1810] shadow-xs"
-                        style={{ width: `${boxW}px`, height: `${boxH}px` }}
-                      >
-                        {l.cells.map((c, idx) => (
-                          <span
-                            key={idx}
-                            className={`absolute rounded-[1.5px] ${
-                              active ? 'bg-[#FFC83D]/70' : 'bg-[#F1E6D6]/50'
-                            }`}
-                            style={{
-                              left: `${c.x * scale}px`,
-                              top: `${c.y * scale}px`,
-                              width: `${Math.max(c.w * scale, 2)}px`,
-                              height: `${Math.max(c.h * scale, 2)}px`,
-                            }}
-                          />
-                        ))}
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      aria-label={`${l.label} · ${l.tag}`}
+                      aria-pressed={active}
+                      onClick={() => setLayout(l.id)}
+                      className={`flex w-[118px] shrink-0 snap-start flex-col items-center justify-between gap-2.5 rounded-xl border-2 p-3 transition duration-150 focus-visible:-outline-offset-4 focus-visible:outline-[#3B2218] sm:w-[134px] ${
+                        active
+                          ? 'border-[#3B2218] bg-[#FFF8E6] ring-2 ring-[#FFC83D] shadow-md'
+                          : 'border-[#3B2218]/12 bg-[#FAF5ED]/80 hover:border-[#3B2218]/45 hover:bg-[#FAF5ED]'
+                      }`}
+                    >
+                      <div className="flex h-[88px] w-full items-center justify-center overflow-hidden">
+                        <div
+                          className="relative shrink-0 overflow-hidden rounded-[3px] bg-[#2B1810] shadow-xs"
+                          style={{ width: `${boxW}px`, height: `${boxH}px` }}
+                        >
+                          {l.cells.map((c, idx) => (
+                            <span
+                              key={idx}
+                              className={`absolute rounded-[1.5px] ${
+                                active ? 'bg-[#FFC83D]/70' : 'bg-[#F1E6D6]/50'
+                              }`}
+                              style={{
+                                left: `${c.x * scale}px`,
+                                top: `${c.y * scale}px`,
+                                width: `${Math.max(c.w * scale, 2)}px`,
+                                height: `${Math.max(c.h * scale, 2)}px`,
+                              }}
+                            />
+                          ))}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="w-full text-center">
-                      <div className="text-xs font-bold tabular-nums text-[#2B1810]">{l.tag}</div>
-                    </div>
-                  </button>
-                )
-              })}
+                      <div className="w-full text-center">
+                        <div className="text-xs font-bold tabular-nums text-[#2B1810]">{l.tag}</div>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#EFE2D0] to-transparent"
+              />
             </div>
           </div>
 
