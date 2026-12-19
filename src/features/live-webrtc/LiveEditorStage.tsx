@@ -1,24 +1,27 @@
 import { ArrowLeft, Check, Lock, Mic, MicOff } from 'lucide-react'
 import type Konva from 'konva'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { DispenserRevealModal } from '../export-reveal/DispenserRevealModal'
 import { FilterPickerSection } from '../frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../frames-filters/FramePickerSections'
-import { ensureFilterLoaded, getFilter, renderFilteredImage, type PhotoFilter } from '../../lib/filters'
 import {
-  drawFrameBackground,
-  drawFrameForeground,
+  computeCoverCrop,
+  useFilteredCanvases,
+  useFrameCanvases,
+  useOverlayImage,
+} from '../frames-filters/useStripPreviewCanvases'
+import { getFilter } from '../../lib/filters'
+import {
   getFrameGeometry,
   getFrameTheme,
   getSolidFrames,
   getSpecialFramesForLayout,
 } from '../../lib/frames'
 import { cellCount, FOOTER, type Layout, PAD } from '../../lib/layouts'
-import { DEFAULT_STRIP_CAPTION, drawStripBrand } from '../../lib/stripCaption'
+import { DEFAULT_STRIP_CAPTION } from '../../lib/stripCaption'
 import { useStripBrand } from '../../lib/useStripBrand'
 import { unlockAudio } from '../../lib/sound'
-import { loadImageSafe } from '../../lib/stripRenderer'
 import { computePreviewScale, useViewportSize } from '../../lib/useViewportSize'
 import { useBooth } from '../../store'
 import type { EditorDraft, EditorRole, FinalExportPayload, LiveRole } from './useLiveRoom'
@@ -31,6 +34,7 @@ interface LiveEditorStageProps {
   localVideoRef: React.RefObject<HTMLVideoElement | null>
   attachLocalVideo: (el: HTMLVideoElement | null) => void
   mirrorLocal: boolean
+  mirrorPeer: boolean
   remoteStream: MediaStream | null
   hasAudio: boolean
   micEnabled: boolean
@@ -44,7 +48,7 @@ interface LiveEditorStageProps {
   onReturnToBooth: () => void
 }
 
-function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
+function MiniRemoteMedia({ stream, mirror }: { stream: MediaStream; mirror: boolean }) {
   const ref = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -66,99 +70,9 @@ function MiniRemoteMedia({ stream }: { stream: MediaStream }) {
       onLoadedMetadata={() => ref.current?.play().catch(() => {})}
       onCanPlay={() => ref.current?.play().catch(() => {})}
       className="h-full w-full object-cover"
-      style={{ transform: 'scaleX(-1)' }}
+      style={{ transform: mirror ? 'scaleX(-1)' : undefined }}
     />
   )
-}
-
-function useFilteredCanvases(photos: string[], filter: PhotoFilter) {
-  const [imgs, setImgs] = useState<HTMLCanvasElement[]>([])
-  useEffect(() => {
-    let alive = true
-    ensureFilterLoaded(filter)
-      .catch(() => {})
-      .then(() =>
-        Promise.all(
-          photos.map(async (src) => {
-            const im = await loadImageSafe(src)
-            const c = document.createElement('canvas')
-            c.width = im.naturalWidth || 600
-            c.height = im.naturalHeight || 450
-            renderFilteredImage(im, c, filter)
-            return c
-          }),
-        ),
-      )
-      .then((res) => {
-        if (alive) setImgs(res)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [photos, filter])
-  return imgs
-}
-
-function useOverlayImage(url?: string) {
-  const [loaded, setLoaded] = useState<{ url: string; img: HTMLImageElement } | null>(null)
-  useEffect(() => {
-    if (!url) return
-    let alive = true
-    loadImageSafe(url)
-      .then((img) => {
-        if (alive) setLoaded({ url, img })
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [url])
-  return url && loaded?.url === url ? loaded.img : null
-}
-
-function useFrameCanvases(
-  theme: ReturnType<typeof getFrameTheme>,
-  layout: Layout,
-  dateText: string,
-  decorSeed: number,
-  brand?: HTMLImageElement[],
-) {
-  return useMemo(() => {
-    const geom = getFrameGeometry(layout, theme)
-    const bg = document.createElement('canvas')
-    bg.width = geom.width
-    bg.height = geom.height
-    const bgCtx = bg.getContext('2d')
-    if (bgCtx) drawFrameBackground(bgCtx, theme, geom.width, geom.height)
-
-    const fg = document.createElement('canvas')
-    fg.width = geom.width
-    fg.height = geom.height
-    const fgCtx = fg.getContext('2d')
-    if (fgCtx) {
-      drawFrameForeground(fgCtx, theme, geom.width, geom.height, layout, {
-        dateText,
-        seed: decorSeed,
-      })
-      if (theme.kind !== 'special' && brand) {
-        drawStripBrand(fgCtx, brand, theme.fg, geom.width / 2, geom.height - FOOTER + 32)
-      }
-    }
-
-    return { bgCanvas: bg, fgCanvas: fg }
-  }, [theme, layout, dateText, decorSeed, brand])
-}
-
-function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number) {
-  const srcRatio = srcW / Math.max(srcH, 1)
-  const dstRatio = dstW / Math.max(dstH, 1)
-  if (srcRatio > dstRatio) {
-    const cropW = srcH * dstRatio
-    return { x: (srcW - cropW) / 2, y: 0, width: cropW, height: srcH }
-  }
-  const cropH = srcW / dstRatio
-  return { x: 0, y: (srcH - cropH) / 2, width: srcW, height: cropH }
 }
 
 export function LiveEditorStage({
@@ -169,6 +83,7 @@ export function LiveEditorStage({
   localVideoRef,
   attachLocalVideo,
   mirrorLocal,
+  mirrorPeer,
   remoteStream,
   hasAudio,
   micEnabled,
@@ -284,7 +199,7 @@ export function LiveEditorStage({
           </div>
           {remoteStream && (
             <div className="h-11 w-14 overflow-hidden rounded-lg bg-[#26150E] ring-1 ring-[#3B2218]/15">
-              <MiniRemoteMedia stream={remoteStream} />
+              <MiniRemoteMedia stream={remoteStream} mirror={mirrorPeer} />
             </div>
           )}
           <div>
@@ -496,7 +411,7 @@ export function LiveEditorStage({
             filter: revealFilter,
             photos,
             order: finalExport.order.length === n ? finalExport.order : order,
-            caption: DEFAULT_STRIP_CAPTION,
+            caption: finalExport.caption || DEFAULT_STRIP_CAPTION,
             dateText: finalExport.dateText,
             decorSeed: finalExport.decorSeed ?? activeDecorSeed,
           }}

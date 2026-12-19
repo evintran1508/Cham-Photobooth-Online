@@ -3,9 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { createServer } from 'node:http'
 import { io as clientIo } from 'socket.io-client'
 import { createPhotoboothServer } from '../server/index.mjs'
 import { validPosePlan } from '../server/posePlan.mjs'
+import { attachSocketServer } from '../server/socketServer.mjs'
 
 const posePlan = [
   { cells: [0, 1], images: ['pose-05'] },
@@ -17,12 +19,13 @@ const FAKE_JPEG = Buffer.from([
   0x00, 0x01, 0x00, 0x00, 0xff, 0xd9,
 ])
 
-async function startTestServer() {
+async function startTestServer(extraOptions = {}) {
   const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'photobooth-test-'))
   const srv = createPhotoboothServer({
     dataDir: path.join(tmpRoot, 'data'),
     uploadsDir: path.join(tmpRoot, 'uploads'),
     forceLocal: true,
+    ...extraOptions,
   })
   await new Promise((resolve) => srv.httpServer.listen(0, '127.0.0.1', resolve))
   const addr = srv.httpServer.address()
@@ -496,4 +499,78 @@ test('validPosePlan accepts pose-25 through pose-36 and rejects pose-37', () => 
     true,
   )
   assert.equal(validPosePlan([{ cells: [0], images: ['pose-37'] }], 1), false)
+})
+
+test('server rejects spoofed non-image upload signature with HTTP 400', async () => {
+  const srv = await startTestServer()
+  try {
+    const draftRes = await fetch(`${srv.baseUrl}/api/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        layoutId: '2x1',
+        cols: 1,
+        rows: 2,
+        totalCells: 2,
+        aCells: [0],
+        contentType: 'image/jpeg',
+      }),
+    })
+    assert.equal(draftRes.status, 201)
+    const draft = await draftRes.json()
+    const putRes = await fetch(`${srv.baseUrl}${draft.uploadUrls[0].uploadUrl}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: Buffer.from('not-a-real-jpeg-file-content-123456'),
+    })
+    assert.equal(putRes.status, 400)
+  } finally {
+    await srv.close()
+  }
+})
+
+test('server returns HTTP 429 when session creation rate limit is exceeded', async () => {
+  const srv = await startTestServer({
+    rateLimits: {
+      sessionCreate: { windowMs: 60_000, max: 2 },
+    },
+  })
+  try {
+    const payload = JSON.stringify({
+      layoutId: '2x1',
+      cols: 1,
+      rows: 2,
+      totalCells: 2,
+      aCells: [0],
+      contentType: 'image/jpeg',
+    })
+    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }
+    assert.equal((await fetch(`${srv.baseUrl}/api/sessions`, opts)).status, 201)
+    assert.equal((await fetch(`${srv.baseUrl}/api/sessions`, opts)).status, 201)
+    const blocked = await fetch(`${srv.baseUrl}/api/sessions`, opts)
+    assert.equal(blocked.status, 429)
+    assert.ok(blocked.headers.get('retry-after'))
+  } finally {
+    await srv.close()
+  }
+})
+
+test('attachSocketServer rejects connection when requireRedis is true without Redis', async () => {
+  const httpServer = createServer()
+  const bundle = attachSocketServer(httpServer, { requireRedis: true })
+  await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve))
+  const port = httpServer.address().port
+  const socket = clientIo(`http://127.0.0.1:${port}`, {
+    transports: ['websocket'],
+    reconnection: false,
+  })
+  try {
+    const err = await new Promise((resolve) => {
+      socket.once('connect_error', resolve)
+    })
+    assert.match(err.message, /Redis/i)
+  } finally {
+    socket.disconnect()
+    await bundle.io.close()
+  }
 })

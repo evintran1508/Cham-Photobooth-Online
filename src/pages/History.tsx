@@ -7,12 +7,17 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { PhotoDownloads } from '../components/PhotoDownloads'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
-import { triggerBlobDownload } from '../lib/photoDownload'
+import {
+  copyPngBlobToClipboard,
+  supportsClipboardImageWrite,
+  triggerBlobDownload,
+} from '../lib/photoDownload'
 import { stripCaptionText } from '../lib/stripCaption'
 import {
   clearSavedStrips,
@@ -24,7 +29,6 @@ import {
 interface SavedStripView {
   record: SavedStripRecord
   stripUrl: string
-  cellUrls: string[]
 }
 
 interface ZoomedPhotoView {
@@ -56,9 +60,33 @@ export default function History() {
   const [items, setItems] = useState<SavedStripView[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedCellUrls, setSelectedCellUrls] = useState<string[]>([])
+  const selectedCellUrlsRef = useRef<string[]>([])
   const [zoomedPhoto, setZoomedPhoto] = useState<ZoomedPhotoView | null>(null)
   const [confirmClearAll, setConfirmClearAll] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const canCopyImage = supportsClipboardImageWrite()
+
+  const revokeSelectedCellUrls = () => {
+    for (const u of selectedCellUrlsRef.current) URL.revokeObjectURL(u)
+    selectedCellUrlsRef.current = []
+  }
+
+  const openSelected = (item: SavedStripView) => {
+    revokeSelectedCellUrls()
+    const urls = item.record.cellBlobs.map((b) => URL.createObjectURL(b))
+    selectedCellUrlsRef.current = urls
+    setSelectedCellUrls(urls)
+    setSelectedId(item.record.id)
+  }
+
+  const closeSelected = () => {
+    revokeSelectedCellUrls()
+    setSelectedCellUrls([])
+    setSelectedId(null)
+  }
+
+  useEffect(() => () => revokeSelectedCellUrls(), [])
 
   useEffect(() => {
     let alive = true
@@ -70,13 +98,10 @@ export default function History() {
         const mapped = records.map((record) => {
           const stripUrl = URL.createObjectURL(record.stripBlob)
           createdUrls.push(stripUrl)
-          const cellBlobs = (record.cellBlobs ?? []).filter((blob) => blob instanceof Blob && blob.size > 0)
-          const cellUrls = cellBlobs.map((b) => {
-            const url = URL.createObjectURL(b)
-            createdUrls.push(url)
-            return url
-          })
-          return { record: { ...record, cellBlobs }, stripUrl, cellUrls }
+          const cellBlobs = (record.cellBlobs ?? []).filter(
+            (blob) => blob instanceof Blob && blob.size > 0,
+          )
+          return { record: { ...record, cellBlobs }, stripUrl }
         })
         setItems(mapped)
         setLoading(false)
@@ -91,16 +116,23 @@ export default function History() {
     }
   }, [])
 
+  const selected = useMemo(
+    () => items.find((item) => item.record.id === selectedId) ?? null,
+    [items, selectedId],
+  )
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (!zoomedPhoto && selectedId) setSelectedId(null)
+      if (!zoomedPhoto && selectedId) {
+        revokeSelectedCellUrls()
+        setSelectedCellUrls([])
+        setSelectedId(null)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [selectedId, zoomedPhoto])
-
-  const selected = items.find((item) => item.record.id === selectedId) ?? null
 
   const handleDeleteOne = async (id: string) => {
     await deleteSavedStrip(id)
@@ -108,20 +140,20 @@ export default function History() {
       const target = prev.find((item) => item.record.id === id)
       if (target) {
         URL.revokeObjectURL(target.stripUrl)
-        for (const u of target.cellUrls) URL.revokeObjectURL(u)
       }
       return prev.filter((item) => item.record.id !== id)
     })
     setZoomedPhoto(null)
-    if (selectedId === id) setSelectedId(null)
+    if (selectedId === id) closeSelected()
   }
 
   const handleClearAll = async () => {
     await clearSavedStrips()
     for (const item of items) {
       URL.revokeObjectURL(item.stripUrl)
-      for (const u of item.cellUrls) URL.revokeObjectURL(u)
     }
+    revokeSelectedCellUrls()
+    setSelectedCellUrls([])
     setItems([])
     setZoomedPhoto(null)
     setSelectedId(null)
@@ -129,13 +161,16 @@ export default function History() {
   }
 
   const copyStrip = async (item: SavedStripView) => {
-    if (!navigator.clipboard?.write) return
+    if (!canCopyImage) {
+      toast.error('Trình duyệt chưa hỗ trợ sao chép ảnh trực tiếp. Hãy dùng nút Tải Ảnh.')
+      return
+    }
     try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': item.record.stripBlob })])
+      await copyPngBlobToClipboard(item.record.stripBlob)
       setCopiedId(item.record.id)
       window.setTimeout(() => setCopiedId((cur) => (cur === item.record.id ? null : cur)), 2000)
     } catch {
-      // Ignore clipboard write errors cleanly
+      toast.error('Không thể sao chép ảnh. Hãy dùng nút Tải Ảnh.')
     }
   }
 
@@ -232,12 +267,14 @@ export default function History() {
               <button
                 type="button"
                 aria-label={`Mở bộ ảnh ${stripCaptionText(item.record.caption)}`}
-                onClick={() => setSelectedId(item.record.id)}
+                onClick={() => openSelected(item)}
                 className="flex h-64 w-full items-center justify-center overflow-hidden rounded-xl bg-white/50 p-3 ring-1 ring-black/8 transition hover:bg-white/75"
               >
                 <img
                   src={item.stripUrl}
                   alt={stripCaptionText(item.record.caption)}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-auto max-w-full rounded-[2px] object-contain shadow-[0_8px_20px_rgba(0,0,0,0.2)]"
                 />
               </button>
@@ -275,7 +312,7 @@ export default function History() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-xs"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedId(null)
+            if (e.target === e.currentTarget) closeSelected()
           }}
         >
           <div className="silver-panel max-h-[92dvh] w-full max-w-2xl space-y-5 overflow-y-auto rounded-2xl p-4 shadow-2xl sm:p-5">
@@ -288,7 +325,7 @@ export default function History() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedId(null)}
+                onClick={closeSelected}
                 aria-label="Đóng"
                 title="Đóng"
                 className="inline-flex size-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#FAF5ED] text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 hover:bg-[#FFF4D1] sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
@@ -324,29 +361,31 @@ export default function History() {
 
               <div className="space-y-4">
                 <SavedPhotoDownloads key={selected.record.id} record={selected.record} />
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void copyStrip(selected)}
-                    aria-label={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
-                    title={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF5ED] text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-[#FFF4D1] sm:h-auto sm:w-auto sm:px-4 sm:py-2.5"
-                  >
-                    {copiedId === selected.record.id ? (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
-                    </span>
-                  </button>
-                </div>
+                {canCopyImage && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void copyStrip(selected)}
+                      aria-label={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                      title={copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF5ED] text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-[#FFF4D1] sm:h-auto sm:w-auto sm:px-4 sm:py-2.5"
+                    >
+                      {copiedId === selected.record.id ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {copiedId === selected.record.id ? 'Đã chép' : 'Sao chép'}
+                      </span>
+                    </button>
+                  </div>
+                )}
 
-                {selected.cellUrls.length > 0 && (
+                {selectedCellUrls.length > 0 && (
                   <div className="border-t border-[#3B2218]/12 pt-4">
                     <div className="grid grid-cols-3 gap-2">
-                      {selected.cellUrls.map((url, idx) => (
+                      {selectedCellUrls.map((url, idx) => (
                         <button
                           key={idx}
                           type="button"

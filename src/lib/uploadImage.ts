@@ -1,4 +1,10 @@
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i
+const HEIC_EXT_RE = /\.(heic|heif)$/i
+
+export function isHeicFile(file: { type?: string; name?: string }): boolean {
+  if (/(heic|heif)/i.test(file.type || '')) return true
+  return HEIC_EXT_RE.test(file.name || '')
+}
 
 export function isImageFile(file: File): boolean {
   if (file.type.startsWith('image/')) return true
@@ -49,7 +55,15 @@ export async function processUploadedImage(file: File, maxDimension = 1400): Pro
     }
   }
 
-  const img = await loadImageElement(file)
+  let img: HTMLImageElement
+  try {
+    img = await loadImageElement(file)
+  } catch (err) {
+    if (isHeicFile(file)) {
+      throw Object.assign(new Error('HEIC_UNSUPPORTED'), { code: 'HEIC_UNSUPPORTED' })
+    }
+    throw err
+  }
   const srcW = img.naturalWidth || 1
   const srcH = img.naturalHeight || 1
   const scale = Math.min(1, maxDimension / Math.max(srcW, srcH, 1))

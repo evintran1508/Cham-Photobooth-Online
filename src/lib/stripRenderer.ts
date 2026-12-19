@@ -96,31 +96,28 @@ export async function renderStripPackage(input: RenderStripInput): Promise<Rende
     const sx = (img.naturalWidth - sw) / 2
     const sy = (img.naturalHeight - sh) / 2
 
+    const stripCellW = Math.round(cell.w * pixelRatio)
+    const stripCellH = Math.round(cell.h * pixelRatio)
+    // Filter once at the highest required resolution (up to source camera width)
+    const exportScale = Math.min(sw / cell.w, Math.max(pixelRatio, 1080 / Math.max(cell.w, cell.h)))
+    const targetW = Math.max(stripCellW, Math.round(cell.w * exportScale))
+    const targetH = Math.max(stripCellH, Math.round(cell.h * exportScale))
+
     const cellCanvas = document.createElement('canvas')
-    cellCanvas.width = Math.round(cell.w * pixelRatio)
-    cellCanvas.height = Math.round(cell.h * pixelRatio)
+    cellCanvas.width = targetW
+    cellCanvas.height = targetH
     renderFilteredImage(img, cellCanvas, filter, sw, sh, sx, sy)
 
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(cell.x, cell.y, cell.w, cell.h, frame.cellRadius)
     ctx.clip()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(cellCanvas, cell.x, cell.y, cell.w, cell.h)
     ctx.restore()
 
-    // Export individual cell at crisp resolution up to source camera width
-    const exportScale = Math.min(sw / cell.w, Math.max(pixelRatio, 1080 / Math.max(cell.w, cell.h)))
-    const exportW = Math.max(cellCanvas.width, Math.round(cell.w * exportScale))
-    const exportH = Math.max(cellCanvas.height, Math.round(cell.h * exportScale))
-    if (exportW > cellCanvas.width) {
-      const hiResCell = document.createElement('canvas')
-      hiResCell.width = exportW
-      hiResCell.height = exportH
-      renderFilteredImage(img, hiResCell, filter, sw, sh, sx, sy)
-      cellCanvases.push(hiResCell)
-    } else {
-      cellCanvases.push(cellCanvas)
-    }
+    cellCanvases.push(cellCanvas)
   }
 
   // 3. Frame Foreground Overlay or Solid Stamps + Footer

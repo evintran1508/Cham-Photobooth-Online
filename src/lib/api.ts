@@ -34,16 +34,41 @@ export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
   return res.blob()
 }
 
-async function uploadBlobToSlot(slot: UploadSlot, blob: Blob): Promise<string> {
-  const res = await fetch(slot.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': slot.contentType },
-    body: blob,
-  })
-  if (!res.ok) {
-    throw new Error(`Upload failed (${res.status})`)
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function uploadBlobToSlot(slot: UploadSlot, blob: Blob, maxAttempts = 3): Promise<string> {
+  const backoffs = [600, 1500]
+  let lastError: unknown
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(slot.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': slot.contentType },
+        body: blob,
+        signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(25_000) : undefined,
+      })
+      if (res.ok) return slot.publicUrl
+      lastError = new Error(`Upload failed (${res.status})`)
+      if (!isRetryableStatus(res.status) || attempt === maxAttempts) {
+        throw lastError
+      }
+    } catch (err) {
+      lastError = err
+      if (attempt === maxAttempts || (err instanceof Error && /^Upload failed \(4\d\d\)$/.test(err.message) && !err.message.includes('408') && !err.message.includes('429'))) {
+        throw err
+      }
+    }
+    await sleep(backoffs[attempt - 1] ?? 1500)
   }
-  return slot.publicUrl
+
+  throw lastError instanceof Error ? lastError : new Error('Upload failed')
 }
 
 export async function createRelaySession(

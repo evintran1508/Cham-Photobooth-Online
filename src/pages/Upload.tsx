@@ -42,18 +42,40 @@ function computeLargeFrameScale(
 
 export default function Upload() {
   const nav = useNavigate()
-  const { layoutId, mode, photos, setLayout, setMode, setPhotos } = useBooth()
+  const { layoutId, mode, photos, photosHydrated, setLayout, setMode, setPhotos } = useBooth()
 
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
   const footerPct = (FOOTER / layout.height) * 100
 
-  const [slots, setSlots] = useState<(string | null)[]>(() => {
+  const [editedSlots, setEditedSlots] = useState<(string | null)[] | null>(() => {
     if (mode === 'upload' && photos.length > 0) {
       return resizeSlots(photos, total)
     }
-    return resizeSlots([], total)
+    return null
   })
+  const slots =
+    editedSlots ??
+    (mode === 'upload' && photosHydrated && photos.length > 0
+      ? resizeSlots(photos, total)
+      : resizeSlots([], total))
+  const setSlots = useCallback(
+    (updater: (string | null)[] | ((prev: (string | null)[]) => (string | null)[])) => {
+      setEditedSlots((prev) => {
+        if (prev !== null) {
+          return typeof updater === 'function' ? updater(prev) : updater
+        }
+        const st = useBooth.getState()
+        const count = cellCount(getLayout(st.layoutId))
+        const base =
+          st.mode === 'upload' && st.photosHydrated && st.photos.length > 0
+            ? resizeSlots(st.photos, count)
+            : resizeSlots([], count)
+        return typeof updater === 'function' ? updater(base) : updater
+      })
+    },
+    [],
+  )
   const [processing, setProcessing] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(
     null,
@@ -100,12 +122,17 @@ export default function Upload() {
 
       const encoded: string[] = []
       let failedCount = 0
+      let heicFailedCount = 0
 
       for (const file of validImages) {
         try {
           encoded.push(await processUploadedImage(file))
-        } catch {
-          failedCount++
+        } catch (err) {
+          if ((err as { code?: string } | null)?.code === 'HEIC_UNSUPPORTED') {
+            heicFailedCount++
+          } else {
+            failedCount++
+          }
         }
       }
 
@@ -124,6 +151,11 @@ export default function Upload() {
       if (invalidCount > 0) {
         notices.push(`Đã bỏ qua ${invalidCount} tệp không phải ảnh.`)
       }
+      if (heicFailedCount > 0) {
+        notices.push(
+          `Trình duyệt này chưa giải mã được ${heicFailedCount} ảnh HEIC/HEIF từ iPhone. Hãy chuyển sang JPG/PNG hoặc mở bằng Safari.`,
+        )
+      }
       if (failedCount > 0) {
         notices.push(`Không thể đọc ${failedCount} ảnh, hãy thử ảnh khác.`)
       }
@@ -133,12 +165,12 @@ export default function Upload() {
 
       if (notices.length > 0) {
         setStatusMessage({
-          kind: failedCount > 0 && encoded.length === 0 ? 'error' : 'info',
+          kind: (failedCount > 0 || heicFailedCount > 0) && encoded.length === 0 ? 'error' : 'info',
           text: notices.join(' '),
         })
       }
     },
-    [],
+    [setSlots],
   )
 
   useEffect(() => {

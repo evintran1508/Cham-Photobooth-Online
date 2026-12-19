@@ -8,6 +8,18 @@ export default defineConfig({
   define: {
     'import.meta.env.IS_VERCEL': JSON.stringify(process.env.VERCEL === '1'),
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-konva', test: /node_modules[\\/](konva|react-konva)[\\/]/ },
+            { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': 'http://127.0.0.1:3001',

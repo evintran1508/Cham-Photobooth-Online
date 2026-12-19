@@ -24,6 +24,12 @@ export interface FrameTheme {
 
 export const DEFAULT_FRAME_ID = 'solid-white'
 
+export function getFrameThumbUrl(theme: FrameTheme): string | undefined {
+  if (!theme.overlayUrl) return undefined
+  const m = theme.overlayUrl.match(/^\/frames\/([^/]+)\.png$/i)
+  return m ? `/frames/thumbs/${m[1]}.webp` : theme.overlayUrl
+}
+
 export const SOLID_FRAME_THEMES: FrameTheme[] = [
   {
     id: 'solid-white',

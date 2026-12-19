@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PhotoDownloads } from '../../components/PhotoDownloads'
 import { PhotoViewer } from '../../components/PhotoViewer'
+import { copyPngBlobToClipboard, supportsClipboardImageWrite } from '../../lib/photoDownload'
 import { saveStripRecord } from '../../lib/savedHistory'
 import { playPrintDone, playPrintStrip } from '../../lib/sound'
 import {
@@ -44,6 +45,11 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
   const renderInputRef = useRef(renderInput)
   const savedRef = useRef(false)
   const soundRef = useRef(soundEnabled)
+  const dispenseTimerRef = useRef(0)
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  const canCopyImage = supportsClipboardImageWrite()
 
   useEffect(() => {
     soundRef.current = soundEnabled
@@ -69,7 +75,6 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
   useEffect(() => {
     let alive = true
-    let timer = 0
     let url = ''
 
     renderStripPackage({ ...renderInputRef.current, pixelRatio: 2 })
@@ -79,11 +84,15 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
         url = URL.createObjectURL(png)
         setStripBlob(png)
         setPreviewUrl(url)
-        setPhase('dispensing')
 
-        timer = window.setTimeout(() => {
-          if (alive) setPhase('ready')
-        }, 3700)
+        if (prefersReducedMotion) {
+          setPhase('ready')
+        } else {
+          setPhase('dispensing')
+          dispenseTimerRef.current = window.setTimeout(() => {
+            if (alive) setPhase('ready')
+          }, 3700)
+        }
 
         const outputs: Blob[] = []
         for (const cell of cells) {
@@ -102,10 +111,13 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
 
     return () => {
       alive = false
-      if (timer) window.clearTimeout(timer)
+      if (dispenseTimerRef.current) {
+        window.clearTimeout(dispenseTimerRef.current)
+        dispenseTimerRef.current = 0
+      }
       if (url) URL.revokeObjectURL(url)
     }
-  }, [replayKey])
+  }, [prefersReducedMotion, replayKey])
 
   const persistToHistory = useCallback(
     async (stripBlob: Blob, cellBlobs: Blob[]) => {
@@ -145,13 +157,22 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
     await persistToHistory(stripBlob, cellBlobs)
   }
 
+  const skipDispensing = () => {
+    if (phase !== 'dispensing') return
+    if (dispenseTimerRef.current) {
+      window.clearTimeout(dispenseTimerRef.current)
+      dispenseTimerRef.current = 0
+    }
+    setPhase('ready')
+  }
+
   const copyToClipboard = async () => {
-    if (!stripBlob || !navigator.clipboard?.write) {
+    if (!stripBlob || !canCopyImage) {
       setErr('Trình duyệt chưa hỗ trợ sao chép trực tiếp. Hãy dùng nút Tải Ảnh.')
       return
     }
     try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': stripBlob })])
+      await copyPngBlobToClipboard(stripBlob)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -253,25 +274,31 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
           {previewUrl && (
             <motion.div
               key={replayKey}
-              initial={{ y: '-104%', rotate: 0 }}
+              initial={prefersReducedMotion ? { y: 20, rotate: -1.4 } : { y: '-104%', rotate: 0 }}
               animate={
                 phase === 'dispensing' || phase === 'ready'
                   ? { y: 20, rotate: phase === 'ready' ? -1.4 : 0 }
                   : { y: '-104%', rotate: 0 }
               }
-              transition={{
-                y: { duration: 3.55, ease: [0.24, 0.08, 0.32, 1] },
-                rotate: { duration: 0.45, ease: 'easeOut' },
-              }}
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0 }
+                  : {
+                      y: { duration: phase === 'ready' ? 0.25 : 3.55, ease: [0.24, 0.08, 0.32, 1] },
+                      rotate: { duration: 0.45, ease: 'easeOut' },
+                    }
+              }
               className="relative z-20 flex max-h-[min(340px,42dvh)] justify-center px-6 sm:max-h-[min(380px,47dvh)]"
             >
               <button
                 type="button"
-                disabled={phase !== 'ready'}
-                aria-label="Phóng to ảnh photobooth"
-                aria-haspopup="dialog"
-                onClick={() => setViewerOpen(true)}
-                className="rounded-sm enabled:cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                aria-label={phase === 'ready' ? 'Phóng to ảnh photobooth' : 'Chạm để xem ngay'}
+                aria-haspopup={phase === 'ready' ? 'dialog' : undefined}
+                onClick={() => {
+                  if (phase === 'dispensing') skipDispensing()
+                  else if (phase === 'ready') setViewerOpen(true)
+                }}
+                className="rounded-sm cursor-pointer enabled:focus-visible:outline-2 enabled:focus-visible:outline-offset-2 enabled:focus-visible:outline-white"
               >
                 <img
                   src={previewUrl}
@@ -291,9 +318,20 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
       {/* Status while dispensing OR Download & Save actions once revealed */}
       <div className="relative z-30 mt-5 flex min-h-[104px] w-full max-w-lg shrink-0 flex-col items-center justify-center pb-6">
         {phase !== 'ready' ? (
-          <p className="text-sm font-semibold tracking-wide text-white/90">
-            {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
-          </p>
+          <div className="flex flex-col items-center gap-2">
+            <p className="text-sm font-semibold tracking-wide text-white/90">
+              {phase === 'preparing' ? 'Đang chuẩn bị ảnh...' : 'Ảnh đang ra, chờ một chút...'}
+            </p>
+            {phase === 'dispensing' && (
+              <button
+                type="button"
+                onClick={skipDispensing}
+                className="rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white/95 ring-1 ring-white/25 transition hover:bg-white/25"
+              >
+                Chạm để xem ngay
+              </button>
+            )}
+          </div>
         ) : (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -357,20 +395,22 @@ export function DispenserRevealModal({ renderInput, onClose }: DispenserRevealMo
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={copyToClipboard}
-                aria-label={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
-                title={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 shrink-0 text-emerald-400 sm:h-3.5 sm:w-3.5" />
-                ) : (
-                  <Copy className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-                )}
-                <span className="hidden sm:inline">{copied ? 'Đã sao chép' : 'Sao chép ảnh'}</span>
-              </button>
+              {canCopyImage && (
+                <button
+                  type="button"
+                  onClick={copyToClipboard}
+                  aria-label={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
+                  title={copied ? 'Đã sao chép' : 'Sao chép ảnh'}
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-black/35 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-black/55 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 shrink-0 text-emerald-400 sm:h-3.5 sm:w-3.5" />
+                  ) : (
+                    <Copy className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
+                  )}
+                  <span className="hidden sm:inline">{copied ? 'Đã sao chép' : 'Sao chép ảnh'}</span>
+                </button>
+              )}
 
               <button
                 type="button"

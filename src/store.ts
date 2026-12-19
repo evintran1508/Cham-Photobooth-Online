@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { normalizeCountdown } from './lib/countdown.mjs'
+import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from './lib/draftPhotos'
 import { cellCount, getLayout } from './lib/layouts'
 
 export type Mode = 'solo' | 'live' | 'relay' | 'upload'
@@ -7,8 +8,6 @@ export type LiveStyle = 'split' | 'alternating'
 
 const SETTINGS_KEY = 'cham-settings-v1'
 const LEGACY_SETTINGS_KEY = 'snapora-settings-v1'
-const PHOTOS_KEY = 'cham-photos-v1'
-const LEGACY_PHOTOS_KEY = 'snapora-photos-v1'
 
 interface StoredSettings {
   layoutId?: string
@@ -58,32 +57,12 @@ function saveStoredSettings(state: BoothState) {
   }
 }
 
-function loadStoredPhotos(): string[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw =
-      window.sessionStorage.getItem(PHOTOS_KEY) ?? window.sessionStorage.getItem(LEGACY_PHOTOS_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function saveStoredPhotos(photos: string[]) {
-  if (typeof window === 'undefined') return
-  try {
-    if (photos.length === 0) window.sessionStorage.removeItem(PHOTOS_KEY)
-    else window.sessionStorage.setItem(PHOTOS_KEY, JSON.stringify(photos))
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-}
-
 /** Default split: every other cell belongs to person A. */
 export const alternate = (layoutId: string) =>
   Array.from({ length: cellCount(getLayout(layoutId)) }, (_, i) => i).filter((i) => i % 2 === 0)
+
+let draftVersion = 0
+const canUseIndexedDb = typeof window !== 'undefined' && 'indexedDB' in window
 
 interface BoothState {
   layoutId: string
@@ -96,6 +75,7 @@ interface BoothState {
   aCells: number[]
   /** final photos, one per cell, raw (mirrored, unfiltered) */
   photos: string[]
+  photosHydrated: boolean
   soundEnabled: boolean
   autoSave: boolean
   poseGuideEnabled: boolean
@@ -135,17 +115,22 @@ export const useBooth = create<BoothState>((set) => {
       Array.isArray(initial.aCells) && initial.aCells.length > 0
         ? initial.aCells
         : alternate(initialLayout),
-    photos: loadStoredPhotos(),
+    photos: [],
+    photosHydrated: !canUseIndexedDb,
     soundEnabled: initial.soundEnabled ?? true,
     autoSave: initial.autoSave ?? true,
     poseGuideEnabled: initial.memePose?.enabled ?? true,
 
     setLayout: (layoutId, options) =>
       update((state) => {
-        if (!options?.keepPhotos) saveStoredPhotos([])
+        if (!options?.keepPhotos) {
+          draftVersion++
+          void clearDraftPhotos().catch(() => {})
+        }
         return {
           layoutId,
           photos: options?.keepPhotos ? state.photos : [],
+          photosHydrated: options?.keepPhotos ? state.photosHydrated : true,
           aCells: alternate(layoutId),
         }
       }),
@@ -156,11 +141,28 @@ export const useBooth = create<BoothState>((set) => {
     setFilter: (filterId) => update(() => ({ filterId })),
     setACells: (aCells) => update(() => ({ aCells })),
     setPhotos: (photos) => {
-      saveStoredPhotos(photos)
-      set({ photos })
+      draftVersion++
+      void saveDraftPhotos(photos).catch(() => {})
+      set({ photos, photosHydrated: true })
     },
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
     setAutoSave: (autoSave) => update(() => ({ autoSave })),
     setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),
   }
 })
+
+if (canUseIndexedDb) {
+  const startVersion = draftVersion
+  loadDraftPhotos()
+    .then((loaded) => {
+      if (draftVersion !== startVersion) return
+      useBooth.setState(
+        loaded.length > 0 ? { photos: loaded, photosHydrated: true } : { photosHydrated: true },
+      )
+    })
+    .catch(() => {
+      if (draftVersion === startVersion) {
+        useBooth.setState({ photosHydrated: true })
+      }
+    })
+}

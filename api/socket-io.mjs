@@ -7,6 +7,7 @@ attachSocketServer(server, {
   path: '/api/socket-io',
   addTrailingSlash: false,
   redis: getRedis(),
+  requireRedis: process.env.VERCEL_ENV === 'production',
 })
 
 export default server

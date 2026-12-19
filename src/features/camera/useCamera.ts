@@ -2,6 +2,61 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type FacingMode = 'user' | 'environment'
 
+export type CameraErrorCode =
+  | ''
+  | 'unsupported'
+  | 'insecure'
+  | 'permission-denied'
+  | 'not-found'
+  | 'in-use'
+  | 'overconstrained'
+  | 'unknown'
+
+export function classifyCameraError(
+  err: unknown,
+  isSecureContext = true,
+): { code: CameraErrorCode; message: string } {
+  if (!isSecureContext) {
+    return {
+      code: 'insecure',
+      message: 'Trình duyệt chặn camera vì trang chưa dùng HTTPS hoặc localhost.',
+    }
+  }
+  const name =
+    err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : ''
+
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+    return {
+      code: 'permission-denied',
+      message:
+        'Quyền camera đang bị chặn. Hãy bấm biểu tượng ổ khóa hoặc cài đặt trang trên thanh địa chỉ để cho phép, rồi bấm Thử lại.',
+    }
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return {
+      code: 'not-found',
+      message: 'Không tìm thấy camera trên thiết bị. Hãy kiểm tra kết nối webcam rồi bấm Thử lại.',
+    }
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+    return {
+      code: 'in-use',
+      message:
+        'Camera đang được ứng dụng khác sử dụng (ví dụ Zoom, Meet, OBS). Hãy đóng ứng dụng đó rồi bấm Thử lại.',
+    }
+  }
+  if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+    return {
+      code: 'overconstrained',
+      message: 'Camera hiện tại không hỗ trợ độ phân giải yêu cầu. Hãy đổi camera hoặc bấm Thử lại.',
+    }
+  }
+  return {
+    code: 'unknown',
+    message: 'Không mở được camera. Hãy kiểm tra thiết bị và quyền truy cập rồi bấm Thử lại.',
+  }
+}
+
 export interface UseCameraOptions {
   audio?: boolean
   idealWidth?: number
@@ -14,22 +69,34 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
   const idealWidth = options.idealWidth ?? 1280
   const idealHeight = options.idealHeight ?? 960
   const idealFps = options.idealFps ?? 30
-  const supported = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
+  const isSecure = typeof window === 'undefined' ? true : window.isSecureContext !== false
+  const supported =
+    typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
   const [stream, setStream] = useState<MediaStream | null>(null)
-  const [error, setError] = useState<string>(() =>
-    supported ? '' : 'Trình duyệt không hỗ trợ camera.',
-  )
+  const [errorState, setErrorState] = useState<{ code: CameraErrorCode; message: string }>(() => {
+    if (!isSecure) return classifyCameraError(null, false)
+    if (!supported) return { code: 'unsupported', message: 'Trình duyệt không hỗ trợ camera.' }
+    return { code: '', message: '' }
+  })
+  const error = errorState.message
+  const errorCode = errorState.code
   const [audioWarning, setAudioWarning] = useState('')
   const [ready, setReady] = useState(false)
   const [hasAudio, setHasAudio] = useState(false)
   const [micEnabled, setMicEnabled] = useState(true)
   const [micVolume, setMicVolumeState] = useState(1)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [selectedDeviceId, setSelectedDeviceId] = useState('')
+  const [activeDeviceId, setActiveDeviceId] = useState('')
+  const [retryNonce, setRetryNonce] = useState(0)
   const micEnabledRef = useRef(true)
   const micVolumeRef = useRef(1)
   const micAudioCtxRef = useRef<AudioContext | null>(null)
   const gainNodeRef = useRef<GainNode | null>(null)
   const gainedStreamRef = useRef<MediaStream | null>(null)
   const rawStreamRef = useRef<MediaStream | null>(null)
+  const videoElRef = useRef<HTMLVideoElement | null>(null)
+  const prevFacingRef = useRef<FacingMode>(facingMode)
 
   useEffect(() => {
     micEnabledRef.current = micEnabled
@@ -37,13 +104,45 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
   }, [micEnabled, micVolume])
 
   useEffect(() => {
-    if (!supported) return
+    if (!supported || !isSecure) return
     let active = true
     let rawStream: MediaStream | null = null
+    let recoverTimer = 0
+    let needsRecover = false
+    let recoverQueued = false
+    let trackEndedCleanups: Array<() => void> = []
+
+    const facingChanged = prevFacingRef.current !== facingMode
+    prevFacingRef.current = facingMode
+    const requestedDeviceId = facingChanged ? '' : selectedDeviceId
+    if (facingChanged && selectedDeviceId) {
+      setSelectedDeviceId('')
+    }
+
+    const scheduleRecover = () => {
+      if (!active || recoverQueued) return
+      recoverQueued = true
+      recoverTimer = window.setTimeout(() => {
+        if (active) setRetryNonce((n) => n + 1)
+      }, 350)
+    }
+
+    const refreshDevices = async () => {
+      if (!navigator.mediaDevices?.enumerateDevices) return
+      try {
+        const list = await navigator.mediaDevices.enumerateDevices()
+        if (!active) return
+        setDevices(list.filter((d) => d.kind === 'videoinput'))
+      } catch {
+        // Ignore enumerateDevices failures cleanly
+      }
+    }
 
     const openCamera = async () => {
       const videoConstraint: MediaTrackConstraints = {
-        facingMode: { ideal: facingMode },
+        ...(requestedDeviceId
+          ? { deviceId: { exact: requestedDeviceId } }
+          : { facingMode: { ideal: facingMode } }),
         width: { ideal: idealWidth },
         height: { ideal: idealHeight },
         frameRate: { ideal: idealFps, max: 30 },
@@ -59,8 +158,8 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
             },
           })
           return { stream: s, audioDenied: false }
-        } catch {
-          // Fall back to video-only when mic permission is denied or unavailable
+        } catch (firstErr) {
+          // Only fall back when permission is still allowed or mic failed
           try {
             const s = await navigator.mediaDevices.getUserMedia({
               video: videoConstraint,
@@ -68,8 +167,12 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
             })
             return { stream: s, audioDenied: true }
           } catch {
-            const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-            return { stream: s, audioDenied: true }
+            try {
+              const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+              return { stream: s, audioDenied: true }
+            } catch {
+              throw firstErr
+            }
           }
         }
       }
@@ -79,11 +182,29 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
           audio: false,
         })
         return { stream: s, audioDenied: false }
-      } catch {
-        const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-        return { stream: s, audioDenied: false }
+      } catch (firstErr) {
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+          return { stream: s, audioDenied: false }
+        } catch {
+          throw firstErr
+        }
       }
     }
+
+    const handleVisibilityOrPageShow = () => {
+      if (!active || document.visibilityState !== 'visible') return
+      const videoTracks = rawStream?.getVideoTracks() ?? []
+      if (needsRecover || videoTracks.some((t) => t.readyState === 'ended')) {
+        scheduleRecover()
+      } else {
+        videoElRef.current?.play().catch(() => {})
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityOrPageShow)
+    window.addEventListener('pageshow', handleVisibilityOrPageShow)
+    navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices)
 
     openCamera()
       .then(({ stream: s, audioDenied }) => {
@@ -96,11 +217,27 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
         gainedStreamRef.current = null
         gainNodeRef.current = null
         const rawAudioTracks = s.getAudioTracks()
+        const rawVideoTracks = s.getVideoTracks()
 
         // Use raw hardware-AEC audio tracks directly so AudioContext autoplay rules never mute the mic
         rawAudioTracks.forEach((t) => {
           t.enabled = micEnabledRef.current && micVolumeRef.current > 0
         })
+        trackEndedCleanups = rawVideoTracks.map((t) => {
+          const onEnded = () => {
+            if (!active) return
+            if (document.visibilityState === 'visible') {
+              scheduleRecover()
+            } else {
+              needsRecover = true
+            }
+          }
+          t.addEventListener('ended', onEnded)
+          return () => t.removeEventListener('ended', onEnded)
+        })
+
+        const currentDeviceId = rawVideoTracks[0]?.getSettings?.().deviceId || requestedDeviceId
+        setActiveDeviceId(currentDeviceId)
         setHasAudio(rawAudioTracks.length > 0)
         setAudioWarning(
           audioDenied
@@ -108,19 +245,26 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
             : '',
         )
         setStream(s)
-        setError('')
+        setErrorState({ code: '', message: '' })
         setReady(true)
+        void refreshDevices()
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return
         setHasAudio(false)
         setAudioWarning('')
-        setError('Không mở được camera. Hãy cấp quyền truy cập camera cho trình duyệt.')
+        setErrorState(classifyCameraError(err, isSecure))
         setReady(false)
+        void refreshDevices()
       })
 
     return () => {
       active = false
+      if (recoverTimer) window.clearTimeout(recoverTimer)
+      document.removeEventListener('visibilitychange', handleVisibilityOrPageShow)
+      window.removeEventListener('pageshow', handleVisibilityOrPageShow)
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refreshDevices)
+      for (const cleanup of trackEndedCleanups) cleanup()
       gainNodeRef.current = null
       gainedStreamRef.current = null
       rawStream?.getTracks().forEach((t) => t.stop())
@@ -128,7 +272,15 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
       micAudioCtxRef.current?.close().catch(() => {})
       micAudioCtxRef.current = null
     }
-  }, [facingMode, idealFps, idealHeight, idealWidth, supported, wantAudio])
+  }, [facingMode, idealFps, idealHeight, idealWidth, isSecure, retryNonce, selectedDeviceId, supported, wantAudio])
+
+  const retryCamera = useCallback(() => {
+    setRetryNonce((n) => n + 1)
+  }, [])
+
+  const selectDevice = useCallback((deviceId: string) => {
+    setSelectedDeviceId(deviceId)
+  }, [])
 
   const toggleMic = useCallback(() => {
     setMicEnabled((prev) => {
@@ -204,6 +356,7 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
 
   const attachVideo = useCallback(
     (el: HTMLVideoElement | null) => {
+      videoElRef.current = el
       if (!el) return
       el.playsInline = true
       el.setAttribute('playsinline', 'true')
@@ -219,6 +372,7 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
   return {
     stream,
     error,
+    errorCode,
     audioWarning,
     ready,
     attachVideo,
@@ -227,6 +381,10 @@ export function useCamera(facingMode: FacingMode = 'user', options: UseCameraOpt
     toggleMic,
     micVolume,
     setMicVolume,
+    retryCamera,
+    devices,
+    activeDeviceId,
+    selectDevice,
   }
 }
 

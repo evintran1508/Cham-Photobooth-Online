@@ -72,7 +72,15 @@ export function BoothSession({
 
   const [rounds, setRounds] = useState(() => sharedPoses ?? buildPoseRounds(total, relayFirstCells))
   const [facing, setFacing] = useState<FacingMode>('user')
-  const { error: cameraError, ready: cameraReady, attachVideo } = useCamera(facing)
+  const {
+    error: cameraError,
+    ready: cameraReady,
+    attachVideo,
+    retryCamera,
+    devices,
+    activeDeviceId,
+    selectDevice,
+  } = useCamera(facing)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const cancelRef = useRef(false)
 
@@ -195,11 +203,41 @@ export function BoothSession({
     onFinish(mineOnly, rounds)
   }
 
-  const mirrorLocal = facing === 'user'
-  const switchCamera = () => setFacing((f) => (f === 'user' ? 'environment' : 'user'))
+  const activeDeviceLabel = devices.find((d) => d.deviceId === activeDeviceId)?.label ?? ''
+  const mirrorLocal = facing === 'user' && !/\b(back|rear|environment)\b/i.test(activeDeviceLabel)
+  const switchCamera = () => {
+    if (!isMobile && devices.length > 1) {
+      const idx = devices.findIndex((d) => d.deviceId === activeDeviceId)
+      const next = devices[(idx + 1) % devices.length]
+      if (next) selectDevice(next.deviceId)
+      return
+    }
+    setFacing((f) => (f === 'user' ? 'environment' : 'user'))
+  }
 
   const settings = (
     <>
+      {devices.length > 1 && (
+        <div className="space-y-2">
+          <label htmlFor="booth-camera-select" className="block text-xs font-bold text-[#2B1810]">
+            Chọn camera
+          </label>
+          <select
+            id="booth-camera-select"
+            value={activeDeviceId}
+            disabled={shooting}
+            onChange={(e) => selectDevice(e.target.value)}
+            className="w-full rounded-xl bg-[#FAF5ED] px-3 py-2.5 text-xs font-semibold text-[#2B1810] ring-1 ring-[#3B2218]/15"
+          >
+            {devices.map((d, i) => (
+              <option key={d.deviceId || i} value={d.deviceId}>
+                {d.label || `Camera ${i + 1}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Countdown Timer */}
       <div className="space-y-2">
         <span className="block text-xs font-bold text-[#2B1810]">Đếm ngược mỗi tấm</span>
@@ -267,9 +305,19 @@ export function BoothSession({
       )}
 
       {cameraError && (
-        <div className="silver-panel flex w-full items-center gap-3 rounded-2xl p-4 text-sm font-semibold text-[#A62C1E]">
-          <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
-          <span>{cameraError}</span>
+        <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm font-semibold text-[#A62C1E]">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <AlertTriangle className="h-4.5 w-4.5 shrink-0" />
+            <span>{cameraError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={retryCamera}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 py-2 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Thử lại
+          </button>
         </div>
       )}
 

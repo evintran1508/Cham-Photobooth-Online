@@ -55,6 +55,10 @@ export default function LiveBooth() {
     toggleMic,
     micVolume,
     setMicVolume,
+    retryCamera,
+    devices,
+    activeDeviceId,
+    selectDevice,
   } = useCamera(facing, { audio: true, idealWidth: 960, idealHeight: 720, idealFps: 24 })
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
@@ -67,10 +71,22 @@ export default function LiveBooth() {
   const isMobile = useIsMobile()
   const attemptedRoomRef = useRef<string | undefined>(undefined)
 
+  const activeDeviceLabel = devices.find((d) => d.deviceId === activeDeviceId)?.label ?? ''
+  const mirrorLocal = facing === 'user' && !/\b(back|rear|environment)\b/i.test(activeDeviceLabel)
+  const switchCamera = () => {
+    if (!isMobile && devices.length > 1) {
+      const idx = devices.findIndex((d) => d.deviceId === activeDeviceId)
+      const next = devices[(idx + 1) % devices.length]
+      if (next) selectDevice(next.deviceId)
+      return
+    }
+    setFacing((f) => (f === 'user' ? 'environment' : 'user'))
+  }
+
   const live = useLiveRoom({
     localStream,
     localVideoRef,
-    mirrorLocal: facing === 'user',
+    mirrorLocal,
   })
   const { peerConnected, sendMediaState } = live
   const compactCapture = isMobile && live.phase === 'calling' && Boolean(live.roomId)
@@ -84,11 +100,15 @@ export default function LiveBooth() {
   }, [joiningFromLink])
 
   useEffect(() => {
-    if (camErr) toast.error(camErr, { id: 'live-camera' })
-    else if (audioWarning) toast.warning(audioWarning, { id: 'live-camera' })
+    if (camErr) {
+      toast.error(camErr, {
+        id: 'live-camera',
+        action: { label: 'Thử lại', onClick: retryCamera },
+      })
+    } else if (audioWarning) toast.warning(audioWarning, { id: 'live-camera' })
     else toast.dismiss('live-camera')
     return () => { toast.dismiss('live-camera') }
-  }, [audioWarning, camErr])
+  }, [audioWarning, camErr, retryCamera])
 
   useEffect(() => {
     if (roomError) toast.error(roomError, { id: 'live-room-error' })
@@ -106,8 +126,8 @@ export default function LiveBooth() {
   }, [captureStatus])
 
   useEffect(() => {
-    if (peerConnected) sendMediaState(micEnabled && micVolume > 0, facing === 'user')
-  }, [facing, micEnabled, micVolume, peerConnected, sendMediaState])
+    if (peerConnected) sendMediaState(micEnabled && micVolume > 0, mirrorLocal)
+  }, [micEnabled, micVolume, mirrorLocal, peerConnected, sendMediaState])
 
   // Keep a single persistent <audio> element mounted across mobile PiP flips and phase changes
   useEffect(() => {
@@ -192,6 +212,19 @@ export default function LiveBooth() {
     return (
       <section className="mx-auto max-w-3xl space-y-6 pb-10">
         <div className="space-y-5">
+          {camErr && (
+            <div className="silver-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm font-semibold text-[#A62C1E]">
+              <span className="min-w-0 flex-1">{camErr}</span>
+              <button
+                type="button"
+                onClick={retryCamera}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 py-2 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Thử lại
+              </button>
+            </div>
+          )}
           <div>
             <button
               type="button"
@@ -365,6 +398,27 @@ export default function LiveBooth() {
         )}
       </div>
 
+      {devices.length > 1 && (
+        <div className="space-y-2 border-t border-[#3B2218]/12 pt-4">
+          <label htmlFor="live-camera-select" className="block text-xs font-bold text-[#2B1810]">
+            Chọn camera
+          </label>
+          <select
+            id="live-camera-select"
+            value={activeDeviceId}
+            disabled={live.shooting}
+            onChange={(e) => selectDevice(e.target.value)}
+            className="w-full rounded-xl bg-[#FAF5ED] px-3 py-2.5 text-xs font-semibold text-[#2B1810] ring-1 ring-[#3B2218]/15"
+          >
+            {devices.map((d, i) => (
+              <option key={d.deviceId || i} value={d.deviceId}>
+                {d.label || `Camera ${i + 1}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {/* Countdown Timer */}
       <div className="space-y-2 border-t border-[#3B2218]/12 pt-4">
         <span className="block text-xs font-bold text-[#2B1810]">Đếm ngược mỗi tấm</span>
@@ -507,6 +561,20 @@ export default function LiveBooth() {
         </CaptureSettingsDialog>
       )}
 
+      {camErr && (
+        <div className="silver-panel flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl p-3.5 text-xs font-semibold text-[#A62C1E]">
+          <span className="min-w-0 flex-1">{camErr}</span>
+          <button
+            type="button"
+            onClick={retryCamera}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-3.5 py-1.5 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Thử lại
+          </button>
+        </div>
+      )}
+
       {live.phase === 'calling' ? (
         <LiveCallStage
           layout={layout}
@@ -516,7 +584,7 @@ export default function LiveBooth() {
           webrtcState={live.webrtcState}
           localVideoRef={localVideoRef}
           attachLocalVideo={attachVideo}
-          mirrorLocal={facing === 'user'}
+          mirrorLocal={mirrorLocal}
           mirrorPeer={live.mirrorPeer}
           remoteStream={live.remoteStream}
           remoteVideoRef={live.remoteVideoRef}
@@ -551,7 +619,7 @@ export default function LiveBooth() {
           onCancelCapture={live.cancelCapture}
           onSwapCells={live.swapCells}
           onToggleMic={handleToggleMic}
-          onSwitchCamera={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))}
+          onSwitchCamera={switchCamera}
           onStartEditing={live.startEditing}
           poseGuide={
             <PoseGuide
@@ -576,7 +644,8 @@ export default function LiveBooth() {
           editorRole={live.editorRole}
           localVideoRef={localVideoRef}
           attachLocalVideo={attachVideo}
-          mirrorLocal={facing === 'user'}
+          mirrorLocal={mirrorLocal}
+          mirrorPeer={live.mirrorPeer}
           remoteStream={live.remoteStream}
           hasAudio={hasAudio}
           micEnabled={micEnabled}

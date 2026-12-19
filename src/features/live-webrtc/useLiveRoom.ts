@@ -52,7 +52,6 @@ interface UseLiveRoomOptions {
   localStream: MediaStream | null
   localVideoRef: React.RefObject<HTMLVideoElement | null>
   mirrorLocal: boolean
-  onFinishedPhotos?: (photos: string[]) => void
 }
 
 function hasTurnServer(servers: RTCIceServer[]): boolean {
@@ -140,7 +139,6 @@ export function useLiveRoom({
   localStream,
   localVideoRef,
   mirrorLocal,
-  onFinishedPhotos,
 }: UseLiveRoomOptions) {
   const {
     layoutId,
@@ -227,7 +225,6 @@ export function useLiveRoom({
   const cellOwnersRef = useRef(cellOwners)
   const soundRef = useRef(soundEnabled)
   const layoutRef = useRef(getLayout(layoutId))
-  const onFinishedRef = useRef(onFinishedPhotos)
 
   const {
     reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, receiveOwn, sync: syncCapture, shots, shooting,
@@ -253,13 +250,11 @@ export function useLiveRoom({
     cellOwnersRef.current = cellOwners
     soundRef.current = soundEnabled
     layoutRef.current = getLayout(layoutId)
-    onFinishedRef.current = onFinishedPhotos
   }, [
     editorRole,
     cellOwners,
     layoutId,
     localStream,
-    onFinishedPhotos,
     mirrorLocal,
     mirrorPeer,
     remoteStream,
@@ -575,7 +570,7 @@ export function useLiveRoom({
       })
     })
 
-    socket.on('connect_error', () => {
+    socket.on('connect_error', (err: Error) => {
       setSocketConnected(false)
       // A temporary failure in the server's room-store middleware stops Socket.IO's automatic retries.
       if (!socket.active) {
@@ -584,6 +579,11 @@ export function useLiveRoom({
         connectDelay = Math.min(connectDelay * 2, 8000)
       }
       if (roomIdRef.current) return
+      const serverMessage = err?.message || ''
+      if (/(Redis|Máy chủ phòng Live)/i.test(serverMessage)) {
+        setRoomError(serverMessage)
+        return
+      }
       setRoomError(
         'Không kết nối được máy chủ phòng. Nếu đang chạy máy cá nhân, hãy khởi chạy bằng npm run dev.',
       )
@@ -917,11 +917,11 @@ export function useLiveRoom({
 
   const startEditing = useCallback(() => {
     if (!roomId) return
-    if (editorRoleRef.current === 'both') {
+    if (socketRef.current?.connected) {
+      socketRef.current.emit('live:editor-start', { roomId })
+    } else {
       setPhase('editing')
-      return
     }
-    socketRef.current?.emit('live:editor-start', { roomId })
   }, [roomId])
 
   const syncEditorDraft = useCallback(
@@ -950,19 +950,10 @@ export function useLiveRoom({
   const returnToBooth = useCallback(() => {
     setFinalExport(null)
     setPhase('calling')
-    if (roomId && editorRoleRef.current !== 'both') {
-      socketRef.current?.emit('live:return-to-booth', { roomId })
+    if (roomId && socketRef.current?.connected) {
+      socketRef.current.emit('live:return-to-booth', { roomId })
     }
   }, [roomId])
-
-  const finishRoom = useCallback(() => {
-    const layout = getLayout(layoutId)
-    const total = cellCount(layout)
-    const ordered = Array.from({ length: total }, (_, i) => shots[i]).filter(Boolean)
-    if (ordered.length === total) {
-      onFinishedRef.current?.(ordered)
-    }
-  }, [layoutId, shots])
 
   const optimisticSwap = pendingSwap?.roomId === roomId && pendingSwap.revision === captureRevision ? pendingSwap : null
   const visibleShots = optimisticSwap
@@ -1013,6 +1004,5 @@ export function useLiveRoom({
     completeLiveEdit,
     clearFinalExport,
     returnToBooth,
-    finishRoom,
   }
 }

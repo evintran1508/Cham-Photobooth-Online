@@ -1,16 +1,20 @@
 import { ArrowLeft, Check, ImagePlus } from 'lucide-react'
 import type Konva from 'konva'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Image as KImage, Layer, Stage, Text } from 'react-konva'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import { DispenserRevealModal } from '../features/export-reveal/DispenserRevealModal'
 import { FilterPickerSection } from '../features/frames-filters/FilterPickerSection'
 import { FramePickerSections } from '../features/frames-filters/FramePickerSections'
-import { ensureFilterLoaded, getFilter, renderFilteredImage, type PhotoFilter } from '../lib/filters'
 import {
-  drawFrameBackground,
-  drawFrameForeground,
+  computeCoverCrop,
+  useFilteredCanvases,
+  useFrameCanvases,
+  useOverlayImage,
+} from '../features/frames-filters/useStripPreviewCanvases'
+import { getFilter } from '../lib/filters'
+import {
   getFrameGeometry,
   getFrameTheme,
   getSolidFrames,
@@ -18,105 +22,14 @@ import {
 } from '../lib/frames'
 import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
-import { DEFAULT_STRIP_CAPTION, drawStripBrand } from '../lib/stripCaption'
-import { loadImageSafe } from '../lib/stripRenderer'
+import { DEFAULT_STRIP_CAPTION } from '../lib/stripCaption'
 import { useStripBrand } from '../lib/useStripBrand'
 import { computePreviewScale, useViewportSize } from '../lib/useViewportSize'
 import { useBooth } from '../store'
 
-function useFilteredCanvases(photos: string[], filter: PhotoFilter) {
-  const [imgs, setImgs] = useState<HTMLCanvasElement[]>([])
-  useEffect(() => {
-    let alive = true
-    ensureFilterLoaded(filter)
-      .catch(() => {})
-      .then(() =>
-        Promise.all(
-          photos.map(async (src) => {
-            const im = await loadImageSafe(src)
-            const c = document.createElement('canvas')
-            c.width = im.naturalWidth || 600
-            c.height = im.naturalHeight || 450
-            renderFilteredImage(im, c, filter)
-            return c
-          }),
-        ),
-      )
-      .then((res) => {
-        if (alive) setImgs(res)
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [photos, filter])
-  return imgs
-}
-
-function useOverlayImage(url?: string) {
-  const [loaded, setLoaded] = useState<{ url: string; img: HTMLImageElement } | null>(null)
-  useEffect(() => {
-    if (!url) return
-    let alive = true
-    loadImageSafe(url)
-      .then((img) => {
-        if (alive) setLoaded({ url, img })
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [url])
-  return url && loaded?.url === url ? loaded.img : null
-}
-
-function useFrameCanvases(
-  theme: ReturnType<typeof getFrameTheme>,
-  layout: ReturnType<typeof getLayout>,
-  dateText: string,
-  decorSeed: number,
-  brand?: HTMLImageElement[],
-) {
-  return useMemo(() => {
-    const geom = getFrameGeometry(layout, theme)
-    const bg = document.createElement('canvas')
-    bg.width = geom.width
-    bg.height = geom.height
-    const bgCtx = bg.getContext('2d')
-    if (bgCtx) drawFrameBackground(bgCtx, theme, geom.width, geom.height)
-
-    const fg = document.createElement('canvas')
-    fg.width = geom.width
-    fg.height = geom.height
-    const fgCtx = fg.getContext('2d')
-    if (fgCtx) {
-      drawFrameForeground(fgCtx, theme, geom.width, geom.height, layout, {
-        dateText,
-        seed: decorSeed,
-      })
-      if (theme.kind !== 'special' && brand) {
-        drawStripBrand(fgCtx, brand, theme.fg, geom.width / 2, geom.height - FOOTER + 32)
-      }
-    }
-
-    return { bgCanvas: bg, fgCanvas: fg }
-  }, [theme, layout, dateText, decorSeed, brand])
-}
-
-function computeCoverCrop(srcW: number, srcH: number, dstW: number, dstH: number) {
-  const srcRatio = srcW / Math.max(srcH, 1)
-  const dstRatio = dstW / Math.max(dstH, 1)
-  if (srcRatio > dstRatio) {
-    const cropW = srcH * dstRatio
-    return { x: (srcW - cropW) / 2, y: 0, width: cropW, height: srcH }
-  }
-  const cropH = srcW / dstRatio
-  return { x: 0, y: (srcH - cropH) / 2, width: srcW, height: cropH }
-}
-
 export default function Editor() {
   const nav = useNavigate()
-  const { layoutId, mode, frameId, setFrameId, photos, filterId, setFilter } =
+  const { layoutId, mode, frameId, setFrameId, photos, photosHydrated, filterId, setFilter } =
     useBooth()
 
   const layout = getLayout(layoutId)
@@ -128,6 +41,8 @@ export default function Editor() {
   const { width, height, cells } = getFrameGeometry(layout, theme)
 
   const [order, setOrder] = useState(() => photos.map((_, i) => i))
+  const resolvedOrder =
+    order.length === n ? order : Array.from({ length: n }, (_, i) => i)
   const [dateText] = useState(() => new Date().toLocaleDateString('vi-VN'))
   const [decorSeed, setDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
   const [revealOpen, setRevealOpen] = useState(false)
@@ -144,6 +59,18 @@ export default function Editor() {
   useEffect(() => {
     document.fonts?.load('800 32px "Be Vietnam Pro"').then(() => stageRef.current?.batchDraw())
   }, [])
+
+  if (!photosHydrated) {
+    return (
+      <section className="mx-auto max-w-5xl space-y-6 pb-12">
+        <div className="h-10 w-64 animate-pulse rounded-xl bg-white/15" />
+        <div className="grid gap-6 md:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="h-[440px] animate-pulse rounded-2xl bg-white/15" />
+          <div className="h-80 animate-pulse rounded-2xl bg-white/15" />
+        </div>
+      </section>
+    )
+  }
 
   if (photos.length !== n) return <Navigate to="/" replace />
 
@@ -166,9 +93,9 @@ export default function Editor() {
     node.position({ x: fromCell.x, y: fromCell.y })
     if (best !== from) {
       setOrder((o) => {
-        const c = [...o]
-        ;[c[from], c[best]] = [c[best], c[from]]
-        return c
+        const base = o.length === n ? [...o] : Array.from({ length: n }, (_, i) => i)
+        ;[base[from], base[best]] = [base[best], base[from]]
+        return base
       })
     }
   }
@@ -234,7 +161,7 @@ export default function Editor() {
                     <KImage image={bgCanvas} x={0} y={0} width={width} height={height} listening={false} />
                     {imgs.length === n &&
                       cells.map((p, i) => {
-                        const img = imgs[order[i]]
+                        const img = imgs[resolvedOrder[i]]
                         const crop = img
                           ? computeCoverCrop(img.width, img.height, p.w, p.h)
                           : undefined
@@ -352,7 +279,7 @@ export default function Editor() {
             frame: theme,
             filter,
             photos,
-            order,
+            order: resolvedOrder,
             caption: DEFAULT_STRIP_CAPTION,
             dateText,
             decorSeed,

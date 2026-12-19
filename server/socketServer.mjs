@@ -6,6 +6,7 @@ import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { createLiveRooms } from './liveRooms.mjs'
 import { cancelLiveCapture, liveCaptureSnapshot, registerLiveCapture, resetLiveCapture, swapLiveCapture } from './liveCapture.mjs'
 import { SOCKET_REDIS_KEY } from './redis.mjs'
+import { createRateLimiter } from './rateLimit.mjs'
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -29,7 +30,11 @@ export function attachSocketServer(httpServer, options = {}) {
     maxHttpBufferSize: 10 * 1024 * 1024,
     ...(subscriber && { adapter: createAdapter(redis, subscriber, { key: SOCKET_REDIS_KEY }) }),
   })
-  if (subscriber) {
+  if (options.requireRedis && !subscriber) {
+    io.use((_socket, next) => {
+      next(new Error('Máy chủ phòng Live chưa sẵn sàng trên môi trường production (thiếu cấu hình Redis).'))
+    })
+  } else if (subscriber) {
     io.use(async (_socket, next) => {
       try {
         await subscriber.ping()
@@ -40,6 +45,30 @@ export function attachSocketServer(httpServer, options = {}) {
     })
   }
 
+  const createLimiter = createRateLimiter(options.rateLimits?.create ?? { windowMs: 60_000, max: 20 })
+  const joinLimiter = createRateLimiter(options.rateLimits?.join ?? { windowMs: 60_000, max: 40 })
+  const failedJoinConfig = options.rateLimits?.failedJoin ?? { windowMs: 60_000, max: 15 }
+  const failedJoinWindowMs = failedJoinConfig.windowMs ?? 60_000
+  const failedJoinMax = failedJoinConfig.max ?? 15
+  const failedJoins = new Map()
+  const isFailedJoinBlocked = (key, now = Date.now()) => {
+    const cutoff = now - failedJoinWindowMs
+    const list = (failedJoins.get(key) ?? []).filter((ts) => ts > cutoff)
+    if (list.length === 0) failedJoins.delete(key)
+    else failedJoins.set(key, list)
+    return list.length >= failedJoinMax
+  }
+  const recordFailedJoin = (key, now = Date.now()) => {
+    const cutoff = now - failedJoinWindowMs
+    const list = (failedJoins.get(key) ?? []).filter((ts) => ts > cutoff)
+    list.push(now)
+    failedJoins.set(key, list)
+    if (failedJoins.size > 10_000) {
+      const oldest = failedJoins.keys().next().value
+      if (oldest !== undefined) failedJoins.delete(oldest)
+    }
+  }
+
   const rooms = createLiveRooms(redis)
 
   function notifyRelayCompleted(session) {
@@ -47,6 +76,10 @@ export function attachSocketServer(httpServer, options = {}) {
   }
 
   io.on('connection', (socket) => {
+    const clientKey =
+      String(socket.handshake.headers?.['x-forwarded-for'] || '').split(',')[0].trim() ||
+      socket.handshake.address ||
+      socket.id
     let pending = Promise.resolve()
     const onRoomChange = (event, handler) => {
       socket.on(event, (...args) => {
@@ -72,6 +105,12 @@ export function attachSocketServer(httpServer, options = {}) {
     // --- Live WebRTC Room Signaling ---
     onRoomChange('live:create', async (settings = {}, ack) => {
       if (socket.data.liveRoomId) return
+      if (!createLimiter.check(clientKey).ok) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, error: 'Bạn thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.' })
+        }
+        return
+      }
       const room = {
         id: generateRoomCode(6),
         hostId: socket.id,
@@ -105,6 +144,12 @@ export function attachSocketServer(httpServer, options = {}) {
     })
 
     onRoomChange('live:join', async (payload, ack) => {
+      if (!joinLimiter.check(clientKey).ok || isFailedJoinBlocked(clientKey)) {
+        if (typeof ack === 'function') {
+          ack({ ok: false, error: 'Bạn thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.' })
+        }
+        return
+      }
       const roomId = String(payload?.roomId || '').trim().toUpperCase()
       if (socket.data.liveRoomId && socket.data.liveRoomId !== roomId) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Bạn đang ở phòng khác.' })
@@ -112,6 +157,7 @@ export function attachSocketServer(httpServer, options = {}) {
       }
       const token = payload?.resumeToken
       let error = 'Không tìm thấy phòng hoặc phòng đã đóng.'
+      let failedDueToLookupOrToken = false
       const joined = /^[A-Z2-9]{6}$/.test(roomId) && await rooms.update(roomId, (room) => {
         if (!room.tokens.host && !room.tokens.guest) return null
         const role = token
@@ -119,6 +165,7 @@ export function attachSocketServer(httpServer, options = {}) {
           : socket.data.liveRole || 'guest'
         if (!role) {
           error = 'Phiên tham gia đã hết hạn. Hãy vào lại bằng mã phòng.'
+          failedDueToLookupOrToken = true
           return null
         }
         const previousId = room[role + 'Id']
@@ -136,6 +183,9 @@ export function attachSocketServer(httpServer, options = {}) {
         return { room, role, previousId }
       })
       if (!joined) {
+        if (failedDueToLookupOrToken || error === 'Không tìm thấy phòng hoặc phòng đã đóng.') {
+          recordFailedJoin(clientKey)
+        }
         if (typeof ack === 'function') ack({ ok: false, error })
         return
       }
@@ -302,12 +352,6 @@ export function attachSocketServer(httpServer, options = {}) {
     onRoomChange('live:leave', async (ack) => {
       await leaveCurrentRoom()
       if (typeof ack === 'function') ack({ ok: true })
-    })
-
-    socket.on('live:finish', ({ roomId }) => {
-      const code = joinedRoom(roomId)
-      if (!code) return
-      io.to(`live:${code}`).emit('live:session-finished', { roomId: code })
     })
 
     const renewSeat = setInterval(() => {

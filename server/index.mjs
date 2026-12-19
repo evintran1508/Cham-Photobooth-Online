@@ -8,6 +8,7 @@ import { createSessionStore } from './sessionStore.mjs'
 import { attachSocketServer } from './socketServer.mjs'
 import { createStorage } from './storage.mjs'
 import { createRedisRecords, getRedis, SOCKET_REDIS_KEY } from './redis.mjs'
+import { createRateLimiter, getClientIp } from './rateLimit.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT_DIR = path.resolve(__dirname, '..')
@@ -183,6 +184,20 @@ export function createPhotoboothServer(options = {}) {
   const redis = options.forceLocal ? undefined : getRedis()
   const records = redis && createRedisRecords(redis, 'cham:relay:')
   const store = createSessionStore({ dataDir, storage, records })
+  const sessionCreateLimiter = createRateLimiter(
+    options.rateLimits?.sessionCreate ?? { windowMs: 60_000, max: 30 },
+  )
+  const uploadWriteLimiter = createRateLimiter(
+    options.rateLimits?.uploadWrite ?? { windowMs: 60_000, max: 120 },
+  )
+
+  function enforceRateLimit(limiter, req, res) {
+    const result = limiter.check(getClientIp(req))
+    if (result.ok) return true
+    res.setHeader('Retry-After', String(result.retryAfterSec))
+    sendJson(res, 429, { error: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.' })
+    return false
+  }
 
   let cleanupTimer = null
   if (shouldEnableCleanup && !records) {
@@ -238,6 +253,7 @@ export function createPhotoboothServer(options = {}) {
       // PUT /api/uploads/:token
       const uploadPutMatch = pathname.match(/^\/api\/uploads\/([^/]+)$/)
       if (uploadPutMatch && req.method === 'PUT') {
+        if (!enforceRateLimit(uploadWriteLimiter, req, res)) return
         const handled = await storage.handleLocalUpload(uploadPutMatch[1], req, res)
         if (handled) return
       }
@@ -251,6 +267,7 @@ export function createPhotoboothServer(options = {}) {
 
       // POST /api/sessions -> create draft + upload URLs
       if (pathname === '/api/sessions' && req.method === 'POST') {
+        if (!enforceRateLimit(sessionCreateLimiter, req, res)) return
         const body = await readJsonBody(req)
         const draft = await store.createDraftSession(body)
         return sendJson(res, 201, { id: draft.id, uploadUrls: draft.uploadUrls })
@@ -259,6 +276,7 @@ export function createPhotoboothServer(options = {}) {
       // POST /api/sessions/:id/publish -> finalize A's uploads
       const publishMatch = pathname.match(/^\/api\/sessions\/([a-z0-9]+)\/publish$/)
       if (publishMatch && req.method === 'POST') {
+        if (!enforceRateLimit(uploadWriteLimiter, req, res)) return
         const body = await readJsonBody(req)
         const session = await store.finalizeSessionA(publishMatch[1], body.cells)
         return sendJson(res, 200, { id: session.id, status: session.status })
@@ -267,6 +285,7 @@ export function createPhotoboothServer(options = {}) {
       // POST /api/sessions/:id/b-uploads -> allocate upload URLs for B
       const bUploadMatch = pathname.match(/^\/api\/sessions\/([a-z0-9]+)\/b-uploads$/)
       if (bUploadMatch && req.method === 'POST') {
+        if (!enforceRateLimit(sessionCreateLimiter, req, res)) return
         const body = await readJsonBody(req)
         const result = await store.requestUploadUrlsB(bUploadMatch[1], body.contentType)
         return sendJson(res, 200, result)
@@ -275,6 +294,7 @@ export function createPhotoboothServer(options = {}) {
       // POST /api/sessions/:id/complete -> atomic completion or fork
       const completeMatch = pathname.match(/^\/api\/sessions\/([a-z0-9]+)\/complete$/)
       if (completeMatch && req.method === 'POST') {
+        if (!enforceRateLimit(uploadWriteLimiter, req, res)) return
         const body = await readJsonBody(req)
         const result = await store.completeSessionB(completeMatch[1], body.cells)
         if (!result.forked) {
@@ -309,7 +329,9 @@ export function createPhotoboothServer(options = {}) {
     }
   })
 
-  const socketBundle = shouldAttachSocket ? attachSocketServer(httpServer, { redis }) : null
+  const socketBundle = shouldAttachSocket
+    ? attachSocketServer(httpServer, { redis, rateLimits: options.rateLimits?.socket })
+    : null
   if (socketBundle) {
     notifyRelayCompleted = socketBundle.notifyRelayCompleted
   }

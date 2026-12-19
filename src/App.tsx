@@ -1,17 +1,28 @@
 import { Images } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from './components/Footer'
+import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { countSavedStrips, HISTORY_CHANGED_EVENT } from './lib/savedHistory'
-import Booth from './pages/Booth'
-import Editor from './pages/Editor'
-import History from './pages/History'
 import Home from './pages/Home'
-import Join from './pages/Join'
-import LiveBooth from './pages/LiveBooth'
-import Setup from './pages/Setup'
-import Share from './pages/Share'
-import Upload from './pages/Upload'
+
+const Setup = lazy(() => import('./pages/Setup'))
+const Upload = lazy(() => import('./pages/Upload'))
+const Booth = lazy(() => import('./pages/Booth'))
+const LiveBooth = lazy(() => import('./pages/LiveBooth'))
+const Editor = lazy(() => import('./pages/Editor'))
+const History = lazy(() => import('./pages/History'))
+const Share = lazy(() => import('./pages/Share'))
+const Join = lazy(() => import('./pages/Join'))
+
+function PageLoadingFallback() {
+  return (
+    <section className="mx-auto max-w-5xl space-y-4 py-6" aria-label="Đang tải trang">
+      <div className="h-9 w-56 animate-pulse rounded-xl bg-white/15" />
+      <div className="h-72 animate-pulse rounded-2xl bg-white/15" />
+    </section>
+  )
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -109,17 +120,21 @@ export default function App() {
         <TopBar />
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-3.5 py-3.5 sm:px-5 md:px-6 md:py-5 lg:py-6">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/setup" element={<Setup />} />
-            <Route path="/upload" element={<Upload />} />
-            <Route path="/booth" element={<Booth />} />
-            <Route path="/live/:roomId?" element={<LiveBooth />} />
-            <Route path="/edit" element={<Editor />} />
-            <Route path="/history" element={<History />} />
-            <Route path="/share/:id" element={<Share />} />
-            <Route path="/join/:id" element={<Join />} />
-          </Routes>
+          <RouteErrorBoundary>
+            <Suspense fallback={<PageLoadingFallback />}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/setup" element={<Setup />} />
+                <Route path="/upload" element={<Upload />} />
+                <Route path="/booth" element={<Booth />} />
+                <Route path="/live/:roomId?" element={<LiveBooth />} />
+                <Route path="/edit" element={<Editor />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/share/:id" element={<Share />} />
+                <Route path="/join/:id" element={<Join />} />
+              </Routes>
+            </Suspense>
+          </RouteErrorBoundary>
         </main>
 
         <Footer />

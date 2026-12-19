@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react'
 import { useRef, type RefObject } from 'react'
-import type { FrameTheme } from '../../lib/frames'
+import { getFrameThumbUrl, type FrameTheme } from '../../lib/frames'
 import { FOOTER, type Layout } from '../../lib/layouts'
 
 interface FramePickerSectionsProps {
@@ -194,8 +194,15 @@ export function FramePickerSections({
                   <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-[#DFD0BC]/70 p-1.5">
                     {t.overlayUrl && (
                       <img
-                        src={t.overlayUrl}
+                        src={getFrameThumbUrl(t)}
                         alt={t.label}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          if (t.overlayUrl && !e.currentTarget.src.endsWith(t.overlayUrl)) {
+                            e.currentTarget.src = t.overlayUrl
+                          }
+                        }}
                         className="h-full w-auto max-w-full object-contain"
                       />
                     )}
