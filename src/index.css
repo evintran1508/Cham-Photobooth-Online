@@ -381,3 +381,109 @@ main > section:has(> .mobile-capture-room) {
 .font-editorial {
   font-family: var(--editorial);
 }
+
+/* Intermittent running-border button for Kho ảnh 3D */
+@keyframes gallery3d-border-run {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+    opacity: 0;
+  }
+  7% {
+    transform: translate(-50%, -50%) rotate(30deg);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(-50%, -50%) rotate(330deg);
+    opacity: 1;
+  }
+  63% {
+    transform: translate(-50%, -50%) rotate(360deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.btn-gallery-3d {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 9999px;
+  padding: 1.5px;
+  background: rgba(241, 230, 214, 0.24);
+  transition: box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.btn-gallery-3d:hover {
+  box-shadow: 0 0 18px -4px rgba(255, 200, 61, 0.55);
+}
+
+.btn-gallery-3d::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 265deg,
+    rgba(255, 200, 61, 0.25) 292deg,
+    #FFC83D 336deg,
+    #FFF7DF 353deg,
+    transparent 360deg
+  );
+  animation: gallery3d-border-run 3.6s linear infinite;
+}
+
+.btn-gallery-3d-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  background: #331C14;
+  color: #F1E6D6;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.btn-gallery-3d:hover .btn-gallery-3d-inner {
+  background: #44261B;
+}
+
+.btn-gallery-3d[data-active='true'] .btn-gallery-3d-inner {
+  background: #FFC83D;
+  color: #3B2218;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-gallery-3d {
+    background: rgba(255, 200, 61, 0.65);
+  }
+  .btn-gallery-3d::before {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Full-viewport shell for 3D gallery */
+.app-shell:has(.gallery-3d-shell) {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-shell:has(.gallery-3d-shell) > :is(header, footer) {
+  display: none;
+}
+
+.app-shell:has(.gallery-3d-shell) > main {
+  max-width: none;
+  padding: 0;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}

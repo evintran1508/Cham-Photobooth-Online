@@ -57,7 +57,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="flex items-center gap-5 text-xs font-bold text-[#F1E6D6] sm:pt-1">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-bold text-[#F1E6D6] sm:pt-1">
             <Link to="/" className="transition hover:text-[#FFC83D]">
               Trang chủ
             </Link>

@@ -640,6 +640,7 @@ export default function LiveBooth() {
         <LiveEditorStage
           layout={layout}
           photos={orderedPhotos}
+          motionClips={live.motionClips}
           role={live.role}
           editorRole={live.editorRole}
           localVideoRef={localVideoRef}

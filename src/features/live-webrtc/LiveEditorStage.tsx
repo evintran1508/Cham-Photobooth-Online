@@ -22,6 +22,7 @@ import {
   getSpecialFramesForLayout,
 } from '../../lib/frames'
 import { cellCount, FOOTER, type Layout, PAD } from '../../lib/layouts'
+import { getNextDefaultPhotoTitle } from '../../lib/savedHistory'
 import { DEFAULT_STRIP_CAPTION } from '../../lib/stripCaption'
 import { useStripBrand } from '../../lib/useStripBrand'
 import { unlockAudio } from '../../lib/sound'
@@ -32,6 +33,7 @@ import type { EditorDraft, EditorRole, FinalExportPayload, LiveRole } from './us
 interface LiveEditorStageProps {
   layout: Layout
   photos: string[]
+  motionClips?: Record<number, string[]>
   role: LiveRole | null
   editorRole: EditorRole
   localVideoRef: React.RefObject<HTMLVideoElement | null>
@@ -81,6 +83,7 @@ function MiniRemoteMedia({ stream, mirror }: { stream: MediaStream; mirror: bool
 export function LiveEditorStage({
   layout,
   photos,
+  motionClips,
   role,
   editorRole,
   localVideoRef,
@@ -112,6 +115,9 @@ export function LiveEditorStage({
 
   const [localOrder, setLocalOrder] = useState<number[]>(() => photos.map((_, i) => i))
   const [localDecorSeed, setLocalDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
+  const [localPhotoTitle, setLocalPhotoTitle] = useState('')
+  const [defaultPhotoTitle, setDefaultPhotoTitle] = useState('Chạm Photobooth #1')
+  const [sessionRecordId, setSessionRecordId] = useState<string | null>(null)
   const [localStrokes, setLocalStrokes] = useState<DoodleStroke[]>([])
   const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null)
   const [drawingMode, setDrawingMode] = useState(false)
@@ -160,12 +166,23 @@ export function LiveEditorStage({
     document.fonts?.load('800 32px "Be Vietnam Pro"').then(() => stageRef.current?.batchDraw())
   }, [])
 
+  useEffect(() => {
+    let alive = true
+    getNextDefaultPhotoTitle().then((next) => {
+      if (alive) setDefaultPhotoTitle(next)
+    })
+    return () => {
+      alive = false
+    }
+  }, [finalExport])
+
   const pushDraft = (next: Partial<EditorDraft>) => {
     onSyncDraft({
       frameId: next.frameId ?? frameId,
       filterId: next.filterId ?? filterId,
       filterIntensity: next.filterIntensity ?? filterIntensity,
       caption: DEFAULT_STRIP_CAPTION,
+      photoTitle: 'photoTitle' in next ? next.photoTitle : localPhotoTitle.trim() || undefined,
       order: next.order ?? localOrder,
       decorSeed: next.decorSeed ?? localDecorSeed,
       strokes: next.strokes ?? localStrokes,
@@ -291,7 +308,10 @@ export function LiveEditorStage({
           {canEdit && (
             <button
               type="button"
-              onClick={onReturnToBooth}
+              onClick={() => {
+                setSessionRecordId(null)
+                onReturnToBooth()
+              }}
               aria-label="Chụp tiếp / Chụp lại"
               title="Chụp tiếp / Chụp lại"
               className="inline-flex size-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#3B2218] text-xs font-semibold text-[#F1E6D6] transition hover:bg-[#4B2C1F] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
@@ -467,7 +487,29 @@ export function LiveEditorStage({
               }}
             />
 
-            <div className="border-t border-[#3B2218]/12 pt-5">
+            <div className="space-y-4 border-t border-[#3B2218]/12 pt-5">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="live-editor-photo-title"
+                  className="block text-xs font-bold tracking-wide text-[#2B1810]"
+                >
+                  Tên bộ ảnh
+                </label>
+                <input
+                  id="live-editor-photo-title"
+                  type="text"
+                  value={localPhotoTitle}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setLocalPhotoTitle(value)
+                    pushDraft({ photoTitle: value.trim() || undefined })
+                  }}
+                  placeholder={defaultPhotoTitle}
+                  maxLength={60}
+                  className="w-full rounded-xl bg-[#FAF5ED] px-3.5 py-2.5 text-sm font-medium text-[#2B1810] ring-1 ring-[#3B2218]/15 placeholder:text-[#63483B]/65"
+                />
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
@@ -478,6 +520,7 @@ export function LiveEditorStage({
                     filterId: activeFilterId,
                     filterIntensity: activeFilterIntensity,
                     caption: DEFAULT_STRIP_CAPTION,
+                    photoTitle: localPhotoTitle.trim() || undefined,
                     order: localOrder,
                     decorSeed: localDecorSeed,
                     dateText,
@@ -502,6 +545,12 @@ export function LiveEditorStage({
               Mọi thay đổi khung, bộ lọc màu và nét ký tay của {assignedEditorLabel} sẽ cập nhật
               ngay bên trái. Khi hoàn tất, khe máy in sẽ nhả ảnh để bạn tải về trực tiếp.
             </p>
+            {editorDraft?.photoTitle && (
+              <div className="rounded-xl bg-[#FAF5ED] px-3.5 py-2.5 text-xs ring-1 ring-[#3B2218]/12">
+                <span className="font-semibold text-[#63483B]">Tên bộ ảnh: </span>
+                <span className="font-bold text-[#2B1810]">{editorDraft.photoTitle}</span>
+              </div>
+            )}
           </aside>
         )}
       </div>
@@ -520,6 +569,10 @@ export function LiveEditorStage({
             decorSeed: finalExport.decorSeed ?? activeDecorSeed,
             strokes: finalExport.strokes ?? activeStrokes,
           }}
+          photoTitle={finalExport.photoTitle}
+          motionClips={motionClips}
+          existingRecordId={sessionRecordId}
+          onSavedRecord={setSessionRecordId}
           onClose={onClearFinalExport}
         />
       )}

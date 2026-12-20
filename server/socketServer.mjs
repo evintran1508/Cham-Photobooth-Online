@@ -304,7 +304,7 @@ export function attachSocketServer(httpServer, options = {}) {
 
     socket.on(
       'live:editor-sync',
-      ({ roomId, frameId, filterId, filterIntensity, caption, order, decorSeed, strokes }) => {
+      ({ roomId, frameId, filterId, filterIntensity, caption, photoTitle, order, decorSeed, strokes }) => {
         const code = joinedRoom(roomId)
         if (!code) return
         socket.to(`live:${code}`).emit('live:editor-synced', {
@@ -312,6 +312,7 @@ export function attachSocketServer(httpServer, options = {}) {
           filterId,
           filterIntensity,
           caption,
+          photoTitle: typeof photoTitle === 'string' ? photoTitle.slice(0, 80) : undefined,
           order,
           decorSeed,
           strokes: Array.isArray(strokes) ? strokes.slice(0, 40) : undefined,
@@ -327,6 +328,7 @@ export function attachSocketServer(httpServer, options = {}) {
         filterId,
         filterIntensity,
         caption,
+        photoTitle,
         order,
         decorSeed,
         dateText,
@@ -339,6 +341,7 @@ export function attachSocketServer(httpServer, options = {}) {
           filterId,
           filterIntensity,
           caption,
+          photoTitle: typeof photoTitle === 'string' ? photoTitle.slice(0, 80) : undefined,
           order,
           decorSeed,
           dateText,

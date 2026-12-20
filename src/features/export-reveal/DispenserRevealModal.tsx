@@ -15,13 +15,14 @@ import { useNavigate } from 'react-router-dom'
 import { CopyTextButton } from '../../components/CopyTextButton'
 import { PhotoDownloads } from '../../components/PhotoDownloads'
 import { PhotoViewer } from '../../components/PhotoViewer'
+import { VideoPreviewDialog } from '../../components/VideoPreviewDialog'
 import { createQrExport } from '../../lib/api'
+import { renderBtsVideoBlob, supportsBtsVideoExport } from '../../lib/btsVideo'
 import {
   copyPngBlobToClipboard,
   supportsClipboardImageWrite,
-  triggerBlobDownload,
 } from '../../lib/photoDownload'
-import { saveStripRecord } from '../../lib/savedHistory'
+import { saveStripRecord, updateSavedStripMedia } from '../../lib/savedHistory'
 import {
   loadChamLogo,
   renderSocialCardCanvas,
@@ -38,13 +39,19 @@ import { useBooth } from '../../store'
 
 interface DispenserRevealModalProps {
   renderInput: RenderStripInput
+  photoTitle?: string
   motionClips?: Record<number, string[]>
+  existingRecordId?: string | null
+  onSavedRecord?: (id: string) => void
   onClose: () => void
 }
 
 export function DispenserRevealModal({
   renderInput,
+  photoTitle,
   motionClips,
+  existingRecordId,
+  onSavedRecord,
   onClose,
 }: DispenserRevealModalProps) {
   const nav = useNavigate()
@@ -68,14 +75,22 @@ export function DispenserRevealModal({
   const [videoState, setVideoState] = useState<'idle' | 'rendering' | 'ready' | 'error'>('idle')
   const [videoProgress, setVideoProgress] = useState(0)
   const [videoResult, setVideoResult] = useState<{ blob: Blob; ext: 'mp4' | 'webm' } | null>(null)
+  const [videoOpen, setVideoOpen] = useState(false)
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState('')
+  const videoUrlRef = useRef<string | null>(null)
 
   const [qrState, setQrState] = useState<'idle' | 'uploading' | 'ready' | 'error'>('idle')
-  const [qrData, setQrData] = useState<{ url: string; qrImage: string } | null>(null)
+  const [qrData, setQrData] = useState<{ url: string; qrImage: string; hasVideo: boolean } | null>(null)
   const qrDialogRef = useRef<HTMLDialogElement>(null)
 
   const stripCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const renderInputRef = useRef(renderInput)
   const savedRef = useRef(false)
+  const savedRecordIdRef = useRef<string | null>(existingRecordId ?? null)
+  const videoResultRef = useRef<{ blob: Blob; ext: 'mp4' | 'webm' } | null>(null)
+  const videoPromiseRef = useRef<Promise<{ blob: Blob; ext: 'mp4' | 'webm' } | null> | null>(null)
+  const autoVideoStartedRef = useRef(false)
+  const mountedRef = useRef(true)
   const soundRef = useRef(soundEnabled)
   const dispenseTimerRef = useRef(0)
   const prefersReducedMotion =
@@ -85,11 +100,26 @@ export function DispenserRevealModal({
   const hasMotionFrames =
     Boolean(motionClips) &&
     Object.values(motionClips ?? {}).some((frames) => Array.isArray(frames) && frames.length >= 2)
-  const canExportVideo =
-    hasMotionFrames &&
-    typeof MediaRecorder !== 'undefined' &&
-    typeof HTMLCanvasElement !== 'undefined' &&
-    typeof HTMLCanvasElement.prototype.captureStream === 'function'
+  const canExportVideo = hasMotionFrames && supportsBtsVideoExport()
+
+  const revokeVideoPreviewUrl = useCallback(() => {
+    if (videoUrlRef.current) {
+      URL.revokeObjectURL(videoUrlRef.current)
+      videoUrlRef.current = null
+    }
+    setVideoPreviewUrl('')
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (videoUrlRef.current) {
+        URL.revokeObjectURL(videoUrlRef.current)
+        videoUrlRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     soundRef.current = soundEnabled
@@ -107,11 +137,11 @@ export function DispenserRevealModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !viewerOpen && qrState !== 'ready') onClose()
+      if (e.key === 'Escape' && !viewerOpen && !videoOpen && qrState !== 'ready') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, qrState, viewerOpen])
+  }, [onClose, qrState, videoOpen, viewerOpen])
 
   useEffect(() => {
     let alive = true
@@ -203,23 +233,51 @@ export function DispenserRevealModal({
       setErr('')
       try {
         const meta = renderInputRef.current
-        await saveStripRecord({
+        const videoSnapshot = videoResultRef.current
+        const patch = {
           layoutId: meta.layout.id,
           frameId: meta.frame.id,
           filterId: meta.filter.id,
           caption: meta.caption,
+          title: photoTitle?.trim() || undefined,
           dateText: meta.dateText,
           stripBlob: targetStripBlob,
           cellBlobs: targetCellBlobs,
-        })
-        setSaveState('saved')
+          videoBlob: videoSnapshot?.blob,
+          videoExt: videoSnapshot?.ext,
+        }
+
+        let recordId = savedRecordIdRef.current
+        if (recordId) {
+          const updated = await updateSavedStripMedia(recordId, patch)
+          if (!updated) recordId = null
+        }
+        if (!recordId) {
+          const saved = await saveStripRecord(patch)
+          recordId = saved.id
+        }
+
+        savedRecordIdRef.current = recordId
+        onSavedRecord?.(recordId)
+
+        // Close the race window if BTS video finished while the strip save was in flight
+        if (!videoSnapshot && videoResultRef.current) {
+          void updateSavedStripMedia(recordId, {
+            videoBlob: videoResultRef.current.blob,
+            videoExt: videoResultRef.current.ext,
+          }).catch(() => {})
+        }
+
+        if (mountedRef.current) setSaveState('saved')
       } catch {
         savedRef.current = false
-        setSaveState('idle')
-        setErr('Không lưu được vào Kho ảnh. Nhấn Lưu vào Kho ảnh để thử lại.')
+        if (mountedRef.current) {
+          setSaveState('idle')
+          setErr('Không lưu được vào Kho ảnh. Nhấn Lưu vào Kho ảnh để thử lại.')
+        }
       }
     },
-    [],
+    [onSavedRecord, photoTitle],
   )
 
   useEffect(() => {
@@ -261,42 +319,132 @@ export function DispenserRevealModal({
     }
   }
 
-  const handleExportVideo = async () => {
-    if (!motionClips) return
-    if (videoResult) {
-      triggerBlobDownload(videoResult.blob, `${filename}-bts.${videoResult.ext}`)
+  const openVideoPreview = useCallback(
+    (res: { blob: Blob; ext: 'mp4' | 'webm' }) => {
+      revokeVideoPreviewUrl()
+      const nextUrl = URL.createObjectURL(res.blob)
+      videoUrlRef.current = nextUrl
+      setVideoPreviewUrl(nextUrl)
+      setVideoOpen(true)
+    },
+    [revokeVideoPreviewUrl],
+  )
+
+  const closeVideoPreview = useCallback(() => {
+    setVideoOpen(false)
+    revokeVideoPreviewUrl()
+  }, [revokeVideoPreviewUrl])
+
+  const generateVideoBlob = useCallback(
+    async (options: { silent?: boolean; openPreview?: boolean } = {}) => {
+      if (!hasMotionFrames || !motionClips) return null
+      if (videoResultRef.current) {
+        if (options.openPreview && mountedRef.current) {
+          openVideoPreview(videoResultRef.current)
+        }
+        return videoResultRef.current
+      }
+      if (videoPromiseRef.current) {
+        const existing = await videoPromiseRef.current
+        if (existing && options.openPreview && mountedRef.current) {
+          openVideoPreview(existing)
+        }
+        return existing
+      }
+
+      if (!options.silent && mountedRef.current) setErr('')
+      if (mountedRef.current) {
+        setVideoState('rendering')
+        setVideoProgress(0)
+      }
+
+      const task = (async () => {
+        try {
+          const res = await renderBtsVideoBlob(renderInputRef.current, motionClips, (pct) => {
+            if (mountedRef.current) setVideoProgress(pct)
+          })
+          // Always persist rendered BTS video to IndexedDB even if modal closed early
+          videoResultRef.current = res
+          if (savedRecordIdRef.current) {
+            void updateSavedStripMedia(savedRecordIdRef.current, {
+              videoBlob: res.blob,
+              videoExt: res.ext,
+            }).catch(() => {})
+          }
+          if (mountedRef.current) {
+            setVideoResult(res)
+            setVideoState('ready')
+            // Invalidate any QR cached earlier before the BTS video finished rendering
+            setQrData((prev) => (prev && !prev.hasVideo ? null : prev))
+            if (options.openPreview) {
+              openVideoPreview(res)
+            }
+          }
+          return res
+        } catch {
+          if (mountedRef.current) {
+            setVideoState(options.silent ? 'idle' : 'error')
+            if (!options.silent) {
+              setErr('Không tạo được video hậu trường trên trình duyệt này.')
+            }
+          }
+          return null
+        } finally {
+          videoPromiseRef.current = null
+        }
+      })()
+
+      videoPromiseRef.current = task
+      return task
+    },
+    [hasMotionFrames, motionClips, openVideoPreview],
+  )
+
+  useEffect(() => {
+    if (
+      !canExportVideo ||
+      autoVideoStartedRef.current ||
+      videoResultRef.current ||
+      !stripBlob ||
+      !cellBlobs ||
+      (autoSave && saveState === 'idle') ||
+      (autoSave && saveState === 'saving')
+    ) {
       return
     }
-    setErr('')
-    setVideoState('rendering')
-    setVideoProgress(0)
-    try {
-      const { renderBtsVideoBlob } = await import('../../lib/btsVideo')
-      const res = await renderBtsVideoBlob(renderInputRef.current, motionClips, setVideoProgress)
-      setVideoResult(res)
-      setVideoState('ready')
-      triggerBlobDownload(res.blob, `${filename}-bts.${res.ext}`)
-    } catch {
-      setVideoState('error')
-      setErr('Không tạo được video hậu trường trên trình duyệt này.')
+    autoVideoStartedRef.current = true
+    const timer = window.setTimeout(() => {
+      void generateVideoBlob({ silent: true, openPreview: false })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [autoSave, canExportVideo, cellBlobs, generateVideoBlob, saveState, stripBlob])
+
+  const handleExportVideo = async () => {
+    if (videoResultRef.current) {
+      openVideoPreview(videoResultRef.current)
+      return
     }
+    await generateVideoBlob({ silent: false, openPreview: true })
   }
 
   const handleShareQr = async () => {
     if (!activeBlob) return
-    if (qrData) {
+    const currentVideo = videoResultRef.current ?? videoResult
+    if (qrData && (!currentVideo || qrData.hasVideo)) {
       setQrState('ready')
       return
     }
     setErr('')
     setQrState('uploading')
     try {
-      const exported = await createQrExport(activeBlob, videoResult)
+      const exported = await createQrExport(activeBlob, currentVideo)
       const { toDataURL } = await import('qrcode')
       const qrImage = await toDataURL(exported.url, { width: 360, margin: 4 })
-      setQrData({ url: exported.url, qrImage })
+      if (!mountedRef.current) return
+      setQrData({ url: exported.url, qrImage, hasVideo: Boolean(currentVideo) })
       setQrState('ready')
     } catch {
+      if (!mountedRef.current) return
       setQrState('error')
       setErr('Chưa tạo được mã QR tải ảnh. Hãy thử lại hoặc dùng nút Tải Ảnh.')
     }
@@ -447,19 +595,23 @@ export function DispenserRevealModal({
                   onClick={() => void handleExportVideo()}
                   aria-label={
                     videoState === 'rendering'
-                      ? `Đang dựng video ${videoProgress}%`
+                      ? `Đang dựng video hậu trường ${videoProgress}%`
                       : videoResult
-                        ? 'Tải lại video hậu trường'
+                        ? 'Video hậu trường đã sẵn sàng · Xem video'
                         : 'Video hậu trường'
                   }
                   title={
                     videoState === 'rendering'
-                      ? `Đang dựng video ${videoProgress}%`
+                      ? `Đang dựng video hậu trường ${videoProgress}%`
                       : videoResult
-                        ? 'Tải lại video hậu trường'
+                        ? 'Video hậu trường đã sẵn sàng · Xem video'
                         : 'Video hậu trường'
                   }
-                  className="grid size-10 place-items-center rounded-full bg-black/40 text-[#FFC83D] ring-1 ring-white/20 transition hover:bg-black/65 hover:ring-[#FFC83D]/50 disabled:opacity-60"
+                  className={`grid size-10 place-items-center rounded-full text-[#FFC83D] ring-1 transition disabled:opacity-60 ${
+                    videoResult
+                      ? 'bg-[#FFC83D]/20 ring-[#FFC83D]/60 hover:bg-[#FFC83D]/30'
+                      : 'bg-black/40 ring-white/20 hover:bg-black/65 hover:ring-[#FFC83D]/50'
+                  }`}
                 >
                   {videoState === 'rendering' ? (
                     <span className="text-[10px] font-bold tabular-nums">{videoProgress}%</span>
@@ -548,7 +700,11 @@ export function DispenserRevealModal({
                     key={opt.id}
                     type="button"
                     aria-pressed={exportFormat === opt.id}
-                    onClick={() => setExportFormat(opt.id)}
+                    onClick={() => {
+                      setExportFormat(opt.id)
+                      setQrData(null)
+                      setQrState('idle')
+                    }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                       exportFormat === opt.id
                         ? 'bg-[#F1E6D6] text-[#2B1810] shadow-xs'
@@ -587,7 +743,11 @@ export function DispenserRevealModal({
                       key={bg.id}
                       type="button"
                       aria-pressed={socialBackdrop === bg.id}
-                      onClick={() => setSocialBackdrop(bg.id)}
+                      onClick={() => {
+                        setSocialBackdrop(bg.id)
+                        setQrData(null)
+                        setQrState('idle')
+                      }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
                         socialBackdrop === bg.id
                           ? 'bg-white/20 text-white ring-1 ring-white/35'
@@ -648,9 +808,25 @@ export function DispenserRevealModal({
                     type="button"
                     disabled={videoState === 'rendering'}
                     onClick={() => void handleExportVideo()}
-                    aria-label="Video hậu trường"
-                    title="Video hậu trường"
-                    className="grid size-10 place-items-center rounded-full bg-black/40 text-[#FFC83D] ring-1 ring-white/20 transition hover:bg-black/65 disabled:opacity-60"
+                    aria-label={
+                      videoState === 'rendering'
+                        ? `Đang dựng video hậu trường ${videoProgress}%`
+                        : videoResult
+                          ? 'Video hậu trường đã sẵn sàng · Xem video'
+                          : 'Video hậu trường'
+                    }
+                    title={
+                      videoState === 'rendering'
+                        ? `Đang dựng video hậu trường ${videoProgress}%`
+                        : videoResult
+                          ? 'Video hậu trường đã sẵn sàng · Xem video'
+                          : 'Video hậu trường'
+                    }
+                    className={`grid size-10 place-items-center rounded-full text-[#FFC83D] ring-1 transition disabled:opacity-60 ${
+                      videoResult
+                        ? 'bg-[#FFC83D]/20 ring-[#FFC83D]/60 hover:bg-[#FFC83D]/30'
+                        : 'bg-black/40 ring-white/20 hover:bg-black/65'
+                    }`}
                   >
                     {videoState === 'rendering' ? (
                       <span className="text-[10px] font-bold tabular-nums">{videoProgress}%</span>
@@ -749,7 +925,7 @@ export function DispenserRevealModal({
               className="mx-auto aspect-square w-52 rounded-xl bg-white p-1"
             />
             <p className="text-xs text-[#63483B]">
-              Link hết hạn tự động sau 24 giờ{videoResult ? ' · Đã kèm video hậu trường' : ''}.
+              Link hết hạn tự động sau 24 giờ{qrData.hasVideo ? ' · Đã kèm video hậu trường' : ''}.
             </p>
             <div className="flex items-center gap-2 rounded-xl bg-[#FAF5ED] p-2.5 ring-1 ring-[#3B2218]/12">
               <p className="min-w-0 flex-1 select-all break-all font-mono text-[11px]">{qrData.url}</p>
@@ -761,6 +937,19 @@ export function DispenserRevealModal({
             </div>
           </div>
         </dialog>
+      )}
+
+      {/* In-page BTS Video Preview Dialog */}
+      {videoResult && videoPreviewUrl && (
+        <VideoPreviewDialog
+          open={videoOpen}
+          title={photoTitle?.trim() || 'Video hậu trường'}
+          url={videoPreviewUrl}
+          blob={videoResult.blob}
+          ext={videoResult.ext}
+          filename={`${filename}-bts.${videoResult.ext}`}
+          onClose={closeVideoPreview}
+        />
       )}
     </div>
   )

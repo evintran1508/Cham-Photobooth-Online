@@ -64,6 +64,40 @@ interface ShotPreview {
   frame: string
 }
 
+function captureLiveBtsFrame(
+  localVideo: HTMLVideoElement | null,
+  remoteVideo: HTMLVideoElement | null,
+  aspect: number,
+  split: boolean,
+  ownsStep: boolean,
+  isHost: boolean,
+  mirrorLocal: boolean,
+  mirrorPeer: boolean,
+): string | null {
+  if (!split) {
+    const src = ownsStep ? localVideo : remoteVideo
+    const mirror = ownsStep ? mirrorLocal : mirrorPeer
+    const c = readCanvas(src, aspect, 420, mirror)
+    return c ? c.toDataURL('image/jpeg', 0.6) : null
+  }
+  const halfAspect = Math.max(0.25, aspect / 2)
+  const hostVid = isHost ? localVideo : remoteVideo
+  const guestVid = isHost ? remoteVideo : localVideo
+  const hostMirror = isHost ? mirrorLocal : mirrorPeer
+  const guestMirror = isHost ? mirrorPeer : mirrorLocal
+  const left = readCanvas(hostVid, halfAspect, 210, hostMirror)
+  const right = readCanvas(guestVid, halfAspect, 210, guestMirror)
+  if (!left || !right) return null
+  const out = document.createElement('canvas')
+  out.width = 420
+  out.height = Math.max(1, Math.round(420 / aspect))
+  const ctx = out.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(left, 0, 0, out.width / 2, out.height)
+  ctx.drawImage(right, out.width / 2, 0, out.width / 2, out.height)
+  return out.toDataURL('image/jpeg', 0.6)
+}
+
 function thumbnail(canvas: HTMLCanvasElement) {
   const small = document.createElement('canvas')
   small.width = 320
@@ -102,6 +136,8 @@ export function useLiveCapture({
   const localShot = useRef<{ roomId: string; captureId: string; cellIndex: number; jpeg: ArrayBuffer } | null>(null)
   const [composed, setComposed] = useState<Record<number, { photo: Photo; url: string }>>({})
   const compositionCache = useRef(new WeakMap<Record<LiveRole, string>, Map<number, Promise<string>>>())
+  const motionClipsRef = useRef<Record<number, string[]>>({})
+  const [motionClips, setMotionClips] = useState<Record<number, string[]>>({})
 
   const showFrame = useCallback((packet: ShotPreview, exact = true) => {
     const step = stateRef.current.step
@@ -126,6 +162,8 @@ export function useLiveCapture({
     stateRef.current = emptyState
     actionRef.current = null
     localShot.current = null
+    motionClipsRef.current = {}
+    setMotionClips({})
     window.clearTimeout(flashTimer.current)
     setState(emptyState)
     setCountVal(0)
@@ -231,6 +269,26 @@ export function useLiveCapture({
     let encoding = false
     let accepted = false
     let stopped = false
+    const stepRing: string[] = []
+    let lastSample = 0
+
+    function sampleBts(nowMs: number, force = false) {
+      if (!force && nowMs - lastSample < 170) return
+      lastSample = nowMs
+      const frame = captureLiveBtsFrame(
+        localVideo.current,
+        remoteVideo.current,
+        aspect,
+        Boolean(split),
+        ownsStep,
+        photographer === 'host',
+        mirrorLocal.current,
+        mirrorPeer.current,
+      )
+      if (!frame) return
+      stepRing.push(frame)
+      if (stepRing.length > 9) stepRing.shift()
+    }
 
     function tick() {
       const step = stateRef.current.step
@@ -244,10 +302,19 @@ export function useLiveCapture({
         setCountVal(count)
         if (count) playBeep(count === 1, sound.current)
       }
-      if (elapsed < 0) return
+      if (elapsed < 0) {
+        sampleBts(now)
+        return
+      }
 
       if (!shutter) {
         shutter = true
+        sampleBts(now, true)
+        if (stepRing.length > 0) {
+          const nextClips = { ...motionClipsRef.current, [step.cellIndex]: [...stepRing] }
+          motionClipsRef.current = nextClips
+          setMotionClips(nextClips)
+        }
         if (elapsed < 500) {
           setFlashCell(step.cellIndex)
           window.clearTimeout(flashTimer.current)
@@ -357,7 +424,7 @@ export function useLiveCapture({
   const activeCell = cellIndex ?? state.preferredCell ?? layout.cells.findIndex((_, index) => !state.photos[index])
 
   return {
-    reset, applyUpdate, receive, sync, shots, shooting: Boolean(state.step), busy, countVal, flashCell, status,
+    reset, applyUpdate, receive, sync, shots, motionClips, shooting: Boolean(state.step), busy, countVal, flashCell, status,
     showFrame, receiveOwn,
     revision: state.revision,
     activeCell: activeCell < 0 ? null : activeCell,

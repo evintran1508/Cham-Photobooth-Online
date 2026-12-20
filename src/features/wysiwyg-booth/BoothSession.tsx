@@ -168,6 +168,11 @@ export function BoothSession({
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [busy, takenCount])
 
+  // Reset rolling ring buffer whenever target cell or camera changes so clips never mix across cells
+  useEffect(() => {
+    ringBufferRef.current = []
+  }, [targetCell])
+
   // Lightweight rolling ring buffer for BTS moving photostrip video
   useEffect(() => {
     if (!cameraReady || cameraError || allDone) return
@@ -212,8 +217,10 @@ export function BoothSession({
         setFlash(true)
         playShutter(soundRef.current)
 
+        let cellClip: string[] | null = null
+        let cellAspect = layout.cells[cellIdx]?.aspect ?? 4 / 3
         if (localVideoRef.current) {
-          const cellAspect = layout.cells[cellIdx]?.aspect ?? 4 / 3
+          cellAspect = layout.cells[cellIdx]?.aspect ?? 4 / 3
           const snapped = captureVideoFrame(
             localVideoRef.current,
             cellAspect,
@@ -224,10 +231,21 @@ export function BoothSession({
           setShots({ ...updated })
 
           const thumb = captureSmallFrame(localVideoRef.current, cellAspect, mirrorLocal)
-          clipsRef.current[cellIdx] = [...ringBufferRef.current, ...(thumb ? [thumb] : [])]
+          cellClip = [...ringBufferRef.current, ...(thumb ? [thumb] : [])]
+          clipsRef.current[cellIdx] = cellClip
+          // Clear ring buffer so the next shot never inherits pre-shutter frames from this cell
+          ringBufferRef.current = []
         }
 
-        await wait(220)
+        await wait(120)
+        if (cellClip && cellClip.length < 2 && localVideoRef.current) {
+          const followUp = captureSmallFrame(localVideoRef.current, cellAspect, mirrorLocal)
+          if (followUp) {
+            cellClip.push(followUp)
+            clipsRef.current[cellIdx] = cellClip
+          }
+        }
+        await wait(100)
         setFlash(false)
         await wait(450)
       }

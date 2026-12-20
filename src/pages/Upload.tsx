@@ -356,7 +356,7 @@ export default function Upload() {
       </div>
 
       {/* 2. Left Upload Card + Right Large Frame Preview Card */}
-      <div className="grid gap-6 md:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] md:items-start lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-7">
+      <div className="grid gap-6 md:grid-cols-[minmax(320px,390px)_minmax(0,1fr)] md:items-start lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-8">
         {/* Left Card: Upload & Order Controls */}
         <aside className="silver-panel min-w-0 space-y-5 rounded-2xl p-4 sm:p-5">
           <div className="space-y-3">
@@ -456,67 +456,30 @@ export default function Upload() {
                 </button>
               </div>
 
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="grid grid-cols-4 gap-2.5">
                 {slots.map((photo, idx) => (
-                  <div
+                  <button
                     key={idx}
-                    className="flex w-[80px] shrink-0 flex-col gap-1.5 rounded-xl bg-[#FAF5ED] p-1.5 ring-1 ring-[#3B2218]/12"
+                    type="button"
+                    onClick={() => openSingleSlotPicker(idx)}
+                    aria-label={photo ? `Đổi ảnh ô ${idx + 1}` : `Chọn ảnh cho ô ${idx + 1}`}
+                    className="relative aspect-square w-full overflow-hidden rounded-xl bg-[#26150E] ring-1 ring-[#3B2218]/12 transition hover:ring-2 hover:ring-[#FFC83D]"
                   >
-                    <button
-                      type="button"
-                      onClick={() => openSingleSlotPicker(idx)}
-                      aria-label={photo ? `Đổi ảnh ô ${idx + 1}` : `Chọn ảnh cho ô ${idx + 1}`}
-                      className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#26150E]"
-                    >
-                      {photo ? (
-                        <img
-                          src={photo}
-                          alt={`Ô ${idx + 1}`}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="grid h-full w-full place-items-center text-[#FFC83D]">
-                          <ImagePlus className="h-4 w-4" />
-                        </span>
-                      )}
-                      <span className="absolute top-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#F1E6D6]">
-                        {idx + 1}
+                    {photo ? (
+                      <img
+                        src={photo}
+                        alt={`Ô ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="grid h-full w-full place-items-center text-[#FFC83D]">
+                        <ImagePlus className="h-4.5 w-4.5" />
                       </span>
-                    </button>
-
-                    <div className="grid grid-cols-3 gap-1">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => setSlots((prev) => swapSlots(prev, idx, idx - 1))}
-                        aria-label={`Chuyển ô ${idx + 1} sang trái`}
-                        title="Sang trái"
-                        className="grid h-6 place-items-center rounded bg-[#DFD0BC]/70 text-[#2B1810] transition hover:bg-[#FFC83D] disabled:opacity-35"
-                      >
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!photo}
-                        onClick={() => setSlots((prev) => clearSlot(prev, idx))}
-                        aria-label={`Xóa ô ${idx + 1}`}
-                        title="Xóa ô"
-                        className="grid h-6 place-items-center rounded bg-[#DFD0BC]/70 text-[#A62C1E] transition hover:bg-[#A62C1E] hover:text-white disabled:opacity-35"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === total - 1}
-                        onClick={() => setSlots((prev) => swapSlots(prev, idx, idx + 1))}
-                        aria-label={`Chuyển ô ${idx + 1} sang phải`}
-                        title="Sang phải"
-                        className="grid h-6 place-items-center rounded bg-[#DFD0BC]/70 text-[#2B1810] transition hover:bg-[#FFC83D] disabled:opacity-35"
-                      >
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                    )}
+                    <span className="absolute top-1.5 left-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums text-[#F1E6D6]">
+                      {idx + 1}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>

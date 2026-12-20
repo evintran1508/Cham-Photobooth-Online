@@ -30,6 +30,7 @@ export interface EditorDraft {
   filterId: string
   filterIntensity?: number
   caption: string
+  photoTitle?: string
   order: number[]
   decorSeed?: number
   strokes?: DoodleStroke[]
@@ -230,7 +231,7 @@ export function useLiveRoom({
   const layoutRef = useRef(getLayout(layoutId))
 
   const {
-    reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, receiveOwn, sync: syncCapture, shots, shooting,
+    reset: resetCapture, applyUpdate: applyCapture, receive: receiveCapture, receiveOwn, sync: syncCapture, shots, motionClips, shooting,
     busy: captureBusy, status: captureStatus, preview: capturePreview, showFrame,
     revision: captureRevision, activeCell, flashCell, countVal,
     cancelCapture, retakeCell, triggerCapture: triggerSyncCapture,
@@ -982,6 +983,7 @@ export function useLiveRoom({
     mirrorPeer,
     roomError,
     shots: visibleShots,
+    motionClips,
     activeCell,
     shooting,
     captureBusy: captureBusy || Boolean(optimisticSwap),

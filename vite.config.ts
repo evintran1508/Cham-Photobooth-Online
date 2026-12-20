@@ -15,6 +15,7 @@ export default defineConfig({
           groups: [
             { name: 'vendor-konva', test: /node_modules[\\/](konva|react-konva)[\\/]/ },
             { name: 'vendor-motion', test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/ },
+            { name: 'vendor-three', test: /node_modules[\\/]three[\\/]/ },
           ],
         },
       },

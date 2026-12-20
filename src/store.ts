@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import { normalizeCountdown } from './lib/countdown.mjs'
-import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from './lib/draftPhotos'
+import {
+  clearDraftPhotos,
+  loadDraftMotionClips,
+  loadDraftPhotos,
+  saveDraftMotionClips,
+  saveDraftPhotos,
+} from './lib/draftPhotos'
 import { cellCount, getLayout } from './lib/layouts'
 
 export type Mode = 'solo' | 'live' | 'relay' | 'upload'
@@ -64,6 +70,7 @@ export const alternate = (layoutId: string) =>
   Array.from({ length: cellCount(getLayout(layoutId)) }, (_, i) => i).filter((i) => i % 2 === 0)
 
 let draftVersion = 0
+let clipDraftVersion = 0
 const canUseIndexedDb = typeof window !== 'undefined' && 'indexedDB' in window
 
 interface BoothState {
@@ -137,6 +144,7 @@ export const useBooth = create<BoothState>((set) => {
       update((state) => {
         if (!options?.keepPhotos) {
           draftVersion++
+          clipDraftVersion++
           void clearDraftPhotos().catch(() => {})
         }
         return {
@@ -160,7 +168,11 @@ export const useBooth = create<BoothState>((set) => {
       void saveDraftPhotos(photos).catch(() => {})
       set({ photos, photosHydrated: true })
     },
-    setMotionClips: (motionClips) => set({ motionClips }),
+    setMotionClips: (motionClips) => {
+      clipDraftVersion++
+      void saveDraftMotionClips(motionClips).catch(() => {})
+      set({ motionClips })
+    },
     setSoundEnabled: (soundEnabled) => update(() => ({ soundEnabled })),
     setAutoSave: (autoSave) => update(() => ({ autoSave })),
     setPoseGuideEnabled: (poseGuideEnabled) => update(() => ({ poseGuideEnabled })),
@@ -169,12 +181,18 @@ export const useBooth = create<BoothState>((set) => {
 
 if (canUseIndexedDb) {
   const startVersion = draftVersion
-  loadDraftPhotos()
-    .then((loaded) => {
-      if (draftVersion !== startVersion) return
-      useBooth.setState(
-        loaded.length > 0 ? { photos: loaded, photosHydrated: true } : { photosHydrated: true },
-      )
+  const startClipVersion = clipDraftVersion
+  Promise.all([loadDraftPhotos(), loadDraftMotionClips().catch(() => ({}))])
+    .then(([loaded, loadedClips]) => {
+      const patch: Partial<BoothState> = {}
+      if (draftVersion === startVersion) {
+        patch.photosHydrated = true
+        if (loaded.length > 0) patch.photos = loaded
+      }
+      if (clipDraftVersion === startClipVersion && Object.keys(loadedClips).length > 0) {
+        patch.motionClips = loadedClips
+      }
+      if (Object.keys(patch).length > 0) useBooth.setState(patch)
     })
     .catch(() => {
       if (draftVersion === startVersion) {

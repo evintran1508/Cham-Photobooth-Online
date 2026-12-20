@@ -2,6 +2,7 @@ const DB_NAME = 'cham-photobooth-draft'
 const DB_VERSION = 1
 const STORE_NAME = 'drafts'
 const CURRENT_KEY = 'current'
+const CLIPS_KEY = 'current-clips'
 const LEGACY_KEYS = ['cham-photos-v1', 'snapora-photos-v1']
 
 type DraftEntry = Blob | string
@@ -12,7 +13,14 @@ interface DraftRecord {
   updatedAt: number
 }
 
+interface DraftClipsRecord {
+  id: string
+  clips: Record<number, DraftEntry[]>
+  updatedAt: number
+}
+
 const activeDraftUrls = new Set<string>()
+const activeClipUrls = new Set<string>()
 
 function hasIndexedDb(): boolean {
   return typeof window !== 'undefined' && 'indexedDB' in window
@@ -200,7 +208,110 @@ export async function loadDraftPhotos(): Promise<string[]> {
   return []
 }
 
+function revokeAllClipUrls(): void {
+  for (const url of activeClipUrls) {
+    URL.revokeObjectURL(url)
+  }
+  activeClipUrls.clear()
+}
+
+export async function saveDraftMotionClips(clips: Record<number, string[]>): Promise<void> {
+  if (!hasIndexedDb()) return
+  const keys = Object.keys(clips)
+  if (keys.length === 0) {
+    const db = await openDraftDb()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite')
+      tx.objectStore(STORE_NAME).delete(CLIPS_KEY)
+      tx.oncomplete = () => {
+        db.close()
+        resolve()
+      }
+      tx.onerror = () => {
+        const err = tx.error ?? new Error('Failed to clear draft clips')
+        db.close()
+        reject(err)
+      }
+    })
+    revokeAllClipUrls()
+    return
+  }
+
+  const encoded: Record<number, DraftEntry[]> = {}
+  const keepSet = new Set<string>()
+  for (const [key, frames] of Object.entries(clips)) {
+    if (!Array.isArray(frames) || frames.length === 0) continue
+    frames.forEach((f) => keepSet.add(f))
+    encoded[Number(key)] = await Promise.all(frames.map((src) => photoStringToEntry(src)))
+  }
+
+  const db = await openDraftDb()
+  const record: DraftClipsRecord = {
+    id: CLIPS_KEY,
+    clips: encoded,
+    updatedAt: Date.now(),
+  }
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    tx.objectStore(STORE_NAME).put(record)
+    tx.oncomplete = () => {
+      db.close()
+      resolve()
+    }
+    tx.onerror = () => {
+      const err = tx.error ?? new Error('Failed to save draft clips')
+      db.close()
+      reject(err)
+    }
+  })
+
+  for (const url of [...activeClipUrls]) {
+    if (!keepSet.has(url)) {
+      URL.revokeObjectURL(url)
+      activeClipUrls.delete(url)
+    }
+  }
+}
+
+export async function loadDraftMotionClips(): Promise<Record<number, string[]>> {
+  if (!hasIndexedDb()) return {}
+  const db = await openDraftDb()
+  const record = await new Promise<DraftClipsRecord | undefined>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly')
+    const req = tx.objectStore(STORE_NAME).get(CLIPS_KEY)
+    req.onsuccess = () => {
+      db.close()
+      resolve(req.result as DraftClipsRecord | undefined)
+    }
+    req.onerror = () => {
+      const err = tx.error ?? new Error('Failed to load draft clips')
+      db.close()
+      reject(err)
+    }
+  })
+
+  if (!record || !record.clips || typeof record.clips !== 'object') return {}
+  revokeAllClipUrls()
+  const restored: Record<number, string[]> = {}
+  for (const [key, entries] of Object.entries(record.clips)) {
+    if (!Array.isArray(entries)) continue
+    const urls: string[] = []
+    for (const entry of entries) {
+      if (entry instanceof Blob) {
+        const url = URL.createObjectURL(entry)
+        activeClipUrls.add(url)
+        urls.push(url)
+      } else if (typeof entry === 'string') {
+        urls.push(entry)
+      }
+    }
+    if (urls.length > 0) restored[Number(key)] = urls
+  }
+  return restored
+}
+
 export async function clearDraftPhotos(): Promise<void> {
   removeLegacySessionPhotos()
   await saveDraftPhotos([])
+  await saveDraftMotionClips({})
 }

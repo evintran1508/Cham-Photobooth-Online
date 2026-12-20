@@ -6,5 +6,5 @@ export function normalizeCountdown(value) {
 }
 
 export function countdownLabel(seconds) {
-  return seconds === 0 ? 'Tắt' : `${seconds} giây`
+  return seconds === 0 ? 'Tắt' : `${seconds}s`
 }

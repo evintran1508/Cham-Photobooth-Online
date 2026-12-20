@@ -1,0 +1,540 @@
+.gallery-3d-shell {
+  --g3d-u: min(calc(100vw / 1440), calc(100vh / 900));
+  --g3d-w: calc(100vw / 1440);
+  --g3d-wall: #22130D;
+  --g3d-page-bg: radial-gradient(circle at 50% 15%, #4B2C1F 0%, #3B2218 55%, #26150E 100%);
+  --g3d-ink: #F1E6D6;
+  --g3d-ink-60: rgba(241, 230, 214, 0.65);
+  --g3d-ink-35: rgba(241, 230, 214, 0.35);
+  --g3d-ink-15: rgba(241, 230, 214, 0.16);
+  --g3d-accent: #FFC83D;
+  --g3d-accent-ink: #2B1810;
+  --g3d-pill: #F1E6D6;
+  --g3d-pill-ink: #2B1810;
+  --g3d-toggle: #F1E6D6;
+  --g3d-toggle-ink: #2B1810;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--g3d-wall);
+  color: var(--g3d-ink);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.gallery-3d-shell a {
+  text-decoration: none;
+}
+
+/* ── Minimal floating corner controls on 3D hall (no top header bar) ── */
+.g3d-home-link {
+  position: absolute;
+  top: calc(22 * var(--g3d-u));
+  left: calc(27 * var(--g3d-u));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  color: var(--g3d-ink);
+  font-size: max(12px, calc(12.5 * var(--g3d-u)));
+  font-weight: 600;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, color 0.2s ease;
+  white-space: nowrap;
+}
+
+.g3d-home-link:hover {
+  opacity: 1;
+  color: var(--g3d-accent);
+}
+
+@keyframes g3d-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes g3d-rise-in {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.g3d-intro-nav {
+  animation: g3d-fade-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.g3d-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.g3d-rise {
+  display: block;
+  transform: translateY(105%);
+}
+
+.gallery-3d-shell.is-entered .g3d-rise {
+  animation: g3d-rise-in 950ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+/* ── 3D Canvas Stage ── */
+.g3d-stage {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  z-index: 1;
+}
+
+.g3d-stage.is-pointer {
+  cursor: pointer;
+}
+
+.g3d-stage.is-grabbing {
+  cursor: grabbing;
+}
+
+.g3d-veil {
+  position: fixed;
+  inset: 0;
+  background: var(--g3d-wall);
+  pointer-events: none;
+  z-index: 10;
+  opacity: 1;
+  transition: opacity 850ms ease-out;
+}
+
+.gallery-3d-shell.is-entered .g3d-veil {
+  opacity: 0;
+}
+
+/* ── Gallery UI Overlay ── */
+.g3d-gui {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.g3d-gui.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.g3d-gui button,
+.g3d-gui a {
+  pointer-events: auto;
+}
+
+.g3d-arrows {
+  position: absolute;
+  left: calc(27 * var(--g3d-u));
+  top: calc(262 * var(--g3d-u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--g3d-u));
+}
+
+.g3d-arrow {
+  display: grid;
+  place-items: center;
+  width: max(40px, calc(50 * var(--g3d-u)));
+  height: max(40px, calc(50 * var(--g3d-u)));
+  border-radius: 99px;
+  border: 1.5px solid var(--g3d-ink);
+  background: rgba(34, 19, 13, 0.35);
+  color: var(--g3d-ink);
+  backdrop-filter: blur(4px);
+  transition: background-color 0.22s ease, color 0.22s ease, transform 0.15s ease;
+}
+
+.g3d-arrow:hover {
+  background: var(--g3d-ink);
+  color: var(--g3d-wall);
+}
+
+.g3d-arrow svg {
+  width: max(18px, calc(20 * var(--g3d-u)));
+  height: max(18px, calc(20 * var(--g3d-u)));
+}
+
+/* Focus counter pill */
+.g3d-focus-bar {
+  position: absolute;
+  top: calc(24 * var(--g3d-u));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(34, 19, 13, 0.78);
+  border: 1px solid var(--g3d-ink-35);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g3d-ink);
+  white-space: nowrap;
+  max-width: calc(100vw - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.g3d-focus-bar strong {
+  color: var(--g3d-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quick return pill when walking past photos into blank white frames */
+.g3d-return-photos-btn {
+  position: absolute;
+  top: calc(24 * var(--g3d-u));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 200, 61, 0.55);
+  background: rgba(34, 19, 13, 0.85);
+  color: var(--g3d-accent);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.g3d-return-photos-btn:hover {
+  background: var(--g3d-accent);
+  color: var(--g3d-accent-ink);
+}
+
+/* Generous vertical separation between hint/toggle group and bottom-right CTA */
+.g3d-hint {
+  position: absolute;
+  right: calc(27 * var(--g3d-u));
+  bottom: calc(220 * var(--g3d-u));
+  text-align: right;
+  font-size: max(11px, calc(10.5 * var(--g3d-u)));
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.65;
+  text-transform: uppercase;
+  color: var(--g3d-ink-60);
+}
+
+.g3d-toggle {
+  position: absolute;
+  right: calc(27 * var(--g3d-u));
+  bottom: calc(164 * var(--g3d-u));
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--g3d-ink-35);
+  border-radius: 99px;
+  background: rgba(34, 19, 13, 0.55);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+
+.g3d-toggle button {
+  min-height: max(26px, calc(26 * var(--g3d-u)));
+  padding: 0 calc(14 * var(--g3d-u));
+  border-radius: 99px;
+  border: 0;
+  background: transparent;
+  color: var(--g3d-ink);
+  font-size: max(11px, calc(10.5 * var(--g3d-u)));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.g3d-toggle button.is-active {
+  background: var(--g3d-toggle);
+  color: var(--g3d-toggle-ink);
+}
+
+/* Borderless underlined link anchored at bottom-right */
+.g3d-enter-link {
+  position: absolute;
+  right: calc(27 * var(--g3d-u));
+  bottom: calc(32 * var(--g3d-u));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 0 3px 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--g3d-ink);
+  background: transparent;
+  color: var(--g3d-ink);
+  font-size: max(11px, calc(11.5 * var(--g3d-u)));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.g3d-enter-link:hover {
+  color: var(--g3d-accent);
+  border-bottom-color: var(--g3d-accent);
+}
+
+/* Bottom-left display title */
+.g3d-caption {
+  position: absolute;
+  left: calc(25 * var(--g3d-u));
+  bottom: calc(28 * var(--g3d-u));
+  max-width: calc(100vw - 260px);
+}
+
+.g3d-kicker {
+  width: max-content;
+  margin: 0 0 calc(8 * var(--g3d-u)) calc(2 * var(--g3d-u));
+  font-size: max(11px, calc(11.5 * var(--g3d-u)));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--g3d-ink-60);
+}
+
+.g3d-headline {
+  margin: 0;
+  font-family: 'Bricolage Grotesque', 'Be Vietnam Pro', sans-serif;
+  font-weight: 800;
+  font-size: calc(112 * var(--g3d-u));
+  line-height: 0.9;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  transform: scaleX(0.92);
+  transform-origin: left bottom;
+  color: var(--g3d-ink);
+}
+
+/* ── Floating Cursor Pill ── */
+.g3d-pill {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  padding: max(6px, calc(7 * var(--g3d-u))) max(12px, calc(14 * var(--g3d-u)));
+  border-radius: 99px;
+  background: var(--g3d-pill);
+  color: var(--g3d-pill-ink);
+  font-size: max(11px, calc(10.5 * var(--g3d-u)));
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(12, 6, 3, 0.45);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.g3d-pill.is-visible {
+  opacity: 1;
+}
+
+/* ── Detail View & 2D List View share CHẠM's classic warm cocoa backdrop ── */
+.g3d-page,
+.g3d-list {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--g3d-page-bg);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.g3d-list {
+  z-index: 14;
+}
+
+.g3d-page {
+  z-index: 15;
+}
+
+.g3d-list.is-open,
+.g3d-page.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.g3d-detail-info {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.22s ease-out, transform 0.22s ease-out;
+}
+
+.g3d-detail-info.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.g3d-band-reveal {
+  opacity: 0;
+  transition: opacity 0.22s ease-out;
+}
+
+.g3d-band-reveal.is-revealed {
+  opacity: 1;
+}
+
+/* ── Desktop-width portrait screens ── */
+@media (min-width: 820px) and (max-aspect-ratio: 1 / 1) {
+  .g3d-headline {
+    font-size: calc(92 * var(--g3d-u));
+  }
+}
+
+/* ── Small-screen layout ── */
+@media (max-width: 819px), (orientation: portrait) and (max-width: 1100px), (orientation: landscape) and (max-height: 500px) {
+  .gallery-3d-shell {
+    --g3d-u: 1px;
+    --g3d-w: 1px;
+  }
+
+  .g3d-home-link {
+    top: 16px;
+    left: 14px;
+    font-size: 12px;
+  }
+
+  .g3d-toggle {
+    top: 14px;
+    bottom: auto;
+    right: 14px;
+  }
+
+  .g3d-toggle button {
+    min-height: 26px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+
+  .g3d-hint {
+    top: 56px;
+    bottom: auto;
+    left: 14px;
+    right: 14px;
+    max-width: none;
+    text-align: left;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .g3d-focus-bar,
+  .g3d-return-photos-btn {
+    top: 98px;
+  }
+
+  .g3d-caption {
+    left: 14px;
+    right: 14px;
+    bottom: 84px;
+    max-width: none;
+  }
+
+  .g3d-kicker {
+    margin: 0 0 6px 0;
+    font-size: 11px;
+  }
+
+  .g3d-headline {
+    font-size: min(12vw, 10vh);
+    white-space: normal;
+    line-height: 0.9;
+    transform: none;
+  }
+
+  .g3d-arrows {
+    top: auto;
+    left: 14px;
+    bottom: 20px;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .g3d-arrow {
+    width: 44px;
+    height: 44px;
+  }
+
+  .g3d-enter-link {
+    right: 14px;
+    bottom: 26px;
+    font-size: 11px;
+  }
+}
+
+/* ── Landscape phones ── */
+@media (orientation: landscape) and (max-height: 500px) {
+  .g3d-hint {
+    display: none;
+  }
+
+  .g3d-caption {
+    bottom: 18px;
+    max-width: 55vw;
+  }
+
+  .g3d-headline {
+    font-size: min(9vw, 20vh);
+    white-space: nowrap;
+  }
+
+  .g3d-arrows {
+    left: auto;
+    right: 14px;
+    bottom: 58px;
+  }
+
+  .g3d-enter-link {
+    right: 14px;
+    bottom: 18px;
+  }
+}
+
+/* ── Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .gallery-3d-shell *,
+  .gallery-3d-shell *::before,
+  .gallery-3d-shell *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .g3d-rise {
+    transform: translateY(0) !important;
+  }
+
+  .g3d-veil {
+    opacity: 0 !important;
+  }
+}

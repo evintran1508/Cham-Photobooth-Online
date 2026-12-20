@@ -24,6 +24,7 @@ import {
   getSpecialFramesForLayout,
 } from '../lib/frames'
 import { cellCount, FOOTER, getLayout, PAD } from '../lib/layouts'
+import { getNextDefaultPhotoTitle } from '../lib/savedHistory'
 import { unlockAudio } from '../lib/sound'
 import { DEFAULT_STRIP_CAPTION } from '../lib/stripCaption'
 import { useStripBrand } from '../lib/useStripBrand'
@@ -60,8 +61,11 @@ export default function Editor() {
   const resolvedOrder = order.length === n ? order : Array.from({ length: n }, (_, i) => i)
   const [dateText] = useState(() => new Date().toLocaleDateString('vi-VN'))
   const [decorSeed, setDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
+  const [photoTitle, setPhotoTitle] = useState('')
+  const [defaultPhotoTitle, setDefaultPhotoTitle] = useState('Chạm Photobooth #1')
   const [revealOpen, setRevealOpen] = useState(false)
   const [hasExported, setHasExported] = useState(false)
+  const [sessionRecordId, setSessionRecordId] = useState<string | null>(null)
 
   const [strokes, setStrokes] = useState<DoodleStroke[]>([])
   const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null)
@@ -89,6 +93,16 @@ export default function Editor() {
   useEffect(() => {
     document.fonts?.load('800 32px "Be Vietnam Pro"').then(() => stageRef.current?.batchDraw())
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    getNextDefaultPhotoTitle().then((next) => {
+      if (alive) setDefaultPhotoTitle(next)
+    })
+    return () => {
+      alive = false
+    }
+  }, [revealOpen])
 
   if (!photosHydrated) {
     return (
@@ -181,11 +195,13 @@ export default function Editor() {
 
   const handleReturnToBooth = () => {
     commitOrderIfChanged()
+    setSessionRecordId(null)
     nav('/booth')
   }
 
   const handleReturnToUpload = () => {
     commitOrderIfChanged()
+    setSessionRecordId(null)
     nav('/upload')
   }
 
@@ -194,6 +210,7 @@ export default function Editor() {
       const ok = window.confirm('Bạn chưa hoàn tất nhận ảnh bộ này. Vẫn quay về chụp bộ mới?')
       if (!ok) return
     }
+    setSessionRecordId(null)
     setPhotos([])
     setMotionClips({})
     nav('/')
@@ -243,7 +260,7 @@ export default function Editor() {
               onClick={handleNewSession}
               aria-label="Chụp bộ mới"
               title="Chụp bộ mới"
-              className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FFC83D] text-xs font-bold text-[#3B2218] shadow-sm transition hover:bg-[#FFB703] sm:h-auto sm:w-auto sm:px-4 sm:py-2"
             >
               <Home className="h-3.5 w-3.5 shrink-0 text-[#3B2218]" />
               <span className="hidden sm:inline">Chụp bộ mới</span>
@@ -393,8 +410,26 @@ export default function Editor() {
             onClearStrokes={() => setStrokes([])}
           />
 
-          {/* Complete & Reveal in Dispenser */}
-          <div className="border-t border-[#3B2218]/12 pt-5">
+          {/* Photo Title Input + Complete & Reveal in Dispenser */}
+          <div className="space-y-4 border-t border-[#3B2218]/12 pt-5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="editor-photo-title"
+                className="block text-xs font-bold tracking-wide text-[#2B1810]"
+              >
+                Tên bộ ảnh
+              </label>
+              <input
+                id="editor-photo-title"
+                type="text"
+                value={photoTitle}
+                onChange={(e) => setPhotoTitle(e.target.value)}
+                placeholder={defaultPhotoTitle}
+                maxLength={60}
+                className="w-full rounded-xl bg-[#FAF5ED] px-3.5 py-2.5 text-sm font-medium text-[#2B1810] ring-1 ring-[#3B2218]/15 placeholder:text-[#63483B]/65"
+              />
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -425,7 +460,10 @@ export default function Editor() {
             decorSeed,
             strokes,
           }}
+          photoTitle={photoTitle.trim() || undefined}
           motionClips={motionClips}
+          existingRecordId={sessionRecordId}
+          onSavedRecord={setSessionRecordId}
           onClose={() => setRevealOpen(false)}
         />
       )}

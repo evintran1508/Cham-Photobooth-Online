@@ -11,7 +11,7 @@ const Upload = lazy(() => import('./pages/Upload'))
 const Booth = lazy(() => import('./pages/Booth'))
 const LiveBooth = lazy(() => import('./pages/LiveBooth'))
 const Editor = lazy(() => import('./pages/Editor'))
-const History = lazy(() => import('./pages/History'))
+const Gallery3D = lazy(() => import('./pages/Gallery3D'))
 const Share = lazy(() => import('./pages/Share'))
 const Join = lazy(() => import('./pages/Join'))
 const DownloadExport = lazy(() => import('./pages/DownloadExport'))
@@ -35,7 +35,7 @@ function ScrollToTop() {
 
 function TopBar() {
   const { pathname } = useLocation()
-  const onHistory = pathname.startsWith('/history')
+  const onGallery = pathname.startsWith('/history') || pathname.startsWith('/gallery-3d')
   const [savedCount, setSavedCount] = useState(0)
 
   useEffect(() => {
@@ -89,18 +89,18 @@ function TopBar() {
         <div className="flex items-center gap-2">
           <Link
             to="/history"
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition duration-150 ${
-              onHistory
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-3.5 ${
+              onGallery
                 ? 'bg-[#FFC83D] text-[#3B2218]'
-                : 'bg-[#F1E6D6]/12 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 hover:bg-[#F1E6D6]/22'
+                : 'bg-[#F1E6D6]/12 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/24 hover:bg-[#F1E6D6]/22'
             }`}
           >
-            <Images className="h-3.5 w-3.5" />
+            <Images className="h-3.5 w-3.5 shrink-0" />
             <span>Kho ảnh</span>
             {savedCount > 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums ${
-                  onHistory ? 'bg-[#3B2218] text-[#FFC83D]' : 'bg-[#FFC83D] text-[#3B2218]'
+                  onGallery ? 'bg-[#3B2218] text-[#FFC83D]' : 'bg-[#FFC83D] text-[#3B2218]'
                 }`}
               >
                 {savedCount}
@@ -130,7 +130,8 @@ export default function App() {
                 <Route path="/booth" element={<Booth />} />
                 <Route path="/live/:roomId?" element={<LiveBooth />} />
                 <Route path="/edit" element={<Editor />} />
-                <Route path="/history" element={<History />} />
+                <Route path="/history" element={<Gallery3D initialView="list" />} />
+                <Route path="/gallery-3d" element={<Gallery3D initialView="gallery" />} />
                 <Route path="/share/:id" element={<Share />} />
                 <Route path="/join/:id" element={<Join />} />
                 <Route path="/dl/:id" element={<DownloadExport />} />
