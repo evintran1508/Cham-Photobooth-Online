@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Film,
-  Images,
   QrCode,
   Search,
   Trash2,
@@ -836,57 +835,39 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                 <span>Quay lại</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                {items.length > 1 && (
-                  <div className="inline-flex items-center gap-1 rounded-full bg-[#F1E6D6]/12 px-1.5 py-1 ring-1 ring-[#F1E6D6]/20">
-                    <button
-                      type="button"
-                      aria-label="Bộ ảnh trước"
-                      onClick={() => switchDetailItem(-1)}
-                      className="grid size-7 place-items-center rounded-full text-[#F1E6D6] transition hover:bg-[#F1E6D6]/18"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <span className="px-1.5 text-[11px] font-bold text-[#F1E6D6] tabular-nums">
-                      {(selectedItemIdx ?? 0) + 1} / {items.length}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Bộ ảnh tiếp theo"
-                      onClick={() => switchDetailItem(1)}
-                      className="grid size-7 place-items-center rounded-full text-[#F1E6D6] transition hover:bg-[#F1E6D6]/18"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                )}
-
-                {detailOrigin === 'gallery' ? (
-                  <button
-                    type="button"
-                    onClick={openListView}
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#F1E6D6]/14 px-4 text-xs font-bold text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#F1E6D6]/24"
-                  >
-                    <Images className="h-3.5 w-3.5" />
-                    <span>Danh sách</span>
-                  </button>
-                ) : (
-                  !webglError && (
-                    <button
-                      type="button"
-                      onClick={() => backToGallery(selectedItemIdx ?? 0)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#F1E6D6]/14 px-4 text-xs font-bold text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#F1E6D6]/24"
-                    >
-                      <Box className="h-3.5 w-3.5 text-[#FFC83D]" />
-                      <span>Về sảnh 3D</span>
-                    </button>
-                  )
-                )}
-              </div>
+              {items.length > 1 && (
+                <span className="text-xs font-bold text-[#F1E6D6]/80 tabular-nums">
+                  {(selectedItemIdx ?? 0) + 1} / {items.length}
+                </span>
+              )}
             </div>
 
-            {/* Main Cream Studio Showcase Card */}
-            <div className="silver-panel rounded-3xl p-4 sm:p-7">
+            {/* Main Cream Studio Showcase Card with Side Arrows */}
+            <div className="relative">
+              {items.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Bộ ảnh trước"
+                    title="Bộ ảnh trước"
+                    onClick={() => switchDetailItem(-1)}
+                    className="absolute top-[220px] left-2 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810] lg:top-1/2 lg:-left-14 lg:size-11"
+                  >
+                    <ArrowLeft className="h-4.5 w-4.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bộ ảnh tiếp theo"
+                    title="Bộ ảnh tiếp theo"
+                    onClick={() => switchDetailItem(1)}
+                    className="absolute top-[220px] right-2 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810] lg:top-1/2 lg:-right-14 lg:size-11"
+                  >
+                    <ArrowRight className="h-4.5 w-4.5" />
+                  </button>
+                </>
+              )}
+
+              <div className="silver-panel rounded-3xl p-4 sm:p-7">
               <div className="grid items-start gap-6 md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] md:gap-8">
                 {/* Left: Framed Strip Preview */}
                 <button
@@ -1051,6 +1032,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                   )}
                 </div>
               </div>
+            </div>
             </div>
 
             {/* Related Collection Row (preserves detailOrigin) */}

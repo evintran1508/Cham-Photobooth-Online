@@ -109,18 +109,22 @@ export async function renderBtsVideoBlob(
     }),
   )
 
-  const reelW = 720
-  const reelH = 1280
+  const reelW = 1080
+  const reelH = 1920
   const reelCanvas = document.createElement('canvas')
   reelCanvas.width = reelW
   reelCanvas.height = reelH
   const reelCtx = reelCanvas.getContext('2d')!
+  reelCtx.imageSmoothingEnabled = true
+  reelCtx.imageSmoothingQuality = 'high'
 
-  const stripScale = Math.min(1, 900 / Math.max(geom.width, geom.height))
+  const stripScale = Math.min(1.5, 1600 / Math.max(geom.width, geom.height))
   const stripCanvas = document.createElement('canvas')
   stripCanvas.width = Math.max(1, Math.round(geom.width * stripScale))
   stripCanvas.height = Math.max(1, Math.round(geom.height * stripScale))
   const stripCtx = stripCanvas.getContext('2d')!
+  stripCtx.imageSmoothingEnabled = true
+  stripCtx.imageSmoothingQuality = 'high'
   const scratchCanvas = document.createElement('canvas')
 
   const drawReelFrame = (frameIndex: number) => {
@@ -205,11 +209,11 @@ export async function renderBtsVideoBlob(
     const dw = stripCanvas.width * s
     const dh = stripCanvas.height * s
     reelCtx.save()
-    reelCtx.translate(reelW / 2, reelH / 2 - 20)
+    reelCtx.translate(reelW / 2, reelH / 2 - 30)
     reelCtx.rotate(-0.025)
     reelCtx.shadowColor = 'rgba(0,0,0,0.45)'
-    reelCtx.shadowBlur = 32
-    reelCtx.shadowOffsetY = 16
+    reelCtx.shadowBlur = 48
+    reelCtx.shadowOffsetY = 24
     reelCtx.drawImage(stripCanvas, -dw / 2, -dh / 2, dw, dh)
     reelCtx.restore()
 
@@ -217,25 +221,26 @@ export async function renderBtsVideoBlob(
     reelCtx.fillStyle = '#F1E6D6'
     reelCtx.globalAlpha = 0.86
     reelCtx.textAlign = 'center'
-    reelCtx.font = '800 22px "Be Vietnam Pro", sans-serif'
-    reelCtx.fillText('CHẠM PHOTOBOOTH · BTS', reelW / 2, reelH - 68)
+    reelCtx.font = '800 32px "Be Vietnam Pro", sans-serif'
+    reelCtx.fillText('CHẠM PHOTOBOOTH · BTS', reelW / 2, reelH - 102)
     reelCtx.restore()
   }
 
   const maxFrames = Math.max(1, ...cellSequences.map((seq) => seq.length))
+  const frameStepMs = maxFrames > 12 ? 90 : 100
   const timeline: Array<{ idx: number; ms: number }> = []
   for (let loop = 0; loop < 2; loop++) {
     for (let f = 0; f < maxFrames; f++) {
-      timeline.push({ idx: f, ms: 160 })
+      timeline.push({ idx: f, ms: frameStepMs })
     }
   }
-  timeline.push({ idx: maxFrames - 1, ms: 1100 })
+  timeline.push({ idx: maxFrames - 1, ms: 1200 })
 
-  const stream = reelCanvas.captureStream(24)
+  const stream = reelCanvas.captureStream(30)
   const chunks: Blob[] = []
   const recorder = new MediaRecorder(stream, {
     mimeType: picked.mimeType,
-    videoBitsPerSecond: 3_500_000,
+    videoBitsPerSecond: 8_000_000,
   })
 
   const donePromise = new Promise<Blob>((resolve, reject) => {
@@ -248,9 +253,12 @@ export async function renderBtsVideoBlob(
 
   recorder.start(100)
   for (let i = 0; i < timeline.length; i++) {
+    const drawStart = performance.now()
     drawReelFrame(timeline[i].idx)
     onProgress?.(Math.round(((i + 1) / timeline.length) * 100))
-    await new Promise((r) => window.setTimeout(r, timeline[i].ms))
+    const elapsed = performance.now() - drawStart
+    const waitMs = Math.max(16, timeline[i].ms - elapsed)
+    await new Promise((r) => window.setTimeout(r, waitMs))
   }
   recorder.stop()
   const blob = await donePromise

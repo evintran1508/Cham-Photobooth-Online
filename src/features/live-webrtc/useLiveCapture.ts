@@ -77,25 +77,27 @@ function captureLiveBtsFrame(
   if (!split) {
     const src = ownsStep ? localVideo : remoteVideo
     const mirror = ownsStep ? mirrorLocal : mirrorPeer
-    const c = readCanvas(src, aspect, 420, mirror)
-    return c ? c.toDataURL('image/jpeg', 0.6) : null
+    const c = readCanvas(src, aspect, 720, mirror)
+    return c ? c.toDataURL('image/jpeg', 0.84) : null
   }
   const halfAspect = Math.max(0.25, aspect / 2)
   const hostVid = isHost ? localVideo : remoteVideo
   const guestVid = isHost ? remoteVideo : localVideo
   const hostMirror = isHost ? mirrorLocal : mirrorPeer
   const guestMirror = isHost ? mirrorPeer : mirrorLocal
-  const left = readCanvas(hostVid, halfAspect, 210, hostMirror)
-  const right = readCanvas(guestVid, halfAspect, 210, guestMirror)
+  const left = readCanvas(hostVid, halfAspect, 360, hostMirror)
+  const right = readCanvas(guestVid, halfAspect, 360, guestMirror)
   if (!left || !right) return null
   const out = document.createElement('canvas')
-  out.width = 420
-  out.height = Math.max(1, Math.round(420 / aspect))
+  out.width = 720
+  out.height = Math.max(1, Math.round(720 / aspect))
   const ctx = out.getContext('2d')
   if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(left, 0, 0, out.width / 2, out.height)
   ctx.drawImage(right, out.width / 2, 0, out.width / 2, out.height)
-  return out.toDataURL('image/jpeg', 0.6)
+  return out.toDataURL('image/jpeg', 0.84)
 }
 
 function thumbnail(canvas: HTMLCanvasElement) {
@@ -273,7 +275,7 @@ export function useLiveCapture({
     let lastSample = 0
 
     function sampleBts(nowMs: number, force = false) {
-      if (!force && nowMs - lastSample < 170) return
+      if (!force && nowMs - lastSample < 100) return
       lastSample = nowMs
       const frame = captureLiveBtsFrame(
         localVideo.current,
@@ -287,7 +289,7 @@ export function useLiveCapture({
       )
       if (!frame) return
       stepRing.push(frame)
-      if (stepRing.length > 9) stepRing.shift()
+      if (stepRing.length > 16) stepRing.shift()
     }
 
     function tick() {

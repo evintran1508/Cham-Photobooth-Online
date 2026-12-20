@@ -57,7 +57,7 @@ interface BoothSessionProps {
 function captureSmallFrame(video: HTMLVideoElement, aspect: number, mirror: boolean): string | null {
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null
   try {
-    return captureVideoCanvas(video, aspect, 420, mirror).toDataURL('image/jpeg', 0.62)
+    return captureVideoCanvas(video, aspect, 720, mirror).toDataURL('image/jpeg', 0.84)
   } catch {
     return null
   }
@@ -183,10 +183,10 @@ export function BoothSession({
       const frame = captureSmallFrame(video, targetAspect, mirrorLocal)
       if (!frame) return
       ringBufferRef.current.push(frame)
-      if (ringBufferRef.current.length > 9) {
+      if (ringBufferRef.current.length > 16) {
         ringBufferRef.current.shift()
       }
-    }, 160)
+    }, 100)
     return () => window.clearInterval(interval)
   }, [allDone, cameraError, cameraReady, mirrorLocal, targetAspect])
 
