@@ -1,4 +1,3 @@
-import { ArrowRight } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBooth, type Mode } from '../store'
@@ -18,7 +17,7 @@ const MODES: Array<{
   {
     id: 'live',
     title: 'Live',
-    subtitle: 'Chụp chung trực tiếp ngay lúc này',
+    subtitle: 'Tạo phòng chụp trực tiếp với bạn bè',
     image: '/modes/mode-live.jpg',
   },
   {
@@ -84,16 +83,11 @@ export default function Home() {
                 <img src={m.image} alt={m.title} className="aspect-[4/3] w-full object-cover" />
               </div>
 
-              <div className="flex flex-1 items-start justify-between gap-3 px-2.5 pt-3.5 pb-2">
-                <div>
-                  <h2 className="font-editorial text-2xl leading-none font-bold tracking-[0.03em] text-[#2B1810] sm:text-[28px]">
-                    {m.title}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#63483B]">{m.subtitle}</p>
-                </div>
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FFC83D] text-[#3B2218] transition duration-150 group-hover:scale-105 group-hover:bg-[#FFB703]">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
+              <div className="flex flex-1 flex-col px-2.5 pt-3.5 pb-2">
+                <h2 className="font-editorial text-2xl leading-none font-bold tracking-[0.03em] text-[#2B1810] sm:text-[28px]">
+                  {m.title}
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#63483B]">{m.subtitle}</p>
               </div>
             </button>
           )

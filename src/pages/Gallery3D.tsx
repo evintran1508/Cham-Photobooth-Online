@@ -1237,18 +1237,6 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     <PhotoDownloads
                       base={`cham-${item.createdAt}`}
                       stripBlob={item.stripBlob}
-                      extraAction={
-                        !webglError && index < MAX_3D_SLOTS ? (
-                          <button
-                            type="button"
-                            onClick={() => backToGallery(index)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FAF5ED] px-4 py-2.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-[#FFF4D1]"
-                          >
-                            <Box className="size-3.5 text-[#3B2218]" />
-                            Xem 3D
-                          </button>
-                        ) : undefined
-                      }
                     />
                   </div>
                 </div>
