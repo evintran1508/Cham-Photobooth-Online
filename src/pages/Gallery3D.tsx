@@ -20,7 +20,6 @@ import { PhotoDownloads } from '../components/PhotoDownloads'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
 import { VideoPreviewDialog } from '../components/VideoPreviewDialog'
-import { createMockMemeItems } from '../features/gallery-3d/demoStrips'
 import { MAX_3D_SLOTS } from '../features/gallery-3d/galleryMath'
 import { Gallery3DScene, type PillState } from '../features/gallery-3d/Gallery3DScene'
 import '../features/gallery-3d/gallery3d.css'
@@ -62,7 +61,6 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
   const prevInitialViewRef = useRef(initialView)
 
   const [items, setItems] = useState<Gallery3DItem[]>([])
-  const [isMockMode, setIsMockMode] = useState(false)
   const [loading, setLoading] = useState(true)
   const [webglError, setWebglError] = useState(false)
 
@@ -163,20 +161,14 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
   const loadGalleryData = useCallback(async () => {
     try {
       const records = await listSavedStrips()
-      let nextItems: Gallery3DItem[]
-      let mock = false
-
-      if (records.length > 0) {
-        nextItems = records.map((rec, idx) => recordToGalleryItem(rec, records.length - idx))
-      } else {
-        nextItems = await createMockMemeItems()
-        mock = true
-      }
+      const nextItems: Gallery3DItem[] =
+        records.length > 0
+          ? records.map((rec, idx) => recordToGalleryItem(rec, records.length - idx))
+          : []
 
       revokeItemUrls()
       itemUrlsRef.current = nextItems.map((it) => it.stripUrl)
       setItems(nextItems)
-      setIsMockMode(mock)
       setLoading(false)
       setQrData((prev) => (prev && nextItems.some((it) => it.id === prev.itemId) ? prev : null))
 
@@ -189,11 +181,8 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
         setSelectedItemIdx(null)
       }
     } catch {
-      const fallback = await createMockMemeItems()
       revokeItemUrls()
-      itemUrlsRef.current = fallback.map((it) => it.stripUrl)
-      setItems(fallback)
-      setIsMockMode(true)
+      setItems([])
       setLoading(false)
       setQrData(null)
       syncCellUrlsForItem(null)
@@ -535,7 +524,6 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
     setDeleting(true)
     try {
       if (deleteModal.kind === 'all') {
-        if (isMockMode) return
         await clearSavedStrips()
         setQrData(null)
         setDeleteModal(null)
@@ -547,7 +535,6 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
       }
 
       const target = deleteModal.item
-      if (target.isMock) return
       const deletingFromDetail = view === 'detail' && selectedItem?.id === target.id
       await deleteSavedStrip(target.id)
       setDeleteModal(null)
@@ -573,7 +560,6 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
     deleteModal,
     deleting,
     detailOrigin,
-    isMockMode,
     openListView,
     selectedItem,
     view,
@@ -790,9 +776,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
           <p className="g3d-kicker">
             <span className="g3d-mask">
               <span className="g3d-rise" style={{ animationDelay: '360ms' }}>
-                {isMockMode
-                  ? `BỘ ẢNH MẪU · ${items.length} BỘ ẢNH`
-                  : `PHÒNG TRƯNG BÀY · ${items.length} BỘ ẢNH`}
+                {`PHÒNG TRƯNG BÀY · ${items.length} BỘ ẢNH`}
               </span>
             </span>
           </p>
@@ -912,17 +896,15 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                       </p>
                     </div>
 
-                    {!selectedItem.isMock && (
-                      <button
-                        type="button"
-                        aria-label="Xóa bộ ảnh"
-                        title="Xóa bộ ảnh"
-                        onClick={() => setDeleteModal({ kind: 'single', item: selectedItem })}
-                        className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/14 transition hover:bg-[#A62C1E] hover:text-white"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      aria-label="Xóa bộ ảnh"
+                      title="Xóa bộ ảnh"
+                      onClick={() => setDeleteModal({ kind: 'single', item: selectedItem })}
+                      className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/14 transition hover:bg-[#A62C1E] hover:text-white"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
 
                   {/* Tier 1: Download + Share + Copy aligned on one clean row */}
@@ -1103,7 +1085,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                 </button>
               )}
 
-              {!isMockMode && items.length > 0 && (
+              {items.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setDeleteModal({ kind: 'all' })}
@@ -1126,8 +1108,8 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                 CHẠM GALLERIES
               </h2>
               <p className="text-xs text-[#D8C4AE]">
-                {isMockMode
-                  ? `${items.length} bộ ảnh mẫu. Chụp ảnh mới để thay bằng bộ ảnh của bạn.`
+                {items.length === 0
+                  ? 'Chưa có bộ ảnh nào đã lưu trên thiết bị này.'
                   : `${items.length} bộ ảnh đã lưu trên thiết bị này.`}
               </p>
             </div>
@@ -1155,7 +1137,20 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
           </div>
 
           {/* Cards Grid (identical cream .silver-panel aesthetic to old History.tsx) */}
-          {filteredItems.length === 0 ? (
+          {!loading && items.length === 0 ? (
+            <div className="silver-panel flex flex-col items-center gap-3 rounded-2xl p-8 text-center">
+              <p className="text-sm font-bold text-[#2B1810]">
+                Chưa có bộ ảnh nào được lưu trên thiết bị này.
+              </p>
+              <Link
+                to="/setup"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Chụp mới
+              </Link>
+            </div>
+          ) : filteredItems.length === 0 && !loading ? (
             <div className="silver-panel flex flex-col items-center gap-3 rounded-2xl p-8 text-center">
               <p className="text-sm font-bold text-[#2B1810]">
                 Không tìm thấy bộ ảnh nào khớp với “{searchQuery}”.
@@ -1168,7 +1163,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                 Xóa bộ lọc
               </button>
             </div>
-          ) : (
+          ) : loading ? null : (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {filteredItems.map(({ item, index }) => (
                 <div
@@ -1203,17 +1198,15 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                           {item.cellBlobs.length > 0 ? ` · ${item.cellBlobs.length} ảnh nhỏ` : ''}
                         </div>
                       </div>
-                      {!item.isMock && (
-                        <button
-                          type="button"
-                          aria-label="Xóa ảnh này"
-                          title="Xóa ảnh này"
-                          onClick={() => setDeleteModal({ kind: 'single', item })}
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/12 transition hover:bg-[#A62C1E] hover:text-white"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        aria-label="Xóa ảnh này"
+                        title="Xóa ảnh này"
+                        onClick={() => setDeleteModal({ kind: 'single', item })}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/12 transition hover:bg-[#A62C1E] hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
 
                     <PhotoDownloads

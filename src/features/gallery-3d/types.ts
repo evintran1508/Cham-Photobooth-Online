@@ -3,7 +3,6 @@ import { DEFAULT_STRIP_CAPTION, stripCaptionText } from '../../lib/stripCaption'
 
 export interface Gallery3DItem {
   id: string
-  isMock: boolean
   title: string
   createdAt: number
   dateLabel: string
@@ -50,7 +49,6 @@ export function recordToGalleryItem(record: SavedStripRecord, fallbackNumber = 1
 
   return {
     id: record.id,
-    isMock: false,
     title: resolvedTitle,
     createdAt: record.createdAt,
     dateLabel: formatGalleryDate(record.createdAt),
