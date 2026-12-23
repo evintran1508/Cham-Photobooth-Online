@@ -90,7 +90,7 @@ export default function LiveBooth() {
   })
   const { peerConnected, sendMediaState } = live
   const compactCapture = isMobile && live.phase === 'calling' && Boolean(live.roomId)
-  const usingFallback = peerConnected && live.webrtcState !== 'connected' && Boolean(live.remoteFallbackFrame) && !live.hasTurn
+  const usingFallback = peerConnected && live.webrtcState !== 'connected' && Boolean(live.remoteFallbackFrame)
   const { roomError, captureStatus } = live
   const joiningFromLink = Boolean(paramRoomId && !live.roomId && !roomError)
 

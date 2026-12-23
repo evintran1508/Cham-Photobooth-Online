@@ -8,6 +8,7 @@ import { playRoomJoin, playRoomLeave, unlockAudio } from '../../lib/sound'
 import type { DoodleStroke } from '../../lib/doodle'
 import { useBooth } from '../../store'
 import { decodeCaptureJPEG, useLiveCapture, type CaptureUpdate } from './useLiveCapture'
+import { createIceConfigLoader, hasTurnServer, parseDefaultIceServers } from './iceConfig'
 
 export type LiveStyle = 'split' | 'alternating'
 export type LiveRole = 'host' | 'guest'
@@ -56,31 +57,6 @@ interface UseLiveRoomOptions {
   localStream: MediaStream | null
   localVideoRef: React.RefObject<HTMLVideoElement | null>
   mirrorLocal: boolean
-}
-
-function hasTurnServer(servers: RTCIceServer[]): boolean {
-  return servers.some((entry) => {
-    const urls = Array.isArray(entry.urls) ? entry.urls : [entry.urls]
-    return urls.some((u) => typeof u === 'string' && /^turns?:/i.test(u))
-  })
-}
-
-function getDefaultIceServers(): RTCIceServer[] {
-  const raw = import.meta.env.VITE_ICE_SERVERS
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
-    } catch {
-      // fall back to default STUN servers
-    }
-  }
-  return [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-  ]
 }
 
 let fallbackCanvas: HTMLCanvasElement | null = null
@@ -169,7 +145,12 @@ export function useLiveRoom({
 
   const [peerConnected, setPeerConnected] = useState(false)
   const [webrtcState, setWebrtcState] = useState<'idle' | 'connecting' | 'connected' | 'failed'>('idle')
-  const [hasTurn, setHasTurn] = useState(() => hasTurnServer(getDefaultIceServers()))
+  const iceLoaderRef = useRef(
+    createIceConfigLoader({
+      fallbackServers: parseDefaultIceServers(import.meta.env.VITE_ICE_SERVERS),
+    }),
+  )
+  const [hasTurn, setHasTurn] = useState(() => hasTurnServer(parseDefaultIceServers(import.meta.env.VITE_ICE_SERVERS)))
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
   const [remoteTrackCount, setRemoteTrackCount] = useState(0)
   const [remoteFallbackFrame, setRemoteFallbackFrame] = useState<string | null>(null)
@@ -178,22 +159,21 @@ export function useLiveRoom({
   const [roomError, setRoomError] = useState('')
   const [pendingSwap, setPendingSwap] = useState<{ revision: number; roomId: string; from: number; to: number; owners: LiveRole[] } | null>(null)
 
-  const iceServersRef = useRef<RTCIceServer[]>(getDefaultIceServers())
+  const mountedRef = useRef(true)
+
+  const ensureIceConfig = useCallback(async (force = false) => {
+    const cfg = await iceLoaderRef.current.load(force)
+    if (mountedRef.current) setHasTurn(cfg.hasTurn)
+    return cfg
+  }, [])
 
   useEffect(() => {
-    let active = true
-    fetch('/api/ice-servers')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { iceServers?: RTCIceServer[]; hasTurn?: boolean } | null) => {
-        if (!active || !data || !Array.isArray(data.iceServers) || data.iceServers.length === 0) return
-        iceServersRef.current = data.iceServers
-        setHasTurn(Boolean(data.hasTurn) || hasTurnServer(data.iceServers))
-      })
-      .catch(() => {})
+    mountedRef.current = true
+    void ensureIceConfig(false)
     return () => {
-      active = false
+      mountedRef.current = false
     }
-  }, [])
+  }, [ensureIceConfig])
 
   const [editorDraft, setEditorDraft] = useState<EditorDraft | null>(null)
   const [finalExport, setFinalExport] = useState<FinalExportPayload | null>(null)
@@ -205,6 +185,13 @@ export function useLiveRoom({
   const makingOfferRef = useRef(false)
   const ignoreOfferRef = useRef(false)
   const disconnectTimerRef = useRef<number | null>(null)
+  const peerQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const lastIceRestartReqRef = useRef(0)
+  const fallbackSendingRef = useRef(false)
+
+  const enqueuePeerTask = useCallback((task: () => Promise<void> | void) => {
+    peerQueueRef.current = peerQueueRef.current.then(() => task()).catch(() => {})
+  }, [])
 
   const localStreamRef = useRef<MediaStream | null>(localStream)
   const remoteStreamRef = useRef<MediaStream | null>(null)
@@ -298,7 +285,7 @@ export function useLiveRoom({
   const ensurePeerConnection = useCallback((code: string) => {
     if (pcRef.current) return pcRef.current
     const pc = new RTCPeerConnection({
-      iceServers: iceServersRef.current,
+      iceServers: iceLoaderRef.current.getCurrent().iceServers,
       iceCandidatePoolSize: 4,
     })
     setWebrtcState('connecting')
@@ -327,13 +314,15 @@ export function useLiveRoom({
     }
 
     pc.onnegotiationneeded = async () => {
+      if (pcRef.current !== pc) return
       if (roleRef.current !== 'host' && !pc.remoteDescription) return
       if (makingOfferRef.current || pc.signalingState !== 'stable') return
       try {
         makingOfferRef.current = true
         const offer = await pc.createOffer()
-        if (pc.signalingState !== 'stable') return
+        if (pcRef.current !== pc || pc.signalingState !== 'stable') return
         await pc.setLocalDescription(offer)
+        if (pcRef.current !== pc) return
         socketRef.current?.emit('live:signal', {
           roomId: code,
           payload: {
@@ -344,7 +333,9 @@ export function useLiveRoom({
       } catch {
         // ignore negotiation errors
       } finally {
-        makingOfferRef.current = false
+        if (pcRef.current === pc) {
+          makingOfferRef.current = false
+        }
       }
     }
 
@@ -356,6 +347,20 @@ export function useLiveRoom({
             type: 'candidate',
             candidate: ev.candidate.toJSON?.() ?? ev.candidate,
           },
+        })
+      }
+    }
+
+    const triggerIceRecovery = () => {
+      const now = Date.now()
+      if (now - lastIceRestartReqRef.current < 8000) return
+      lastIceRestartReqRef.current = now
+      if (roleRef.current === 'host' && typeof pc.restartIce === 'function') {
+        pc.restartIce()
+      } else if (roleRef.current === 'guest' && socketRef.current?.connected) {
+        socketRef.current.emit('live:signal', {
+          roomId: code,
+          payload: { type: 'ice-restart-request' },
         })
       }
     }
@@ -377,8 +382,8 @@ export function useLiveRoom({
           disconnectTimerRef.current = null
         }
         setWebrtcState('failed')
-        if (roleRef.current === 'host' && cs !== 'closed' && typeof pc.restartIce === 'function') {
-          pc.restartIce()
+        if (cs !== 'closed') {
+          triggerIceRecovery()
         }
       } else if (ic === 'disconnected') {
         setWebrtcState('connecting')
@@ -387,9 +392,7 @@ export function useLiveRoom({
             disconnectTimerRef.current = null
             if (pcRef.current === pc && pc.iceConnectionState === 'disconnected') {
               setWebrtcState('failed')
-              if (roleRef.current === 'host' && typeof pc.restartIce === 'function') {
-                pc.restartIce()
-              }
+              triggerIceRecovery()
             }
           }, 4000)
         }
@@ -438,10 +441,14 @@ export function useLiveRoom({
 
   // Socket.IO low-overhead preview fallback only when direct WebRTC cannot establish
   useEffect(() => {
-    if (!peerConnected || !roomId || webrtcState === 'connected') return
+    if (!peerConnected || !roomId || webrtcState === 'connected') {
+      fallbackSendingRef.current = false
+      return
+    }
     let intervalId: number | null = null
-    const graceMs = webrtcState === 'failed' ? 2500 : 8000
+    const graceMs = fallbackSendingRef.current ? 0 : webrtcState === 'failed' ? 2000 : 8000
     const graceId = window.setTimeout(() => {
+      fallbackSendingRef.current = true
       intervalId = window.setInterval(() => {
         const vid = localVideoRef.current
         const socket = socketRef.current
@@ -540,16 +547,23 @@ export function useLiveRoom({
               setCellOwners(nextOwners)
             }
             if (res.hasPeer) {
-              if (peerMediaSession.current && peerMediaSession.current !== res.peerMediaSession) cleanupPeer()
+              const joinedCode = res.roomId
+              const changedPeer = Boolean(peerMediaSession.current && peerMediaSession.current !== res.peerMediaSession)
               peerMediaSession.current = res.peerMediaSession
-              ensurePeerConnection(res.roomId)
+              enqueuePeerTask(async () => {
+                if (!mountedRef.current || roomIdRef.current !== joinedCode) return
+                if (changedPeer) cleanupPeer()
+                await ensureIceConfig(false)
+                if (!mountedRef.current || roomIdRef.current !== joinedCode) return
+                ensurePeerConnection(joinedCode)
+              })
             }
           }
         },
       )
       sendJoin()
     },
-    [applyCapture, cancelJoin, cleanupPeer, ensurePeerConnection, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
+    [applyCapture, cancelJoin, cleanupPeer, enqueuePeerTask, ensureIceConfig, ensurePeerConnection, resetCapture, setCountdown, setFilter, setFrameId, setLayout, syncCapture],
   )
 
   // Setup Socket.io connection
@@ -626,56 +640,87 @@ export function useLiveRoom({
         playRoomJoin(soundRef.current)
         toast.success('Bạn của bạn vừa vào phòng.', { id: 'live-presence' })
       }
-      cleanupPeer()
-      if (samePeer) socket.emit('live:signal', { roomId: code, payload: { type: 'reset-peer' } })
-      ensurePeerConnection(code)
+      enqueuePeerTask(async () => {
+        if (!mountedRef.current || roomIdRef.current !== code) return
+        if (samePeer && pcRef.current?.connectionState === 'connected') return
+        cleanupPeer()
+        await ensureIceConfig(false)
+        if (!mountedRef.current || roomIdRef.current !== code) return
+        if (samePeer) socket.emit('live:signal', { roomId: code, payload: { type: 'reset-peer' } })
+        ensurePeerConnection(code)
+      })
     })
 
-    socket.on('live:signal', async ({ roomId: msgRoomId, payload }) => {
+    socket.on('live:signal', ({ roomId: msgRoomId, payload }) => {
       const code = roomIdRef.current || msgRoomId
       if (!code || code !== msgRoomId || !payload) return
 
-      if (payload.type === 'reset-peer') {
-        cleanupPeer()
-        ensurePeerConnection(code)
-        return
-      }
+      enqueuePeerTask(async () => {
+        if (!mountedRef.current || roomIdRef.current !== code) return
 
-      const pc = ensurePeerConnection(code)
-
-      try {
-        if (payload.type === 'offer' || payload.type === 'answer') {
-          const polite = roleRef.current === 'guest'
-          const offerCollision =
-            payload.type === 'offer' && (makingOfferRef.current || pc.signalingState !== 'stable')
-          ignoreOfferRef.current = !polite && offerCollision
-          if (ignoreOfferRef.current) return
-
-          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp))
-          await flushPendingCandidates(pc)
-
-          if (payload.type === 'offer') {
-            const answer = await pc.createAnswer()
-            await pc.setLocalDescription(answer)
-            socket.emit('live:signal', {
-              roomId: code,
-              payload: {
-                type: 'answer',
-                sdp: pc.localDescription?.toJSON?.() ?? pc.localDescription,
-              },
-            })
-          }
-        } else if (payload.type === 'candidate' && payload.candidate) {
-          if (ignoreOfferRef.current) return
-          if (!pc.remoteDescription) {
-            pendingCandidatesRef.current.push(payload.candidate)
-          } else {
-            await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {})
-          }
+        if (payload.type === 'reset-peer') {
+          cleanupPeer()
+          await ensureIceConfig(!iceLoaderRef.current.getCurrent().hasTurn)
+          if (!mountedRef.current || roomIdRef.current !== code) return
+          ensurePeerConnection(code)
+          return
         }
-      } catch {
-        // ignore transient WebRTC negotiation mismatch
-      }
+
+        if (payload.type === 'ice-restart-request') {
+          if (
+            roleRef.current === 'host' &&
+            pcRef.current &&
+            pcRef.current.signalingState !== 'closed' &&
+            typeof pcRef.current.restartIce === 'function'
+          ) {
+            pcRef.current.restartIce()
+          }
+          return
+        }
+
+        await ensureIceConfig(false)
+        if (!mountedRef.current || roomIdRef.current !== code) return
+        const pc = ensurePeerConnection(code)
+
+        try {
+          if (payload.type === 'offer' || payload.type === 'answer') {
+            if (payload.type === 'answer' && pc.signalingState !== 'have-local-offer') return
+            const polite = roleRef.current === 'guest'
+            const offerCollision =
+              payload.type === 'offer' && (makingOfferRef.current || pc.signalingState !== 'stable')
+            ignoreOfferRef.current = !polite && offerCollision
+            if (ignoreOfferRef.current) return
+
+            await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp))
+            if (pcRef.current !== pc) return
+            await flushPendingCandidates(pc)
+            if (pcRef.current !== pc) return
+
+            if (payload.type === 'offer') {
+              const answer = await pc.createAnswer()
+              if (pcRef.current !== pc) return
+              await pc.setLocalDescription(answer)
+              if (pcRef.current !== pc) return
+              socket.emit('live:signal', {
+                roomId: code,
+                payload: {
+                  type: 'answer',
+                  sdp: pc.localDescription?.toJSON?.() ?? pc.localDescription,
+                },
+              })
+            }
+          } else if (payload.type === 'candidate' && payload.candidate) {
+            if (ignoreOfferRef.current) return
+            if (!pc.remoteDescription) {
+              pendingCandidatesRef.current.push(payload.candidate)
+            } else {
+              await pc.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {})
+            }
+          }
+        } catch {
+          // ignore transient WebRTC negotiation mismatch
+        }
+      })
     })
 
     socket.on('live:peer-preview-frame', ({ frame }: { frame: string }) => {
@@ -776,6 +821,8 @@ export function useLiveRoom({
   }, [
     cancelJoin,
     cleanupPeer,
+    enqueuePeerTask,
+    ensureIceConfig,
     ensurePeerConnection,
     flushPendingCandidates,
     joinRoom,
@@ -859,13 +906,18 @@ export function useLiveRoom({
   const reconnectPeer = useCallback(() => {
     const code = roomIdRef.current
     if (!code) return
-    socketRef.current?.emit('live:signal', {
-      roomId: code,
-      payload: { type: 'reset-peer' },
+    enqueuePeerTask(async () => {
+      if (!mountedRef.current || roomIdRef.current !== code) return
+      cleanupPeer()
+      await ensureIceConfig(true)
+      if (!mountedRef.current || roomIdRef.current !== code) return
+      socketRef.current?.emit('live:signal', {
+        roomId: code,
+        payload: { type: 'reset-peer' },
+      })
+      ensurePeerConnection(code)
     })
-    cleanupPeer()
-    ensurePeerConnection(code)
-  }, [cleanupPeer, ensurePeerConnection])
+  }, [cleanupPeer, enqueuePeerTask, ensureIceConfig, ensurePeerConnection])
 
   const updateRoomSettings = useCallback(
     (patch: Partial<LiveSettings>) => {

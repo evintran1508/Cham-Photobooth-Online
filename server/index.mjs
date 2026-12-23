@@ -53,6 +53,8 @@ const DEFAULT_STUN_SERVERS = [
   { urls: 'stun:stun.cloudflare.com:3478' },
 ]
 
+const RESTRICTED_ICE_PORT_RE = /^(?:stuns?|turns?):(?:\/\/)?(?:\[[^\]]+\]|[^/?#:]+):53(?:$|\?)/i
+
 function hasTurnUrl(servers) {
   return servers.some((entry) => {
     const urls = Array.isArray(entry?.urls) ? entry.urls : [entry?.urls]
@@ -60,13 +62,49 @@ function hasTurnUrl(servers) {
   })
 }
 
-async function resolveIceServers() {
+export function sanitizeIceServers(servers) {
+  if (!Array.isArray(servers)) return []
+  const seenStunUrls = new Set()
+  const result = []
+
+  for (const entry of servers) {
+    if (!entry || typeof entry !== 'object') continue
+    const isArrayInput = Array.isArray(entry.urls)
+    const rawUrls = isArrayInput ? entry.urls : [entry.urls]
+    const hasAuth = Boolean(entry.username || entry.credential)
+    const seenInEntry = new Set()
+    const kept = []
+
+    for (const raw of rawUrls) {
+      if (typeof raw !== 'string') continue
+      const url = raw.trim()
+      if (!url || RESTRICTED_ICE_PORT_RE.test(url)) continue
+      if (seenInEntry.has(url)) continue
+      if (!hasAuth && seenStunUrls.has(url)) continue
+      seenInEntry.add(url)
+      if (!hasAuth) seenStunUrls.add(url)
+      kept.push(url)
+    }
+
+    if (kept.length === 0) continue
+
+    const sanitized = { urls: isArrayInput ? kept : kept[0] }
+    if (entry.username !== undefined) sanitized.username = entry.username
+    if (entry.credential !== undefined) sanitized.credential = entry.credential
+    if (entry.credentialType !== undefined) sanitized.credentialType = entry.credentialType
+    result.push(sanitized)
+  }
+
+  return result
+}
+
+export async function resolveIceServers({ env = process.env, fetchImpl = fetch } = {}) {
   // 1. Cloudflare Realtime TURN (1,000 GB/month free tier)
-  const cfKeyId = process.env.CLOUDFLARE_TURN_KEY_ID?.trim()
-  const cfToken = process.env.CLOUDFLARE_TURN_API_TOKEN?.trim()
+  const cfKeyId = env.CLOUDFLARE_TURN_KEY_ID?.trim()
+  const cfToken = env.CLOUDFLARE_TURN_API_TOKEN?.trim()
   if (cfKeyId && cfToken) {
     try {
-      const r = await fetch(
+      const r = await fetchImpl(
         `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(cfKeyId)}/credentials/generate-ice-servers`,
         {
           method: 'POST',
@@ -86,44 +124,55 @@ async function resolveIceServers() {
             ? [data.iceServers]
             : []
         if (list.length > 0) {
-          const merged = [...DEFAULT_STUN_SERVERS, ...list]
-          return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'cloudflare' }
+          const merged = sanitizeIceServers([...DEFAULT_STUN_SERVERS, ...list])
+          if (merged.length > 0) {
+            return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'cloudflare' }
+          }
         }
+      } else {
+        console.error('Cloudflare TURN fetch failed:', r.status)
       }
-    } catch {
-      // fall through to next provider
+    } catch (err) {
+      console.error('Cloudflare TURN fetch error:', err?.name || 'Error')
     }
   }
 
   // 2. Metered TURN (20 GB/month free tier)
-  const meteredDomain = process.env.METERED_TURN_DOMAIN?.trim()
-  const meteredKey = process.env.METERED_TURN_API_KEY?.trim()
+  const meteredDomain = env.METERED_TURN_DOMAIN?.trim()
+  const meteredKey = env.METERED_TURN_API_KEY?.trim()
   if (meteredDomain && meteredKey) {
     try {
       const host = meteredDomain.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
-      const r = await fetch(
+      const r = await fetchImpl(
         `https://${host}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`,
         { signal: AbortSignal.timeout(4500) },
       )
       if (r.ok) {
         const list = await r.json()
         if (Array.isArray(list) && list.length > 0) {
-          const merged = [...DEFAULT_STUN_SERVERS, ...list]
-          return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'metered' }
+          const merged = sanitizeIceServers([...DEFAULT_STUN_SERVERS, ...list])
+          if (merged.length > 0) {
+            return { iceServers: merged, hasTurn: hasTurnUrl(merged), provider: 'metered' }
+          }
         }
+      } else {
+        console.error('Metered TURN fetch failed:', r.status)
       }
-    } catch {
-      // fall through to JSON/STUN
+    } catch (err) {
+      console.error('Metered TURN fetch error:', err?.name || 'Error')
     }
   }
 
   // 3. Static server-side ICE_SERVERS_JSON
-  const rawJson = process.env.ICE_SERVERS_JSON?.trim()
+  const rawJson = env.ICE_SERVERS_JSON?.trim()
   if (rawJson) {
     try {
       const parsed = JSON.parse(rawJson)
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return { iceServers: parsed, hasTurn: hasTurnUrl(parsed), provider: 'custom' }
+        const sanitized = sanitizeIceServers(parsed)
+        if (sanitized.length > 0) {
+          return { iceServers: sanitized, hasTurn: hasTurnUrl(sanitized), provider: 'custom' }
+        }
       }
     } catch {
       // fall through to default STUN
