@@ -195,6 +195,10 @@ main > section:has(> .mobile-capture-room) {
     column-gap: var(--capture-column-gap);
   }
 
+  .wide-capture-room .capture-stage.capture-stage-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .wide-capture-room .capture-camera-card {
     padding: var(--capture-bezel-padding);
   }

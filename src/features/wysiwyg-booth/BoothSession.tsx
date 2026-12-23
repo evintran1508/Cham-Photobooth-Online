@@ -25,6 +25,7 @@ import { captureVideoCanvas, captureVideoFrame, useCamera, type FacingMode } fro
 import { CaptureDock } from '../camera/CaptureDock'
 import { CaptureRoomHeader } from '../camera/CaptureRoomHeader'
 import { CaptureResults } from '../camera/CaptureResults'
+import { CaptureViewToggle, DesktopStripViewport } from '../camera/DesktopStripPreview'
 import { CaptureSettingsDialog } from '../camera/CaptureSettingsDialog'
 import { MobileCapturePreview } from '../camera/MobileCapturePreview'
 import { PoseGuide } from '../meme-pose/PoseGuide'
@@ -469,7 +470,11 @@ export function BoothSession({
 
       {/* Main Capture Grid matching LiveCallStage */}
       <div
-        className="capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-cols-[minmax(0,1fr)_220px] md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-6 lg:gap-y-4"
+        className={`capture-stage grid w-full gap-x-4 gap-y-3.5 md:grid-rows-[auto_minmax(0,1fr)] md:items-start lg:gap-x-6 lg:gap-y-4 ${
+          !isMobile && showFullStrip
+            ? 'capture-stage-strip md:grid-cols-1 lg:grid-cols-1'
+            : 'md:grid-cols-[minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_300px]'
+        }`}
       >
         {isMobile ? (
           <div className={`mobile-capture-visual w-full rounded-2xl transition ${ringLightClasses}`}>
@@ -559,6 +564,127 @@ export function BoothSession({
           </div>
         ) : (
           <div className={`capture-camera-card silver-bezel rounded-2xl p-2.5 transition lg:p-3 ${ringLightClasses}`}>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <CaptureViewToggle showStrip={showFullStrip} onChangeView={setShowFullStrip} />
+              <div className="flex items-center gap-2 text-xs font-bold text-[#3B2218]">
+                <span className="rounded-full bg-[#FAF5ED] px-2.5 py-1 ring-1 ring-[#3B2218]/12 tabular-nums">
+                  {allDone ? `Đã chụp ${takenCount}/${indices.length}` : `Lượt ${targetCell + 1}`}
+                </span>
+                {filterId !== 'none' && (
+                  <span className="rounded-full bg-[#3B2218] px-2.5 py-1 text-[11px] font-bold text-[#FFC83D]">
+                    {getFilter(filterId).label}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {showFullStrip ? (
+              <div>
+                <DesktopStripViewport layout={layout} activeCell={activeCell}>
+                  {layout.cells.map((cell, i) => {
+                    const mine = indices.includes(i)
+                    const shot = shots[i]
+                    const isActiveFeed = !allDone && targetCell === i
+
+                    return (
+                      <div
+                        key={i}
+                        data-strip-cell={i}
+                        className={`absolute overflow-hidden rounded bg-[#26150E] select-none transition ${
+                          isActiveFeed ? 'z-20 ring-2 ring-[#FFC83D]' : 'z-10'
+                        }`}
+                        style={cellPositionPercent(layout, cell)}
+                      >
+                        {isActiveFeed && (
+                          <div className={`absolute inset-0 ${shot ? 'invisible' : ''}`}>
+                            <video
+                              ref={setLocalVideoNode}
+                              autoPlay
+                              playsInline
+                              muted
+                              className="h-full w-full object-cover"
+                              style={{
+                                transform: mirrorLocal ? 'scaleX(-1)' : undefined,
+                                filter: liveFilterCss === 'none' ? undefined : liveFilterCss,
+                              }}
+                            />
+                            <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-full bg-[#FFC83D] px-2 py-0.5 text-[10px] font-bold text-[#3B2218]">
+                              Lượt {i + 1}
+                            </span>
+                            {countVal > 0 && (
+                              <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
+                                <span className="font-display text-5xl font-black tabular-nums text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.75)]">
+                                  {countVal}
+                                </span>
+                              </div>
+                            )}
+                            {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
+                          </div>
+                        )}
+                        {shot ? (
+                          <>
+                            <img
+                              src={shot}
+                              alt={`Ô ${i + 1}`}
+                              draggable={false}
+                              className="relative z-10 h-full w-full object-cover"
+                            />
+                            <span
+                              className={`pointer-events-none absolute top-1.5 left-1.5 z-20 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold ${
+                                mine ? 'text-[#F1E6D6]' : 'text-[#FFC83D]'
+                              }`}
+                            >
+                              {i + 1}
+                            </span>
+                            {mine && (
+                              <button
+                                type="button"
+                                disabled={shooting}
+                                onClick={() => handleRetakeCell(i)}
+                                aria-label={`Chụp lại ô ${i + 1}`}
+                                title="Chụp lại"
+                                className="absolute right-1.5 bottom-1.5 z-20 grid size-7 place-items-center rounded-full bg-black/80 text-[#F1E6D6] transition hover:bg-[#FFC83D] hover:text-[#3B2218]"
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                              </button>
+                            )}
+                          </>
+                        ) : !isActiveFeed ? (
+                          <button
+                            type="button"
+                            disabled={!mine || shooting}
+                            onClick={() => {
+                              if (mine && !shooting) setSelectedCell(i)
+                            }}
+                            className={`flex h-full w-full flex-col items-center justify-center gap-0.5 transition ${
+                              mine
+                                ? 'text-[#F1E6D6] hover:bg-[#3B2218]'
+                                : 'cursor-default text-[#FFC83D]'
+                            }`}
+                          >
+                            <span className="text-sm font-bold tabular-nums">{i + 1}</span>
+                            <span className="text-[10px] font-semibold">
+                              {mine ? 'Chọn ô này' : otherOwnerLabel}
+                            </span>
+                          </button>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center px-2 text-center text-xs font-extrabold uppercase text-[#2B1810]"
+                    style={{ height: `${footerPct}%` }}
+                  >
+                    <StripCaption />
+                  </div>
+                </DesktopStripViewport>
+                {!allDone && !cameraError && (
+                  <p className="mt-2 text-center text-[11px] font-medium text-[#63483B]">
+                    Mẹo: Bấm phím Space để chụp nhanh từng tấm.
+                  </p>
+                )}
+              </div>
+            ) : (
             <div className="capture-camera-screen rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
               <div
                 className={`relative mx-auto w-full max-w-[min(560px,calc(52dvh*1.6))] overflow-hidden rounded-xl bg-[#26150E] transition ${
@@ -608,6 +734,7 @@ export function BoothSession({
                 </p>
               )}
             </div>
+            )}
           </div>
         )}
 
@@ -747,7 +874,7 @@ export function BoothSession({
           )}
         </CaptureDock>
 
-        {!isMobile && (
+        {!isMobile && !showFullStrip && (
           <div className="capture-result-column flex flex-col items-center gap-3 md:sticky md:top-20 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="capture-result-card silver-bezel w-full rounded-2xl p-2 lg:p-2.5">
               <div className="capture-result-screen rounded-xl bg-[#1D100B] p-2 shadow-[inset_0_8px_22px_rgba(0,0,0,0.75)] lg:p-2.5">

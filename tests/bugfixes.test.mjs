@@ -5,6 +5,7 @@ import { createRateLimiter } from '../server/rateLimit.mjs'
 import { detectImageMime } from '../server/storage.mjs'
 import { classifyCameraError } from '../src/features/camera/useCamera.ts'
 import { createIceConfigLoader, hasTurnServer, parseDefaultIceServers } from '../src/features/live-webrtc/iceConfig.ts'
+import { desktopStripWidthCss, getLayout } from '../src/lib/layouts.ts'
 import { clearDraftPhotos, loadDraftPhotos, saveDraftPhotos } from '../src/lib/draftPhotos.ts'
 import { isIosInAppWebView } from '../src/lib/photoDownload.ts'
 import { isHeicFile } from '../src/lib/uploadImage.ts'
@@ -272,4 +273,18 @@ test('createIceConfigLoader deduplicates concurrent calls, retries after failure
   const expired = await loader.load()
   assert.equal(calls, 4)
   assert.equal(expired.iceServers[0].username, 'u4')
+})
+
+test('desktopStripWidthCss clamps tall 1-column strips and multi-column grids cleanly', () => {
+  for (const id of ['1x4', '1x3', '2x1']) {
+    const layout = getLayout(id)
+    const expected = `min(100%, clamp(330px, calc((100cqh - 16px) * ${layout.width / layout.height}), 390px))`
+    assert.equal(desktopStripWidthCss(layout), expected)
+  }
+
+  for (const id of ['2x2', '2x3', '1p2', '3x3']) {
+    const layout = getLayout(id)
+    const expected = `min(100%, clamp(390px, calc((100cqh - 16px) * ${layout.width / layout.height}), 540px))`
+    assert.equal(desktopStripWidthCss(layout), expected)
+  }
 })

@@ -26,6 +26,13 @@ export function cellPositionPercent(layout: Layout, cell: LayoutCell) {
   }
 }
 
+export function desktopStripWidthCss(layout: Pick<Layout, 'cols' | 'width' | 'height'>): string {
+  const ratio = layout.width / layout.height
+  const minW = layout.cols === 1 ? 330 : 390
+  const maxW = layout.cols === 1 ? 390 : 540
+  return `min(100%, clamp(${minW}px, calc((100cqh - 16px) * ${ratio}), ${maxW}px))`
+}
+
 export const PAD = 42
 export const GAP = 18
 export const HEADER_PAD = 42
