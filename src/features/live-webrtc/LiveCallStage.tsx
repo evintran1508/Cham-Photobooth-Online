@@ -154,7 +154,7 @@ function RemotePeerFeed({
               onClick={onReconnectPeer}
               className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#FFC83D] px-2.5 py-1 text-[10px] font-bold text-[#3B2218]"
             >
-              <RefreshCw className="h-2.5 w-2.5" /> Thử P2P
+              <RefreshCw className="h-2.5 w-2.5" /> Kết nối lại
             </button>
           </div>
         )}
@@ -178,7 +178,7 @@ function RemotePeerFeed({
   if (compact) {
     return (
       <div className="flex h-full w-full items-center justify-center p-1 text-center text-[10px] font-semibold text-white/80">
-        {webrtcState === 'failed' ? 'Lỗi P2P' : 'Đang nối...'}
+        {webrtcState === 'failed' ? 'Mất kết nối' : 'Đang nối...'}
       </div>
     )
   }
@@ -189,7 +189,7 @@ function RemotePeerFeed({
         {!peerConnected
           ? 'Đang chờ bạn của bạn tham gia...'
           : webrtcState === 'failed'
-            ? 'Không kết nối được video trực tiếp (có thể do mạng 4G/NAT).'
+            ? 'Không kết nối được video trực tiếp. Hãy thử kết nối lại.'
             : 'Đang kết nối video & âm thanh...'}
       </div>
       {peerConnected && (
@@ -323,7 +323,7 @@ export function LiveCallStage({
   )
 
   const localRoleLabel = role === 'host' ? 'Bạn (Chủ phòng)' : 'Bạn (Khách)'
-  const peerRoleLabel = role === 'host' ? 'Bạn mời' : 'Chủ phòng'
+  const peerRoleLabel = role === 'host' ? 'Khách' : 'Chủ phòng'
 
   const showLocalInStrip = split || isMyTurn
   const splitLocalSide = role === 'host' ? 'left-0' : 'right-0'
@@ -734,7 +734,7 @@ export function LiveCallStage({
                         disabled={shooting || captureDisabled}
                         aria-label={`Chụp ô ${i + 1} · ${owner}`}
                         onClick={() => onCaptureCell(i)}
-                        className="absolute inset-0 z-20 cursor-inherit rounded hover:bg-black/5 focus-visible:-outline-offset-4"
+                        className="absolute inset-0 z-20 cursor-pointer rounded hover:bg-black/5 focus-visible:-outline-offset-4 disabled:cursor-default"
                       />
                     )}
                   </div>
@@ -1029,7 +1029,7 @@ export function LiveCallStage({
                           disabled={shooting || captureDisabled}
                           aria-label={`Chụp ô ${i + 1} · ${owner}`}
                           onClick={() => onCaptureCell(i)}
-                          className="absolute inset-0 cursor-inherit rounded hover:bg-black/5 focus-visible:-outline-offset-4"
+                          className="absolute inset-0 cursor-pointer rounded hover:bg-black/5 focus-visible:-outline-offset-4 disabled:cursor-default"
                         />
                       )}
                     </div>

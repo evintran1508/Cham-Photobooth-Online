@@ -1,5 +1,66 @@
 export type SocialFormat = 'original' | 'story' | 'post'
 export type SocialBackdrop = 'ambient' | 'cocoa' | 'cream'
+export type SocialCardSource = HTMLCanvasElement | HTMLImageElement
+
+export const SOCIAL_FORMAT_OPTIONS: ReadonlyArray<{ id: SocialFormat; label: string }> = [
+  { id: 'original', label: 'Dải gốc' },
+  { id: 'story', label: 'Story 9:16' },
+  { id: 'post', label: 'Bài đăng 4:5' },
+]
+
+export const SOCIAL_BACKDROP_OPTIONS: ReadonlyArray<{
+  id: SocialBackdrop
+  label: string
+  swatchClass: string
+}> = [
+  {
+    id: 'ambient',
+    label: 'Mờ từ ảnh',
+    swatchClass: 'bg-gradient-to-br from-[#FFC83D] via-[#B79C82] to-[#3B2218]',
+  },
+  {
+    id: 'cocoa',
+    label: 'Nền cacao',
+    swatchClass: 'bg-[#3B2218]',
+  },
+  {
+    id: 'cream',
+    label: 'Giấy kem',
+    swatchClass: 'bg-[#F5ECE0]',
+  },
+]
+
+export function getSocialExportFilenameBase(base: string, format: SocialFormat): string {
+  return format === 'original' ? base : `${base}-${format}`
+}
+
+function getSourceDimensions(source: SocialCardSource): { width: number; height: number } {
+  if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
+    return {
+      width: Math.max(1, source.naturalWidth || source.width),
+      height: Math.max(1, source.naturalHeight || source.height),
+    }
+  }
+  return {
+    width: Math.max(1, source.width),
+    height: Math.max(1, source.height),
+  }
+}
+
+export function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => resolve(img)).catch(() => resolve(img))
+      } else {
+        resolve(img)
+      }
+    }
+    img.onerror = () => reject(new Error('Failed to load social export source image'))
+    img.src = url
+  })
+}
 
 const FORMAT_SIZES: Record<Exclude<SocialFormat, 'original'>, { width: number; height: number }> = {
   story: { width: 1080, height: 1920 },
@@ -90,12 +151,13 @@ function drawWashiTape(ctx: CanvasRenderingContext2D, x: number, y: number, angl
 }
 
 export function renderSocialCardCanvas(
-  stripCanvas: HTMLCanvasElement,
+  source: SocialCardSource,
   format: Exclude<SocialFormat, 'original'>,
   backdrop: SocialBackdrop = 'ambient',
   logoImg?: HTMLImageElement | null,
 ): HTMLCanvasElement {
   const { width, height } = FORMAT_SIZES[format]
+  const { width: srcWidth, height: srcHeight } = getSourceDimensions(source)
   const out = document.createElement('canvas')
   out.width = width
   out.height = height
@@ -136,13 +198,13 @@ export function renderSocialCardCanvas(
     try {
       ctx.save()
       ctx.filter = 'blur(46px) saturate(1.25) brightness(0.72)'
-      const srcAspect = stripCanvas.width / Math.max(1, stripCanvas.height)
+      const srcAspect = srcWidth / srcHeight
       const dstAspect = width / height
       let dw = width * 1.2
       let dh = height * 1.2
       if (srcAspect > dstAspect) dw = dh * srcAspect
       else dh = dw / srcAspect
-      ctx.drawImage(stripCanvas, (width - dw) / 2, (height - dh) / 2, dw, dh)
+      ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh)
       ctx.filter = 'none'
       ctx.restore()
     } catch {
@@ -165,9 +227,9 @@ export function renderSocialCardCanvas(
   // 2. Centered tilted photostrip with soft studio shadow & washi tape
   const maxW = Math.round(width * 0.78)
   const maxH = Math.round(height * (format === 'story' ? 0.72 : 0.76))
-  const scale = Math.min(maxW / stripCanvas.width, maxH / stripCanvas.height)
-  const drawW = Math.round(stripCanvas.width * scale)
-  const drawH = Math.round(stripCanvas.height * scale)
+  const scale = Math.min(maxW / srcWidth, maxH / srcHeight)
+  const drawW = Math.round(srcWidth * scale)
+  const drawH = Math.round(srcHeight * scale)
   const cx = width / 2
   const cy = height / 2 - (format === 'story' ? 28 : 18)
 
@@ -186,7 +248,7 @@ export function renderSocialCardCanvas(
 
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(stripCanvas, -drawW / 2, -drawH / 2, drawW, drawH)
+  ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH)
 
   drawWashiTape(ctx, -drawW / 2 + 24, -drawH / 2 + 4, -0.58)
   drawWashiTape(ctx, drawW / 2 - 22, drawH / 2 - 4, -0.52)
@@ -203,4 +265,21 @@ export function renderSocialCardCanvas(
   ctx.restore()
 
   return out
+}
+
+export async function renderSocialCardBlob(
+  source: SocialCardSource,
+  format: Exclude<SocialFormat, 'original'>,
+  backdrop: SocialBackdrop = 'ambient',
+): Promise<Blob> {
+  await document.fonts?.ready.catch(() => {})
+  const logoImg = backdrop === 'cocoa' || backdrop === 'cream' ? await loadChamLogo() : null
+  const cardCanvas = renderSocialCardCanvas(source, format, backdrop, logoImg)
+  return new Promise<Blob>((resolve, reject) => {
+    cardCanvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('Failed to create social card blob'))),
+      'image/png',
+      0.92,
+    )
+  })
 }

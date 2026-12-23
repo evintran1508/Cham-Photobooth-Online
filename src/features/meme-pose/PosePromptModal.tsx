@@ -47,12 +47,12 @@ export function PosePromptModal({ open, online, onAccept, onDecline }: PosePromp
 
         <div className="space-y-2 text-center">
           <h2 id="pose-prompt-title" className="text-xl font-bold tracking-tight text-[#2B1810]">
-            Bạn có muốn gợi ý pose không?
+            Bạn có muốn bật gợi ý tạo dáng không?
           </h2>
           <p className="text-sm leading-relaxed text-[#63483B]">
             {online
-              ? 'Có đầy đủ cả mẫu pose một người và pose đôi, hai người xem cùng ảnh mẫu ở lượt chụp của mình.'
-              : 'Có đầy đủ cả mẫu pose một người và pose đôi ngay cạnh khung chụp để bạn dễ nhìn khi tạo dáng.'}
+              ? 'Có đầy đủ cả mẫu tạo dáng một người và hai người, hai người xem cùng ảnh mẫu ở lượt chụp của mình.'
+              : 'Có đầy đủ cả mẫu tạo dáng một người và hai người ngay cạnh khung chụp để bạn dễ nhìn khi tạo dáng.'}
           </p>
         </div>
 

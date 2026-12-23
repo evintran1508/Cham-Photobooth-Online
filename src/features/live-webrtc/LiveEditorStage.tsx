@@ -113,7 +113,15 @@ export function LiveEditorStage({
       ? editorDraft.filterIntensity
       : filterIntensity
 
+  const theme = getFrameTheme(activeFrameId, layout.id)
+  const solidFrames = getSolidFrames()
+  const specialFrames = getSpecialFramesForLayout(layout.id)
+  const filter = getFilter(activeFilterId)
+  const n = cellCount(layout)
+  const { width, height, cells } = getFrameGeometry(layout, theme)
+
   const [localOrder, setLocalOrder] = useState<number[]>(() => photos.map((_, i) => i))
+  const resolvedLocalOrder = localOrder.length === n ? localOrder : Array.from({ length: n }, (_, i) => i)
   const [localDecorSeed, setLocalDecorSeed] = useState(() => Math.floor(Math.random() * 100000) + 1)
   const [localPhotoTitle, setLocalPhotoTitle] = useState('')
   const [defaultPhotoTitle, setDefaultPhotoTitle] = useState('Chạm Photobooth #1')
@@ -121,22 +129,15 @@ export function LiveEditorStage({
   const [localStrokes, setLocalStrokes] = useState<DoodleStroke[]>([])
   const [activeStroke, setActiveStroke] = useState<DoodleStroke | null>(null)
   const [drawingMode, setDrawingMode] = useState(false)
-  const [brushColor, setBrushColor] = useState('#171514')
+  const [brushColor, setBrushColor] = useState(theme.fg)
   const [brushWidth, setBrushWidth] = useState(4)
   const isDrawingRef = useRef(false)
 
-  const order = !canEdit && editorDraft?.order?.length === photos.length ? editorDraft.order : localOrder
+  const order = !canEdit && editorDraft?.order?.length === n ? editorDraft.order : resolvedLocalOrder
   const activeDecorSeed =
     !canEdit && editorDraft?.decorSeed !== undefined ? editorDraft.decorSeed : localDecorSeed
   const activeStrokes = !canEdit && editorDraft?.strokes ? editorDraft.strokes : localStrokes
   const [dateText] = useState(() => new Date().toLocaleDateString('vi-VN'))
-
-  const theme = getFrameTheme(activeFrameId, layout.id)
-  const solidFrames = getSolidFrames()
-  const specialFrames = getSpecialFramesForLayout(layout.id)
-  const filter = getFilter(activeFilterId)
-  const n = cellCount(layout)
-  const { width, height, cells } = getFrameGeometry(layout, theme)
 
   const stageRef = useRef<Konva.Stage>(null)
   const imgs = useFilteredCanvases(photos, filter, activeFilterIntensity)
@@ -211,7 +212,7 @@ export function LiveEditorStage({
     }
     node.position({ x: fromCell.x, y: fromCell.y })
     if (best !== from) {
-      const next = [...localOrder]
+      const next = [...resolvedLocalOrder]
       ;[next[from], next[best]] = [next[best], next[from]]
       setLocalOrder(next)
       pushDraft({ order: next })
@@ -258,7 +259,7 @@ export function LiveEditorStage({
   }
 
   const assignedEditorLabel =
-    editorRole === 'host' ? 'Chủ phòng' : editorRole === 'guest' ? 'Bạn mời' : 'Cả hai'
+    editorRole === 'host' ? 'Chủ phòng' : editorRole === 'guest' ? 'Khách' : 'Cả hai'
 
   const revealFrame = finalExport ? getFrameTheme(finalExport.frameId, layout.id) : theme
   const revealFilter = finalExport ? getFilter(finalExport.filterId) : filter
@@ -312,12 +313,12 @@ export function LiveEditorStage({
                 setSessionRecordId(null)
                 onReturnToBooth()
               }}
-              aria-label="Chụp tiếp / Chụp lại"
-              title="Chụp tiếp / Chụp lại"
+              aria-label="Quay lại phòng chụp"
+              title="Quay lại phòng chụp"
               className="inline-flex size-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#3B2218] text-xs font-semibold text-[#F1E6D6] transition hover:bg-[#4B2C1F] sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5"
             >
               <ArrowLeft className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
-              <span className="hidden sm:inline">Chụp tiếp / Chụp lại</span>
+              <span className="hidden sm:inline">Quay lại phòng chụp</span>
             </button>
           )}
         </div>
@@ -521,7 +522,7 @@ export function LiveEditorStage({
                     filterIntensity: activeFilterIntensity,
                     caption: DEFAULT_STRIP_CAPTION,
                     photoTitle: localPhotoTitle.trim() || undefined,
-                    order: localOrder,
+                    order: resolvedLocalOrder,
                     decorSeed: localDecorSeed,
                     dateText,
                     strokes: localStrokes,
@@ -572,6 +573,7 @@ export function LiveEditorStage({
           photoTitle={finalExport.photoTitle}
           motionClips={motionClips}
           existingRecordId={sessionRecordId}
+          backLabel={canEdit ? 'Chỉnh sửa lại' : 'Quay lại'}
           onSavedRecord={setSessionRecordId}
           onClose={onClearFinalExport}
         />

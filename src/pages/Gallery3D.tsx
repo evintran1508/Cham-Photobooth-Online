@@ -19,7 +19,9 @@ import { CopyTextButton } from '../components/CopyTextButton'
 import { PhotoDownloads } from '../components/PhotoDownloads'
 import { PhotoViewer } from '../components/PhotoViewer'
 import { SaveSettingsButton } from '../components/SaveSettingsButton'
+import { SocialExportControls } from '../components/SocialExportControls'
 import { VideoPreviewDialog } from '../components/VideoPreviewDialog'
+import { useSocialExport } from '../features/export-reveal/useSocialExport'
 import { MAX_3D_SLOTS } from '../features/gallery-3d/galleryMath'
 import { Gallery3DScene, type PillState } from '../features/gallery-3d/Gallery3DScene'
 import '../features/gallery-3d/gallery3d.css'
@@ -36,6 +38,7 @@ import {
   HISTORY_CHANGED_EVENT,
   listSavedStrips,
 } from '../lib/savedHistory'
+import { loadImageFromUrl } from '../lib/socialExport'
 
 type ActiveView = 'gallery' | 'list' | 'detail'
 
@@ -54,6 +57,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
   const qrDialogRef = useRef<HTMLDialogElement>(null)
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
   const revealTimerRef = useRef<number | null>(null)
+  const detailImageCacheRef = useRef<{ id: string; url: string; img: HTMLImageElement } | null>(null)
   const itemUrlsRef = useRef<string[]>([])
   const cellUrlsRef = useRef<string[]>([])
   const videoUrlRef = useRef<string | null>(null)
@@ -88,6 +92,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
   const [qrState, setQrState] = useState<'idle' | 'uploading' | 'ready'>('idle')
   const [qrData, setQrData] = useState<{
     itemId: string
+    cacheKey: string
     url: string
     qrImage: string
     hasVideo: boolean
@@ -232,6 +237,23 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
     selectedItemIdx !== null && items[selectedItemIdx] ? items[selectedItemIdx] : null
   const activeCellUrls =
     selectedItem && selectedCellOwnerId === selectedItem.id ? selectedCellUrls : []
+
+  const social = useSocialExport({
+    sourceKey: view === 'detail' && selectedItem ? selectedItem.id : null,
+    originalBlob: selectedItem?.stripBlob ?? null,
+    originalUrl: selectedItem?.stripUrl ?? '',
+    baseFilename: selectedItem ? `cham-${selectedItem.createdAt}` : 'cham',
+    resolveSource: async () => {
+      if (!selectedItem) return null
+      const cached = detailImageCacheRef.current
+      if (cached && cached.id === selectedItem.id && cached.url === selectedItem.stripUrl) {
+        return cached.img
+      }
+      const img = await loadImageFromUrl(selectedItem.stripUrl)
+      detailImageCacheRef.current = { id: selectedItem.id, url: selectedItem.stripUrl, img }
+      return img
+    },
+  })
 
   const isReducedMotion = useCallback(() => {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -458,27 +480,27 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
   }, [backToGallery, detailOrigin, lastViewedIdx, openListView, selectedItemIdx, webglError])
 
   const handleCopyItem = useCallback(
-    async (item: Gallery3DItem) => {
+    async (item: Gallery3DItem, targetBlob: Blob) => {
       if (!canCopyImage) {
         toast.error('Trình duyệt chưa hỗ trợ sao chép ảnh trực tiếp.')
         return
       }
       try {
-        await copyPngBlobToClipboard(item.stripBlob)
+        await copyPngBlobToClipboard(targetBlob)
         setCopiedId(item.id)
         window.setTimeout(() => {
           setCopiedId((cur) => (cur === item.id ? null : cur))
         }, 2000)
       } catch {
-        toast.error('Không sao chép được ảnh. Hãy dùng nút Tải Ảnh.')
+        toast.error('Không sao chép được ảnh. Hãy dùng nút Tải ảnh.')
       }
     },
     [canCopyImage],
   )
 
   const handleOpenQr = useCallback(
-    async (item: Gallery3DItem) => {
-      if (qrData && qrData.itemId === item.id) {
+    async (item: Gallery3DItem, targetBlob: Blob, cacheKey: string) => {
+      if (qrData && qrData.cacheKey === cacheKey) {
         setQrState('ready')
         return
       }
@@ -487,14 +509,20 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
         const attachedVideo = item.videoBlob
           ? { blob: item.videoBlob, ext: item.videoExt ?? ('mp4' as const) }
           : null
-        const exported = await createQrExport(item.stripBlob, attachedVideo)
+        const exported = await createQrExport(targetBlob, attachedVideo)
         const { toDataURL } = await import('qrcode')
         const qrImage = await toDataURL(exported.url, { width: 360, margin: 4 })
-        setQrData({ itemId: item.id, url: exported.url, qrImage, hasVideo: Boolean(attachedVideo) })
+        setQrData({
+          itemId: item.id,
+          cacheKey,
+          url: exported.url,
+          qrImage,
+          hasVideo: Boolean(attachedVideo),
+        })
         setQrState('ready')
       } catch {
         setQrState('idle')
-        toast.error('Chưa tạo được mã QR tải ảnh. Hãy thử lại hoặc dùng nút Tải Ảnh.')
+        toast.error('Chưa tạo được mã QR tải ảnh. Hãy thử lại hoặc dùng nút Tải ảnh.')
       }
     },
     [qrData],
@@ -687,24 +715,26 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
           Trang chủ
         </Link>
 
-        <div className="g3d-arrows">
-          <button
-            type="button"
-            aria-label="Xem ảnh trước"
-            onClick={() => sceneRef.current?.step(-1)}
-            className="g3d-arrow"
-          >
-            <ArrowLeft />
-          </button>
-          <button
-            type="button"
-            aria-label="Xem ảnh tiếp theo"
-            onClick={() => sceneRef.current?.step(1)}
-            className="g3d-arrow"
-          >
-            <ArrowRight />
-          </button>
-        </div>
+        {items.length > 0 && (
+          <div className="g3d-arrows">
+            <button
+              type="button"
+              aria-label="Xem ảnh trước"
+              onClick={() => sceneRef.current?.step(-1)}
+              className="g3d-arrow"
+            >
+              <ArrowLeft />
+            </button>
+            <button
+              type="button"
+              aria-label="Xem ảnh tiếp theo"
+              onClick={() => sceneRef.current?.step(1)}
+              className="g3d-arrow"
+            >
+              <ArrowRight />
+            </button>
+          </div>
+        )}
 
         {isFocused && focusedItem && (
           <div className="g3d-focus-bar">
@@ -729,14 +759,20 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
         <div className="g3d-hint">
           <span className="g3d-mask">
             <span className="g3d-rise" style={{ animationDelay: '250ms' }}>
-              {isFocused ? 'Nhấn vào ảnh để mở chi tiết' : 'Cuộn hoặc kéo để dạo quanh'}
+              {items.length === 0
+                ? 'Chưa có bộ ảnh nào'
+                : isFocused
+                  ? 'Nhấn vào ảnh để mở chi tiết'
+                  : 'Cuộn hoặc kéo để dạo quanh'}
             </span>
           </span>
           <span className="g3d-mask">
             <span className="g3d-rise" style={{ animationDelay: '310ms' }}>
-              {isFocused
-                ? 'Dùng mũi tên để chuyển bộ ảnh · Esc để lùi'
-                : 'Nhấn vào khung ảnh để xem gần hơn'}
+              {items.length === 0
+                ? 'Mở Danh sách để chụp bộ ảnh mới'
+                : isFocused
+                  ? 'Dùng mũi tên để chuyển bộ ảnh · Esc để lùi'
+                  : 'Nhấn vào khung ảnh để xem gần hơn'}
             </span>
           </span>
         </div>
@@ -859,20 +895,20 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                   type="button"
                   onClick={() =>
                     setZoomed({
-                      src: selectedItem.stripUrl,
+                      src: social.activeUrl,
                       title: selectedItem.title,
-                      blob: selectedItem.stripBlob,
-                      filename: `cham-${selectedItem.createdAt}.png`,
+                      blob: social.activeBlob ?? selectedItem.stripBlob,
+                      filename: `${social.activeBase}.png`,
                     })
                   }
-                  aria-label="Phóng to dải ảnh"
+                  aria-label="Phóng to ảnh"
                   className="group relative mx-auto flex w-full max-w-[300px] items-center justify-center rounded-2xl bg-[#3B2218]/8 p-5 ring-1 ring-[#3B2218]/12 transition hover:bg-[#3B2218]/12"
                 >
                   <img
-                    src={selectedItem.stripUrl}
+                    src={social.activeUrl}
                     alt={selectedItem.title}
-                    style={{ opacity: heroHiddenForFlyer ? 0 : 1 }}
-                    className="max-h-[430px] w-auto rounded-[3px] object-contain shadow-[0_14px_30px_rgba(38,21,14,0.28)] transition group-hover:brightness-[0.97]"
+                    style={{ opacity: heroHiddenForFlyer ? 0 : social.isRendering ? 0.72 : 1 }}
+                    className="max-h-[430px] max-w-full w-auto rounded-[3px] object-contain shadow-[0_14px_30px_rgba(38,21,14,0.28)] transition group-hover:brightness-[0.97]"
                   />
                   <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#2B1810]/82 px-2.5 py-1 text-[11px] font-bold text-[#F1E6D6] shadow-sm backdrop-blur-xs">
                     <ZoomIn className="h-3.5 w-3.5" />
@@ -907,25 +943,49 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     </button>
                   </div>
 
+                  <SocialExportControls
+                    variant="light"
+                    align="start"
+                    format={social.format}
+                    backdrop={social.backdrop}
+                    onChangeFormat={(next) => {
+                      social.setFormat(next)
+                      setCopiedId(null)
+                      setQrState('idle')
+                    }}
+                    onChangeBackdrop={(next) => {
+                      social.setBackdrop(next)
+                      setCopiedId(null)
+                      setQrState('idle')
+                    }}
+                  />
+
                   {/* Tier 1: Download + Share + Copy aligned on one clean row */}
                   <PhotoDownloads
-                    key={selectedItem.id}
-                    base={`cham-${selectedItem.createdAt}`}
-                    stripBlob={selectedItem.stripBlob}
+                    key={`${selectedItem.id}-${social.format}`}
+                    base={social.activeBase}
+                    stripBlob={social.activeBlob ?? selectedItem.stripBlob}
+                    disabled={social.isRendering}
                     shareStrip
                     extraAction={
                       canCopyImage ? (
                         <button
                           type="button"
-                          onClick={() => void handleCopyItem(selectedItem)}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FAF5ED] px-4 py-2.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1]"
+                          disabled={social.isRendering}
+                          onClick={() =>
+                            void handleCopyItem(
+                              selectedItem,
+                              social.activeBlob ?? selectedItem.stripBlob,
+                            )
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FAF5ED] px-4 py-2.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:opacity-60"
                         >
                           {copiedId === selectedItem.id ? (
                             <Check className="size-4 text-emerald-700" />
                           ) : (
                             <Copy className="size-4" />
                           )}
-                          {copiedId === selectedItem.id ? 'Đã chép' : 'Sao chép'}
+                          {copiedId === selectedItem.id ? 'Đã sao chép' : 'Sao chép'}
                         </button>
                       ) : undefined
                     }
@@ -935,8 +995,14 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                   <div className={`grid gap-2.5 ${hasSavedVideo ? 'grid-cols-2' : 'grid-cols-1'}`}>
                     <button
                       type="button"
-                      disabled={qrState === 'uploading'}
-                      onClick={() => void handleOpenQr(selectedItem)}
+                      disabled={qrState === 'uploading' || social.isRendering}
+                      onClick={() =>
+                        void handleOpenQr(
+                          selectedItem,
+                          social.activeBlob ?? selectedItem.stripBlob,
+                          social.cacheKey,
+                        )
+                      }
                       className="flex items-center gap-3 rounded-2xl bg-[#FAF5ED] px-3.5 py-3 text-left text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:cursor-wait disabled:opacity-65"
                     >
                       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#3B2218]/8 text-[#3B2218]">
@@ -1080,7 +1146,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                 >
                   <span className="btn-gallery-3d-inner gap-1.5 px-3.5 py-1.5 text-xs font-bold whitespace-nowrap">
                     <Box className="h-3.5 w-3.5 text-[#FFC83D]" />
-                    <span>Kho ảnh 3D</span>
+                    <span>Sảnh 3D</span>
                   </span>
                 </button>
               )}
@@ -1109,31 +1175,33 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
               </h2>
               <p className="text-xs text-[#D8C4AE]">
                 {items.length === 0
-                  ? 'Chưa có bộ ảnh nào đã lưu trên thiết bị này.'
+                  ? 'Chưa có bộ ảnh nào được lưu trên thiết bị này.'
                   : `${items.length} bộ ảnh đã lưu trên thiết bị này.`}
               </p>
             </div>
 
-            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <div className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-full bg-[#F1E6D6]/10 px-3.5 ring-1 ring-[#F1E6D6]/22 focus-within:ring-[#FFC83D] sm:flex-none">
-                <Search className="h-3.5 w-3.5 shrink-0 text-[#D8C4AE]" />
-                <input
-                  ref={searchInputRef}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm ảnh…"
-                  aria-label="Tìm kiếm trong CHẠM GALLERIES"
-                  className="w-full min-w-0 bg-transparent text-xs text-[#F1E6D6] caret-[#FFC83D] placeholder:text-[#D8C4AE]/70 focus:outline-none"
-                />
+            {items.length > 0 && (
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-full bg-[#F1E6D6]/10 px-3.5 ring-1 ring-[#F1E6D6]/22 focus-within:ring-[#FFC83D] sm:flex-none">
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[#D8C4AE]" />
+                  <input
+                    ref={searchInputRef}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm ảnh…"
+                    aria-label="Tìm kiếm trong CHẠM GALLERIES"
+                    className="w-full min-w-0 bg-transparent text-xs text-[#F1E6D6] caret-[#FFC83D] placeholder:text-[#D8C4AE]/70 focus:outline-none"
+                  />
+                </div>
+                <Link
+                  to="/setup"
+                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Chụp mới
+                </Link>
               </div>
-              <Link
-                to="/setup"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                Chụp mới
-              </Link>
-            </div>
+            )}
           </div>
 
           {/* Cards Grid (identical cream .silver-panel aesthetic to old History.tsx) */}
@@ -1253,7 +1321,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
               className="mx-auto aspect-square w-52 rounded-xl bg-white p-1"
             />
             <p className="text-xs text-[#63483B]">
-              Link hết hạn tự động sau 24 giờ{qrData.hasVideo ? ' · Đã kèm video' : ''}.
+              Link hết hạn tự động sau 24 giờ{qrData.hasVideo ? ' · Đã kèm video hậu trường' : ''}.
             </p>
             <div className="flex items-center gap-2 rounded-xl bg-[#FAF5ED] p-2.5 ring-1 ring-[#3B2218]/12">
               <p className="min-w-0 flex-1 select-all break-all font-mono text-[11px]">

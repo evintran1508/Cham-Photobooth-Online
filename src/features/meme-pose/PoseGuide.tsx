@@ -125,7 +125,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
         {enabled && (
           <button
             type="button"
-            aria-label="Mở menu ảnh tạo dáng"
+            aria-label="Chọn mẫu tạo dáng"
             aria-haspopup="dialog"
             disabled={shooting}
             className="flex min-h-11 min-w-11 max-w-[calc(100%_-_3.25rem)] items-center justify-center rounded-md"
@@ -181,11 +181,11 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
       </dialog>
       <dialog
         ref={dialog}
-        aria-label="Chọn pose"
+        aria-label="Chọn mẫu tạo dáng"
         className="silver-panel fixed inset-0 m-auto max-h-[85dvh] w-[min(92vw,32rem)] space-y-4 overflow-y-auto rounded-2xl p-4 backdrop:bg-black/60"
       >
         <div className="flex items-center justify-between">
-          <strong>{canEdit ? 'Chọn pose' : 'Xem mẫu pose'}</strong>
+          <strong>{canEdit ? 'Chọn mẫu tạo dáng' : 'Xem mẫu tạo dáng'}</strong>
           <button
             type="button"
             aria-label="Đóng"
@@ -206,7 +206,7 @@ export function PoseGuide({ rounds, cell, shots, shooting, shared, embedded, pro
               onClick={() => setCoupleTab(pair)}
               className="rounded-full bg-[#FAF5ED] px-3.5 py-1.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/12 transition hover:bg-white aria-pressed:bg-[#3B2218] aria-pressed:text-[#F1E6D6]"
             >
-              {pair ? 'Pose đôi' : 'Pose một người'}
+              {pair ? 'Tạo dáng đôi' : 'Tạo dáng một người'}
             </button>
           ))}
         </div>

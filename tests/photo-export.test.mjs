@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { triggerBlobDownload } from '../src/lib/photoDownload.ts'
+import {
+  getSocialExportFilenameBase,
+  SOCIAL_BACKDROP_OPTIONS,
+  SOCIAL_FORMAT_OPTIONS,
+} from '../src/lib/socialExport.ts'
 import { stripCaptionText } from '../src/lib/stripCaption.ts'
 
 test('legacy and empty captions use Chạm Photobooth and custom text is kept', () => {
@@ -61,4 +66,26 @@ test('each download clicks one link with only the requested image blob and filen
   assert.equal(revokeURL.mock.callCount(), 0)
   cleanup.forEach((callback) => callback())
   assert.deepEqual(revokeURL.mock.calls.map(({ arguments: args }) => args), [['blob:photo-0'], ['blob:photo-1']])
+})
+
+test('social export format/backdrop options and filename helper match reveal and detail views', () => {
+  assert.deepEqual(
+    SOCIAL_FORMAT_OPTIONS.map((o) => ({ id: o.id, label: o.label })),
+    [
+      { id: 'original', label: 'Dải gốc' },
+      { id: 'story', label: 'Story 9:16' },
+      { id: 'post', label: 'Bài đăng 4:5' },
+    ],
+  )
+  assert.deepEqual(
+    SOCIAL_BACKDROP_OPTIONS.map((o) => ({ id: o.id, label: o.label })),
+    [
+      { id: 'ambient', label: 'Mờ từ ảnh' },
+      { id: 'cocoa', label: 'Nền cacao' },
+      { id: 'cream', label: 'Giấy kem' },
+    ],
+  )
+  assert.equal(getSocialExportFilenameBase('cham-123', 'original'), 'cham-123')
+  assert.equal(getSocialExportFilenameBase('cham-123', 'story'), 'cham-123-story')
+  assert.equal(getSocialExportFilenameBase('cham-123', 'post'), 'cham-123-post')
 })

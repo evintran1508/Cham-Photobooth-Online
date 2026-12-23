@@ -53,7 +53,7 @@ export function Footer() {
             </Link>
             <p className="text-xs leading-relaxed text-[#D8C4AE]">
               Chụp ảnh lấy liền trực tuyến hoặc tải ảnh sẵn có để ghép khung với chế độ Solo,
-              Live, Relay và Upload, bộ lọc màu G&apos;MIC cùng kho ảnh lưu trên thiết bị của bạn.
+              Live, Relay và Upload, bộ lọc màu film cùng kho ảnh lưu trên thiết bị của bạn.
             </p>
           </div>
 

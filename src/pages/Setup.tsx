@@ -76,12 +76,12 @@ export default function Setup() {
           <button
             type="button"
             onClick={() => nav('/')}
-            aria-label="Đổi loại chụp"
-            title="Đổi loại chụp"
+            aria-label="Đổi kiểu chụp"
+            title="Đổi kiểu chụp"
             className="silver-panel inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-bold transition hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2"
           >
             <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-[#3B2218]" />
-            <span className="hidden sm:inline">Đổi loại chụp</span>
+            <span className="hidden sm:inline">Đổi kiểu chụp</span>
           </button>
 
           <span className="silver-panel inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold">
@@ -97,7 +97,7 @@ export default function Setup() {
             Thiết lập khung chụp
           </h1>
           <p className="text-sm text-[#D8C4AE]">
-            Màu lọc và họa tiết trang trí sẽ được chọn sau khi hoàn tất chọn ảnh.
+            Khung ảnh, họa tiết và bộ lọc màu sẽ được chọn sau khi chụp xong.
           </p>
         </div>
       </div>

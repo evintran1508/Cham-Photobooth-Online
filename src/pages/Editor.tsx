@@ -225,7 +225,7 @@ export default function Editor() {
               Trang trí ảnh của bạn
             </h1>
             <p className="text-sm text-[#D8C4AE]">
-              Chọn khung màu hoặc khung đặc biệt, màu lọc và ký tay trước khi nhận ảnh.
+              Chọn khung màu hoặc khung đặc biệt, bộ lọc màu và ký tay trước khi nhận ảnh.
             </p>
           </div>
 

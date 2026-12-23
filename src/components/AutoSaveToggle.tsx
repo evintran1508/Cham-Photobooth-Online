@@ -64,7 +64,7 @@ export function AutoSaveToggle({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-bold text-[#2B1810]">Lưu vào kho ảnh</span>
         <span className="text-[11px] text-[#63483B]">
-          {autoSave ? 'Tự động lưu khi xuất ảnh' : 'Bấm Lưu lại mới lưu'}
+          {autoSave ? 'Tự động lưu khi xuất ảnh' : 'Bấm Lưu kho ảnh để lưu'}
         </span>
       </div>
       <div className="grid grid-cols-2 rounded-full bg-[#DFD0BC] p-1">

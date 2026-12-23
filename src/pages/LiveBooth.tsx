@@ -31,7 +31,7 @@ import { useBooth } from '../store'
 
 const EDITOR_ROLE_OPTIONS: Array<{ id: EditorRole; label: string }> = [
   { id: 'host', label: 'Chủ phòng' },
-  { id: 'guest', label: 'Bạn mời' },
+  { id: 'guest', label: 'Khách' },
   { id: 'both', label: 'Cả hai' },
 ]
 
@@ -288,7 +288,7 @@ export default function LiveBooth() {
                   {lobbyEditorRole === 'host'
                     ? 'Chỉ chủ phòng được đổi lượt chụp, trang trí và xuất ảnh cho cả hai.'
                     : lobbyEditorRole === 'guest'
-                      ? 'Bạn mời sẽ đổi lượt chụp, trang trí và xuất ảnh cho cả hai.'
+                      ? 'Khách sẽ đổi lượt chụp, trang trí và xuất ảnh cho cả hai.'
                       : 'Cả hai người có thể tự đổi lượt, trang trí và xuất bản riêng.'}
                 </p>
               </div>

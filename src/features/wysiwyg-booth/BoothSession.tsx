@@ -678,11 +678,6 @@ export function BoothSession({
                     <StripCaption />
                   </div>
                 </DesktopStripViewport>
-                {!allDone && !cameraError && (
-                  <p className="mt-2 text-center text-[11px] font-medium text-[#63483B]">
-                    Mẹo: Bấm phím Space để chụp nhanh từng tấm.
-                  </p>
-                )}
               </div>
             ) : (
             <div className="capture-camera-screen rounded-xl bg-[#1D100B] p-2.5 shadow-[inset_0_8px_24px_rgba(0,0,0,0.8)] lg:p-3">
@@ -712,12 +707,6 @@ export function BoothSession({
                   </span>
                 )}
 
-                {filterId !== 'none' && (
-                  <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-[#FFC83D]">
-                    {getFilter(filterId).label}
-                  </span>
-                )}
-
                 {countVal > 0 && (
                   <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/25">
                     <span className="font-display text-7xl font-black tabular-nums text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
@@ -728,12 +717,12 @@ export function BoothSession({
 
                 {flash && <div className="pointer-events-none absolute inset-0 z-40 bg-white" />}
               </div>
-              {!allDone && !cameraError && (
-                <p className="mt-2 text-center text-[11px] font-medium text-[#D8C4AE]/80">
-                  Mẹo: Bấm phím Space để chụp nhanh từng tấm.
-                </p>
-              )}
             </div>
+            )}
+            {!allDone && !cameraError && (
+              <p className="mt-2 text-center text-[11px] font-medium text-[#4A3327]">
+                Mẹo: Bấm phím Space để chụp nhanh từng tấm.
+              </p>
             )}
           </div>
         )}

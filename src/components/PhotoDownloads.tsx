@@ -18,6 +18,7 @@ export function PhotoDownloads({
   light = false,
   shareStrip = false,
   fullWidth = false,
+  disabled = false,
   extraAction,
 }: {
   base: string
@@ -25,6 +26,7 @@ export function PhotoDownloads({
   light?: boolean
   shareStrip?: boolean
   fullWidth?: boolean
+  disabled?: boolean
   extraAction?: ReactNode
 }) {
   const [sharing, setSharing] = useState(false)
@@ -62,7 +64,7 @@ export function PhotoDownloads({
       return true
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return true
-      setError('Không chia sẻ được ảnh. Bạn có thể thử lại hoặc dùng nút Tải Ảnh.')
+      setError('Không chia sẻ được ảnh. Bạn có thể thử lại hoặc dùng nút Tải ảnh.')
       return false
     } finally {
       setSharing(false)
@@ -86,7 +88,7 @@ export function PhotoDownloads({
       setError('')
       setWebViewImageUrl(dataUrl)
     } catch {
-      setError('Không mở được ảnh để lưu. Hãy mở trang bằng Safari rồi nhấn Tải Ảnh.')
+      setError('Không mở được ảnh để lưu. Hãy mở trang bằng Safari rồi nhấn Tải ảnh.')
     }
   }
 
@@ -99,16 +101,17 @@ export function PhotoDownloads({
       >
         <button
           type="button"
+          disabled={disabled}
           className={`${actionClass} ${primary} ${fullWidth ? 'h-11 min-w-[110px] flex-1' : ''}`}
           onClick={() => void handleDownload()}
         >
           <Download className="size-4 shrink-0" />
-          Tải Ảnh
+          Tải ảnh
         </button>
         {sharePhoto && supportsShare(sharePhoto) && (
           <button
             type="button"
-            disabled={sharing}
+            disabled={disabled || sharing}
             className={`${actionClass} ${secondary} ${fullWidth ? 'h-11 shrink-0' : ''}`}
             onClick={() => void share(sharePhoto)}
           >

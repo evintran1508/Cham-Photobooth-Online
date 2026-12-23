@@ -775,7 +775,7 @@ export function useLiveRoom({
           settings.editorRole === 'host'
             ? 'Chủ phòng'
             : settings.editorRole === 'guest'
-              ? 'Bạn mời'
+              ? 'Khách'
               : 'Cả hai người'
         toast.info(`Quyền chỉnh sửa & xuất ảnh: ${label}.`, { id: 'live-editor-role' })
       }
