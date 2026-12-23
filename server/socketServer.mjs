@@ -4,7 +4,7 @@ import { createAdapter } from '@socket.io/redis-adapter'
 import { validPosePlan } from './posePlan.mjs'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { createLiveRooms } from './liveRooms.mjs'
-import { cancelLiveCapture, liveCaptureSnapshot, registerLiveCapture, resetLiveCapture, swapLiveCapture } from './liveCapture.mjs'
+import { cancelLiveCapture, CELLS_BY_LAYOUT, liveCaptureSnapshot, registerLiveCapture, resetLiveCapture, swapLiveCapture } from './liveCapture.mjs'
 import { SOCKET_REDIS_KEY } from './redis.mjs'
 import { createRateLimiter } from './rateLimit.mjs'
 
@@ -220,25 +220,68 @@ export function attachSocketServer(httpServer, options = {}) {
       socket.volatile.to(`live:${code}`).emit('live:peer-preview-frame', { frame })
     })
 
-    onRoomChange('live:update-settings', async ({ roomId, settings }) => {
+    onRoomChange('live:update-settings', async ({ roomId, settings } = {}, ack) => {
       const code = joinedRoom(roomId)
-      if (!code || !settings || typeof settings !== 'object') return
+      if (!code || !settings || typeof settings !== 'object') {
+        if (typeof ack === 'function') ack({ ok: false })
+        return
+      }
       const updated = await rooms.update(code, (room) => {
         if (room[socket.data.liveRole + 'Id'] !== socket.id) return null
-        if ('posePlan' in settings && (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length))) return null
-        const changedLayout = settings.layoutId && settings.layoutId !== room.settings.layoutId
-        room.settings = {
-          ...room.settings,
-          ...settings,
-          countdown: 'countdown' in settings
-            ? normalizeCountdown(settings.countdown)
-            : room.settings.countdown,
+        if ('layoutId' in settings && !Object.hasOwn(CELLS_BY_LAYOUT, settings.layoutId)) return null
+        const changedLayout = Boolean(settings.layoutId && settings.layoutId !== room.settings.layoutId)
+        if (changedLayout && room.capture?.active) return null
+        const nextLayoutId = changedLayout ? settings.layoutId : room.settings.layoutId
+        const nextTotal = CELLS_BY_LAYOUT[nextLayoutId] ?? 4
+        if (
+          !changedLayout &&
+          'posePlan' in settings &&
+          (socket.id !== room.hostId || !validPosePlan(settings.posePlan, room.settings.cellOwners?.length ?? nextTotal))
+        ) {
+          return null
         }
-        return { settings: room.settings, capture: changedLayout ? resetLiveCapture(room) : null }
+
+        const nextSettings = {
+          ...room.settings,
+          layoutId: nextLayoutId,
+          ...(typeof settings.frameId === 'string' ? { frameId: settings.frameId } : {}),
+          ...(typeof settings.filterId === 'string' ? { filterId: settings.filterId } : {}),
+          ...('countdown' in settings ? { countdown: normalizeCountdown(settings.countdown) } : {}),
+          ...('liveStyle' in settings
+            ? { liveStyle: settings.liveStyle === 'split' ? 'split' : 'alternating' }
+            : {}),
+          ...(socket.id === room.hostId && ['host', 'guest', 'both'].includes(settings.editorRole)
+            ? { editorRole: settings.editorRole }
+            : {}),
+        }
+
+        if (changedLayout) {
+          nextSettings.cellOwners = Array.from({ length: nextTotal }, (_, i) =>
+            i % 2 === 0 ? 'host' : 'guest',
+          )
+          if ('posePlan' in settings && validPosePlan(settings.posePlan, nextTotal)) {
+            nextSettings.posePlan = settings.posePlan
+          } else {
+            delete nextSettings.posePlan
+          }
+        } else if ('posePlan' in settings) {
+          nextSettings.posePlan = settings.posePlan
+        }
+
+        room.settings = nextSettings
+        return { settings: room.settings, changedLayout, capture: changedLayout ? resetLiveCapture(room) : null }
       })
-      if (!updated) return
-      socket.to(`live:${code}`).emit('live:settings-updated', updated.settings)
+      if (!updated) {
+        if (typeof ack === 'function') ack({ ok: false })
+        return
+      }
+      if (updated.changedLayout) {
+        io.to(`live:${code}`).emit('live:settings-updated', updated.settings)
+      } else {
+        socket.to(`live:${code}`).emit('live:settings-updated', updated.settings)
+      }
       if (updated.capture) io.to(`live:${code}`).emit('live:capture-state', updated.capture)
+      if (typeof ack === 'function') ack({ ok: true })
     })
 
     socket.on('live:sync-time', (ack) => {

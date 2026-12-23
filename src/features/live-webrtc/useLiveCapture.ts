@@ -178,6 +178,13 @@ export function useLiveCapture({
     const previous = stateRef.current
     if (update.roomId !== room.current || (previous.roomId === update.roomId && update.revision <= previous.revision)) return
     let photos = previous.photos
+    if (update.reset) {
+      motionClipsRef.current = {}
+      setMotionClips({})
+      frames.current = { key: '', parts: {} }
+      setPreview(null)
+      localShot.current = null
+    }
     if (snapshot || update.reset) photos = update.photos
     else if (Object.keys(update.photos).length) photos = { ...photos, ...update.photos }
     const next = { ...update, photos }

@@ -1,6 +1,7 @@
 import { CountdownPicker } from '../components/CountdownPicker'
 import {
   ArrowLeft,
+  LayoutGrid,
   LogOut,
   Mic,
   MicOff,
@@ -23,7 +24,7 @@ import { useLiveRoom, type EditorRole } from '../features/live-webrtc/useLiveRoo
 import { CaptureRoomHeader } from '../features/camera/CaptureRoomHeader'
 import { CaptureSettingsDialog } from '../features/camera/CaptureSettingsDialog'
 import { PoseGuide } from '../features/meme-pose/PoseGuide'
-import { cellCount, getLayout } from '../lib/layouts'
+import { cellCount, getLayout, LAYOUTS } from '../lib/layouts'
 import { unlockAudio } from '../lib/sound'
 import { useIsMobile } from '../lib/useIsMobile'
 import { useBooth } from '../store'
@@ -66,6 +67,8 @@ export default function LiveBooth() {
   const [joinCode, setJoinCode] = useState(paramRoomId || '')
   const [lobbyEditorRole, setLobbyEditorRole] = useState<EditorRole>('host')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [layoutDialogOpen, setLayoutDialogOpen] = useState(false)
+  const [pendingLayoutId, setPendingLayoutId] = useState<string | null>(null)
   const [remoteVolume, setRemoteVolume] = useState(1)
   const [speakerBlocked, setSpeakerBlocked] = useState(false)
   const isMobile = useIsMobile()
@@ -182,6 +185,9 @@ export default function LiveBooth() {
   const layout = getLayout(layoutId)
   const total = cellCount(layout)
   const allIndices = Array.from({ length: total }, (_, i) => i)
+  const takenCount = allIndices.filter((i) => Boolean(live.shots[i])).length
+  const showLayoutDialog = layoutDialogOpen && live.phase === 'calling' && !live.shooting
+  const pendingLayout = pendingLayoutId ? LAYOUTS.find((l) => l.id === pendingLayoutId) ?? null : null
 
   const canArrangeTurns = live.editorRole === 'both' || live.editorRole === live.role
 
@@ -201,6 +207,8 @@ export default function LiveBooth() {
     live.leaveRoom()
     setJoinCode('')
     setSettingsOpen(false)
+    setLayoutDialogOpen(false)
+    setPendingLayoutId(null)
     setSpeakerBlocked(false)
     nav('/live', { replace: true })
   }
@@ -362,6 +370,29 @@ export default function LiveBooth() {
 
   const roomSettings = (
     <>
+      {live.phase === 'calling' && (
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF5ED] px-3.5 py-2.5 ring-1 ring-[#3B2218]/12">
+          <div className="min-w-0">
+            <span className="block text-[11px] font-semibold text-[#63483B]">Khung chụp hiện tại</span>
+            <span className="block truncate text-xs font-bold text-[#2B1810]">
+              {layout.label} · {layout.tag}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={live.shooting || live.captureBusy || !live.socketConnected}
+            onClick={() => {
+              setSettingsOpen(false)
+              setPendingLayoutId(null)
+              setLayoutDialogOpen(true)
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-3.5 py-2 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703] disabled:opacity-45"
+          >
+            <LayoutGrid className="size-3.5" /> Đổi khung
+          </button>
+        </div>
+      )}
+
       {/* Editor Role Setting */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -546,6 +577,30 @@ export default function LiveBooth() {
         settingsOpen={settingsOpen}
         onSettings={() => setSettingsOpen(true)}
         onExit={handleLeaveRoom}
+        headerActions={
+          live.phase === 'calling' && (
+            <button
+              type="button"
+              disabled={live.shooting || live.captureBusy || !live.socketConnected}
+              aria-label="Đổi khung ảnh"
+              title="Đổi khung ảnh"
+              aria-haspopup="dialog"
+              aria-expanded={showLayoutDialog}
+              onClick={() => {
+                setPendingLayoutId(null)
+                setLayoutDialogOpen(true)
+              }}
+              className={
+                compactCapture
+                  ? 'grid size-11 place-items-center rounded-lg text-[#3B2218] transition hover:bg-white/85 disabled:opacity-45'
+                  : 'inline-flex h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-[#3B2218] transition hover:bg-white/85 disabled:opacity-45'
+              }
+            >
+              <LayoutGrid className="size-4 shrink-0" />
+              {!compactCapture && <span className="hidden sm:inline">Đổi khung</span>}
+            </button>
+          )
+        }
         detail={roomCode}
         statusAction={speakerBlocked && live.remoteStream && (
           <button type="button" aria-label="Bật loa" title="Bật loa" onClick={unlockSpeakerAudio}
@@ -558,6 +613,110 @@ export default function LiveBooth() {
       {settingsOpen && (
         <CaptureSettingsDialog title="Cài đặt phòng" onClose={() => setSettingsOpen(false)}>
           {roomSettings}
+        </CaptureSettingsDialog>
+      )}
+
+      {showLayoutDialog && (
+        <CaptureSettingsDialog
+          title="Đổi khung ảnh"
+          closeLabel="Đóng chọn khung"
+          onClose={() => {
+            setLayoutDialogOpen(false)
+            setPendingLayoutId(null)
+          }}
+        >
+          {takenCount > 0 && (
+            <div className="rounded-xl bg-[#FFF4D1] px-3.5 py-2.5 text-xs leading-relaxed font-semibold text-[#6B3E00] ring-1 ring-[#D99A00]/25">
+              Phòng đã chụp {takenCount} tấm. Đổi khung sẽ xóa các ảnh đã chụp của cả hai người để chụp lại.
+            </div>
+          )}
+
+          <div className="grid grid-cols-3 gap-2.5">
+            {LAYOUTS.map((l) => {
+              const selectedId = pendingLayoutId ?? layoutId
+              const active = l.id === selectedId
+              const scale = Math.min(54 / l.width, 60 / l.height)
+              const boxW = Math.round(l.width * scale)
+              const boxH = Math.round(l.height * scale)
+
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-label={`${l.label} · ${l.tag}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (l.id === layoutId) {
+                      setPendingLayoutId(null)
+                      if (takenCount === 0) setLayoutDialogOpen(false)
+                      return
+                    }
+                    if (takenCount === 0) {
+                      live.changeLayout(l.id)
+                      setPendingLayoutId(null)
+                      setLayoutDialogOpen(false)
+                    } else {
+                      setPendingLayoutId(l.id)
+                    }
+                  }}
+                  className={`flex flex-col items-center justify-between gap-2 rounded-xl border-2 p-2.5 text-center transition ${
+                    active
+                      ? 'border-[#3B2218] bg-[#FFF8E6] ring-2 ring-[#FFC83D] shadow-sm'
+                      : 'border-[#3B2218]/12 bg-[#FAF5ED]/80 hover:border-[#3B2218]/45 hover:bg-[#FAF5ED]'
+                  }`}
+                >
+                  <div className="flex h-[64px] w-full items-center justify-center overflow-hidden">
+                    <div
+                      className="relative shrink-0 overflow-hidden rounded-[2px] bg-[#2B1810] shadow-xs"
+                      style={{ width: `${boxW}px`, height: `${boxH}px` }}
+                    >
+                      {l.cells.map((c, idx) => (
+                        <span
+                          key={idx}
+                          className={`absolute rounded-[1px] ${
+                            active ? 'bg-[#FFC83D]/75' : 'bg-[#F1E6D6]/55'
+                          }`}
+                          style={{
+                            left: `${c.x * scale}px`,
+                            top: `${c.y * scale}px`,
+                            width: `${Math.max(c.w * scale, 2)}px`,
+                            height: `${Math.max(c.h * scale, 2)}px`,
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="w-full space-y-0.5">
+                    <div className="text-[11px] leading-tight font-bold text-[#2B1810]">{l.label}</div>
+                    <div className="text-[10px] font-semibold tabular-nums text-[#63483B]">{l.tag}</div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {takenCount > 0 && pendingLayout && pendingLayout.id !== layoutId && (
+            <div className="flex items-center justify-end gap-2 border-t border-[#3B2218]/12 pt-3">
+              <button
+                type="button"
+                onClick={() => setPendingLayoutId(null)}
+                className="rounded-full bg-[#FAF5ED] px-4 py-2 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/15 hover:bg-white"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  live.changeLayout(pendingLayout.id)
+                  setPendingLayoutId(null)
+                  setLayoutDialogOpen(false)
+                }}
+                className="rounded-full bg-[#FFC83D] px-4 py-2 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+              >
+                Đổi sang {pendingLayout.label} ({pendingLayout.tag})
+              </button>
+            </div>
+          )}
         </CaptureSettingsDialog>
       )}
 

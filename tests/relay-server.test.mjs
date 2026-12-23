@@ -633,3 +633,99 @@ test('QR exports API uploads and serves PNG strip + MP4 BTS video', async () => 
     await srv.close()
   }
 })
+
+test('Live room supports in-room layout switching, resets captures, and rejects invalid or mid-capture changes', { timeout: 10000 }, async () => {
+  const srv = await startTestServer()
+  const host = clientIo(srv.baseUrl, { transports: ['websocket'], forceNew: true })
+  const guest = clientIo(srv.baseUrl, { transports: ['websocket'], forceNew: true })
+  try {
+    await Promise.all([
+      new Promise((resolve) => host.once('connect', resolve)),
+      new Promise((resolve) => guest.once('connect', resolve)),
+    ])
+
+    const created = await host.emitWithAck('live:create', {
+      layoutId: '1x4',
+      countdown: 0,
+      liveStyle: 'alternating',
+      cellOwners: ['host', 'guest', 'host', 'guest'],
+    })
+    assert.equal(created.ok, true)
+    const { roomId } = created
+
+    const joined = await guest.emitWithAck('live:join', { roomId })
+    assert.equal(joined.ok, true)
+
+    // Host captures cell 0
+    const snap0 = await host.emitWithAck('live:get-capture', { roomId })
+    const startHostP = new Promise((resolve) => host.once('live:capture-state', resolve))
+    const startGuestP = new Promise((resolve) => guest.once('live:capture-state', resolve))
+    assert.equal((await host.emitWithAck('live:start-capture', { roomId, cellIndex: 0, revision: snap0.revision })).ok, true)
+    const [started] = await Promise.all([startHostP, startGuestP])
+    const committedP = new Promise((resolve) => guest.once('live:capture-state', resolve))
+    assert.equal(
+      (await host.emitWithAck('live:shot-ready', {
+        roomId,
+        cellIndex: 0,
+        captureId: started.step.id,
+        jpeg: FAKE_JPEG,
+      })).ok,
+      true,
+    )
+    const committed = await committedP
+    assert.ok(committed.photos[0])
+
+    // Guest switches layout to 2x3; both Host and Guest receive canonical settings and reset capture state
+    const hostSettingsP = new Promise((resolve) => host.once('live:settings-updated', resolve))
+    const guestSettingsP = new Promise((resolve) => guest.once('live:settings-updated', resolve))
+    const hostResetP = new Promise((resolve) => host.once('live:capture-state', resolve))
+    const guestResetP = new Promise((resolve) => guest.once('live:capture-state', resolve))
+
+    const switchAck = await guest.emitWithAck('live:update-settings', {
+      roomId,
+      settings: {
+        layoutId: '2x3',
+        cellOwners: ['host', 'guest', 'host', 'guest', 'host', 'guest'],
+      },
+    })
+    assert.equal(switchAck.ok, true)
+
+    const [hostSettings, guestSettings, hostReset, guestReset] = await Promise.all([
+      hostSettingsP,
+      guestSettingsP,
+      hostResetP,
+      guestResetP,
+    ])
+    assert.equal(hostSettings.layoutId, '2x3')
+    assert.equal(guestSettings.layoutId, '2x3')
+    assert.equal(hostSettings.cellOwners.length, 6)
+    assert.equal(guestSettings.cellOwners.length, 6)
+    assert.equal(hostReset.reset, true)
+    assert.equal(guestReset.reset, true)
+    assert.deepEqual(hostReset.photos, {})
+    assert.deepEqual(guestReset.photos, {})
+
+    // Invalid layoutId is rejected
+    const invalidAck = await host.emitWithAck('live:update-settings', {
+      roomId,
+      settings: { layoutId: '99x99' },
+    })
+    assert.equal(invalidAck.ok, false)
+
+    // Layout switch while capture is active is rejected
+    const snapAfterReset = await host.emitWithAck('live:get-capture', { roomId })
+    assert.equal(
+      (await host.emitWithAck('live:start-capture', { roomId, cellIndex: 0, revision: snapAfterReset.revision })).ok,
+      true,
+    )
+    const midCaptureAck = await guest.emitWithAck('live:update-settings', {
+      roomId,
+      settings: { layoutId: '2x2' },
+    })
+    assert.equal(midCaptureAck.ok, false)
+  } finally {
+    host.disconnect()
+    guest.disconnect()
+    await srv.close()
+  }
+})

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 
-const cellsByLayout = {
+export const CELLS_BY_LAYOUT = {
   '1x4': 4, '1x3': 3, '1p3': 4, '2x1': 2, '1p2': 3,
   '2p4': 6, '2x2': 4, '2x3': 6, '3x3': 9,
 }
@@ -106,7 +106,7 @@ export function registerLiveCapture(socket, io, rooms, onRoomChange, joinedRoom)
   mutate('live:start-capture', (room, capture, { cellIndex, revision }) => {
     if (capture.active || revision !== capture.revision) return null
     if (!room.hostId || !room.guestId) return { error: 'Cần cả hai người kết nối để chụp.' }
-    const total = cellsByLayout[room.settings.layoutId] ?? 4
+    const total = CELLS_BY_LAYOUT[room.settings.layoutId] ?? 4
     const all = Array.from({ length: total }, (_, cell) => cell)
     const remaining = all.filter((cell) => !capture.photos[cell])
     const cells = cellIndex == null ? remaining : all.includes(cellIndex) ? [cellIndex] : []

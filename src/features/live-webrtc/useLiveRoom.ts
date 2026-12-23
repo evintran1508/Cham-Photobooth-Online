@@ -213,6 +213,7 @@ export function useLiveRoom({
     window.clearTimeout(retryTimer.current)
   }, [])
   const editorRoleRef = useRef(editorRole)
+  const liveStyleRef = useRef(liveStyle)
   const cellOwnersRef = useRef(cellOwners)
   const soundRef = useRef(soundEnabled)
   const layoutRef = useRef(getLayout(layoutId))
@@ -238,11 +239,13 @@ export function useLiveRoom({
     roleRef.current = role
     roomIdRef.current = roomId
     editorRoleRef.current = editorRole
+    liveStyleRef.current = liveStyle
     cellOwnersRef.current = cellOwners
     soundRef.current = soundEnabled
     layoutRef.current = getLayout(layoutId)
   }, [
     editorRole,
+    liveStyle,
     cellOwners,
     layoutId,
     localStream,
@@ -730,9 +733,37 @@ export function useLiveRoom({
     })
 
     socket.on('live:settings-updated', (settings: Partial<LiveSettings>) => {
-      if (settings.posePlan) setPosePlan(settings.posePlan)
-      if (settings.layoutId && settings.layoutId !== layoutRef.current.id) {
-        setLayout(settings.layoutId)
+      const layoutChanged = Boolean(settings.layoutId && settings.layoutId !== layoutRef.current.id)
+      if (layoutChanged && settings.layoutId) {
+        const nextLayout = getLayout(settings.layoutId)
+        const nextTotal = cellCount(nextLayout)
+        layoutRef.current = nextLayout
+        setLayout(nextLayout.id)
+        setPendingSwap(null)
+        setEditorDraft(null)
+        setFinalExport(null)
+        const nextOwners =
+          Array.isArray(settings.cellOwners) && settings.cellOwners.length === nextTotal
+            ? settings.cellOwners
+            : buildDefaultCellOwners(nextTotal)
+        cellOwnersRef.current = nextOwners
+        setCellOwners(nextOwners)
+        const nextPose =
+          settings.posePlan ??
+          buildPoseRounds(
+            nextTotal,
+            liveStyleRef.current === 'alternating'
+              ? nextOwners.flatMap((owner, i) => (owner === 'host' ? [i] : []))
+              : undefined,
+          )
+        setPosePlan(nextPose)
+        toast.info(`Khung ảnh đã đổi sang ${nextLayout.label} (${nextLayout.tag}).`, { id: 'live-layout' })
+      } else {
+        if (settings.posePlan) setPosePlan(settings.posePlan)
+        if (Array.isArray(settings.cellOwners)) {
+          cellOwnersRef.current = settings.cellOwners
+          setCellOwners(settings.cellOwners)
+        }
       }
       if (settings.frameId) setFrameId(settings.frameId)
       if (settings.filterId) setFilter(settings.filterId)
@@ -900,6 +931,7 @@ export function useLiveRoom({
     setPendingSwap(null)
     toast.dismiss('live-presence')
     toast.dismiss('live-editor-role')
+    toast.dismiss('live-layout')
     setRoomError('')
   }, [cancelJoin, cleanupPeer, resetCapture])
 
@@ -935,6 +967,50 @@ export function useLiveRoom({
       }
     },
     [roomId, setCountdown, setFilter, setFrameId, setLayout],
+  )
+
+  const changeLayout = useCallback(
+    (nextLayoutId: string) => {
+      const socket = socketRef.current
+      const code = roomIdRef.current
+      if (shooting || captureBusy || !socket?.connected || !code) return
+      const nextLayout = getLayout(nextLayoutId)
+      if (nextLayout.id === layoutRef.current.id) return
+      const nextTotal = cellCount(nextLayout)
+      const nextOwners = buildDefaultCellOwners(nextTotal)
+      const nextPosePlan = buildPoseRounds(
+        nextTotal,
+        liveStyleRef.current === 'alternating'
+          ? nextOwners.flatMap((owner, i) => (owner === 'host' ? [i] : []))
+          : undefined,
+      )
+      layoutRef.current = nextLayout
+      setLayout(nextLayout.id)
+      cellOwnersRef.current = nextOwners
+      setCellOwners(nextOwners)
+      setPosePlan(nextPosePlan)
+      setPendingSwap(null)
+      setEditorDraft(null)
+      setFinalExport(null)
+      socket.timeout(3000).emit(
+        'live:update-settings',
+        {
+          roomId: code,
+          settings: {
+            layoutId: nextLayout.id,
+            cellOwners: nextOwners,
+            posePlan: nextPosePlan,
+          },
+        },
+        (err: Error | null, res?: { ok: boolean }) => {
+          if (roomIdRef.current === code && (err || !res?.ok)) {
+            toast.error('Chưa đổi được khung ảnh. Hãy thử lại.', { id: 'live-layout' })
+            syncCapture()
+          }
+        },
+      )
+    },
+    [captureBusy, setLayout, shooting, syncCapture],
   )
 
   const sendMediaState = useCallback(
@@ -1051,6 +1127,7 @@ export function useLiveRoom({
     reconnectPeer,
     posePlan,
     updateRoomSettings,
+    changeLayout,
     sendMediaState,
     triggerSyncCapture,
     cancelCapture,

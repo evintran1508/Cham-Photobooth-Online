@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 export function CaptureRoomHeader({
   mode, status, complete, compact, settingsLabel, settingsOpen, onSettings, exitLabel = 'Thoát phòng',
-  onExit, statusAction, detail,
+  onExit, statusAction, headerActions, detail,
 }: {
   mode: string
   status: string
@@ -15,6 +15,7 @@ export function CaptureRoomHeader({
   exitLabel?: string
   onExit?: () => void
   statusAction?: ReactNode
+  headerActions?: ReactNode
   detail?: ReactNode
 }) {
   return (
@@ -30,6 +31,7 @@ export function CaptureRoomHeader({
         </div>
         <h1 className={`font-editorial text-2xl leading-none font-bold ${compact ? '' : 'sm:text-3xl'}`}>{mode}</h1>
         <div className="flex items-center justify-self-end gap-0.5">
+          {headerActions}
           <button type="button" aria-label={settingsLabel} title={settingsLabel} aria-haspopup="dialog" aria-expanded={settingsOpen}
             onClick={onSettings} className="grid size-11 place-items-center rounded-lg hover:bg-white/85">
             <Settings className="size-5" />
