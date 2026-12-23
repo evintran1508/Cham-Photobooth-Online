@@ -27,13 +27,13 @@ export function SocialExportControls({
   const justifyClass = align === 'start' ? 'justify-start' : 'justify-center'
 
   return (
-    <div className={`flex flex-col gap-2.5 ${alignClass}`}>
+    <div className={`flex w-full flex-col gap-2.5 ${alignClass}`}>
       <div
         role="group"
         aria-label="Tỉ lệ ảnh xuất"
-        className={`inline-flex items-center gap-1 rounded-full p-1 ${
-          isLight ? 'bg-[#DFD0BC]' : 'bg-black/35 ring-1 ring-white/15'
-        }`}
+        className={`grid w-full grid-cols-3 items-center gap-1 rounded-full p-1 sm:inline-flex sm:w-auto ${
+          align === 'center' ? 'max-w-[330px] sm:max-w-none' : 'max-w-full'
+        } ${isLight ? 'bg-[#DFD0BC]' : 'bg-black/35 ring-1 ring-white/15'}`}
       >
         {SOCIAL_FORMAT_OPTIONS.map((opt) => {
           const active = format === opt.id
@@ -43,7 +43,7 @@ export function SocialExportControls({
               type="button"
               aria-pressed={active}
               onClick={() => onChangeFormat(opt.id)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+              className={`rounded-full px-2 py-1.5 text-center text-[11px] font-bold whitespace-nowrap transition sm:px-3.5 sm:text-xs ${
                 isLight
                   ? active
                     ? 'bg-[#FAF5ED] text-[#2B1810] shadow-xs'
@@ -60,7 +60,7 @@ export function SocialExportControls({
       </div>
 
       {format !== 'original' && (
-        <div role="group" aria-label="Nền ảnh" className={`flex flex-wrap items-center gap-1.5 ${justifyClass}`}>
+        <div role="group" aria-label="Nền ảnh" className={`flex w-full flex-wrap items-center gap-1.5 ${justifyClass}`}>
           {SOCIAL_BACKDROP_OPTIONS.map((bg) => {
             const active = backdrop === bg.id
             const swatchRing =
@@ -78,7 +78,7 @@ export function SocialExportControls({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onChangeBackdrop(bg.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition sm:py-1 ${
                   isLight
                     ? active
                       ? 'bg-[#3B2218] text-[#F1E6D6]'

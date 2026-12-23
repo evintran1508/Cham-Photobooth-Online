@@ -2,7 +2,8 @@ import { Download, Share2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { blobToDataUrl, isIosInAppWebView, triggerBlobDownload } from '../lib/photoDownload'
 
-const actionClass = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold transition disabled:opacity-60'
+const actionClass =
+  'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-bold transition disabled:opacity-60 sm:px-4'
 
 function supportsShare(photo: File) {
   try {
@@ -95,14 +96,14 @@ export function PhotoDownloads({
   return (
     <div className={fullWidth ? 'w-full space-y-2' : 'space-y-2'}>
       <div
-        className={`flex items-center gap-2 ${
-          fullWidth ? 'w-full flex-wrap sm:flex-nowrap' : `flex-wrap ${light ? 'justify-center' : ''}`
+        className={`flex flex-wrap items-center gap-2 ${
+          fullWidth ? 'w-full' : light ? 'justify-center' : ''
         }`}
       >
         <button
           type="button"
           disabled={disabled}
-          className={`${actionClass} ${primary} ${fullWidth ? 'h-11 min-w-[110px] flex-1' : ''}`}
+          className={`${actionClass} ${primary} ${fullWidth ? 'min-h-10 flex-1 sm:flex-none' : ''}`}
           onClick={() => void handleDownload()}
         >
           <Download className="size-4 shrink-0" />
@@ -112,7 +113,7 @@ export function PhotoDownloads({
           <button
             type="button"
             disabled={disabled || sharing}
-            className={`${actionClass} ${secondary} ${fullWidth ? 'h-11 shrink-0' : ''}`}
+            className={`${actionClass} ${secondary} ${fullWidth ? 'min-h-10 flex-1 sm:flex-none' : ''}`}
             onClick={() => void share(sharePhoto)}
           >
             <Share2 className="size-4 shrink-0" />

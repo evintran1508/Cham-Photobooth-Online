@@ -843,26 +843,44 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
         className={`g3d-page ${view === 'detail' ? 'is-open' : ''}`}
       >
         {selectedItem && (
-          <div className="mx-auto max-w-4xl space-y-6 px-3.5 py-5 pb-14 sm:px-6 sm:py-7">
+          <div className="mx-auto max-w-4xl space-y-5 px-3.5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6 sm:py-7">
             {/* Top Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleBackFromDetail}
-                className="silver-panel inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold text-[#2B1810] transition hover:brightness-105"
+                className="silver-panel inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold text-[#2B1810] transition hover:brightness-105 sm:px-4"
               >
                 <ArrowLeft className="h-3.5 w-3.5 text-[#3B2218]" />
                 <span>Quay lại</span>
               </button>
 
               {items.length > 1 && (
-                <span className="text-xs font-bold text-[#F1E6D6]/80 tabular-nums">
-                  {(selectedItemIdx ?? 0) + 1} / {items.length}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Bộ ảnh trước"
+                    onClick={() => switchDetailItem(-1)}
+                    className="grid size-9 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#FFC83D] hover:text-[#2B1810] lg:hidden"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-[3.25rem] text-center text-xs font-bold text-[#F1E6D6]/85 tabular-nums">
+                    {(selectedItemIdx ?? 0) + 1} / {items.length}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Bộ ảnh tiếp theo"
+                    onClick={() => switchDetailItem(1)}
+                    className="grid size-9 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#FFC83D] hover:text-[#2B1810] lg:hidden"
+                  >
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               )}
             </div>
 
-            {/* Main Cream Studio Showcase Card with Side Arrows */}
+            {/* Main Cream Studio Showcase Card with Desktop Side Arrows */}
             <div className="relative">
               {items.length > 1 && (
                 <>
@@ -871,7 +889,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     aria-label="Bộ ảnh trước"
                     title="Bộ ảnh trước"
                     onClick={() => switchDetailItem(-1)}
-                    className="absolute top-[220px] left-2 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810] lg:top-1/2 lg:-left-14 lg:size-11"
+                    className="hidden lg:grid lg:top-1/2 lg:-left-14 lg:size-11 absolute z-20 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810]"
                   >
                     <ArrowLeft className="h-4.5 w-4.5" />
                   </button>
@@ -880,214 +898,215 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     aria-label="Bộ ảnh tiếp theo"
                     title="Bộ ảnh tiếp theo"
                     onClick={() => switchDetailItem(1)}
-                    className="absolute top-[220px] right-2 z-20 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810] lg:top-1/2 lg:-right-14 lg:size-11"
+                    className="hidden lg:grid lg:top-1/2 lg:-right-14 lg:size-11 absolute z-20 -translate-y-1/2 place-items-center rounded-full bg-[#2B1810]/78 text-[#F1E6D6] shadow-md ring-1 ring-[#F1E6D6]/25 backdrop-blur-xs transition hover:scale-105 hover:bg-[#FFC83D] hover:text-[#2B1810]"
                   >
                     <ArrowRight className="h-4.5 w-4.5" />
                   </button>
                 </>
               )}
 
-              <div className="silver-panel rounded-3xl p-4 sm:p-7">
-              <div className="grid items-start gap-6 md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] md:gap-8">
-                {/* Left: Framed Strip Preview */}
-                <button
-                  ref={heroFrameRef}
-                  type="button"
-                  onClick={() =>
-                    setZoomed({
-                      src: social.activeUrl,
-                      title: selectedItem.title,
-                      blob: social.activeBlob ?? selectedItem.stripBlob,
-                      filename: `${social.activeBase}.png`,
-                    })
-                  }
-                  aria-label="Phóng to ảnh"
-                  className="group relative mx-auto flex w-full max-w-[300px] items-center justify-center rounded-2xl bg-[#3B2218]/8 p-5 ring-1 ring-[#3B2218]/12 transition hover:bg-[#3B2218]/12"
-                >
-                  <img
-                    src={social.activeUrl}
-                    alt={selectedItem.title}
-                    style={{ opacity: heroHiddenForFlyer ? 0 : social.isRendering ? 0.72 : 1 }}
-                    className="max-h-[430px] max-w-full w-auto rounded-[3px] object-contain shadow-[0_14px_30px_rgba(38,21,14,0.28)] transition group-hover:brightness-[0.97]"
-                  />
-                  <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#2B1810]/82 px-2.5 py-1 text-[11px] font-bold text-[#F1E6D6] shadow-sm backdrop-blur-xs">
-                    <ZoomIn className="h-3.5 w-3.5" />
-                    Phóng to
-                  </span>
-                </button>
-
-                {/* Right: Factual Info + 2-Tier Actions + Small Photos */}
-                <div className={`g3d-detail-info space-y-5 ${detailsRevealed ? 'is-revealed' : ''}`}>
-                  {/* Title & Inline Delete Row */}
-                  <div className="flex items-start justify-between gap-3 border-b border-[#3B2218]/12 pb-4">
-                    <div className="min-w-0">
-                      <h2 className="font-display text-2xl leading-tight font-extrabold text-[#2B1810] sm:text-3xl">
-                        {selectedItem.title}
-                      </h2>
-                      <p className="mt-1 text-xs font-medium text-[#63483B]">
-                        {selectedItem.dateLabel}
-                        {selectedItem.cellBlobs.length > 0
-                          ? ` · ${selectedItem.cellBlobs.length} ảnh nhỏ`
-                          : ''}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label="Xóa bộ ảnh"
-                      title="Xóa bộ ảnh"
-                      onClick={() => setDeleteModal({ kind: 'single', item: selectedItem })}
-                      className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/14 transition hover:bg-[#A62C1E] hover:text-white"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <SocialExportControls
-                    variant="light"
-                    align="start"
-                    format={social.format}
-                    backdrop={social.backdrop}
-                    onChangeFormat={(next) => {
-                      social.setFormat(next)
-                      setCopiedId(null)
-                      setQrState('idle')
-                    }}
-                    onChangeBackdrop={(next) => {
-                      social.setBackdrop(next)
-                      setCopiedId(null)
-                      setQrState('idle')
-                    }}
-                  />
-
-                  {/* Tier 1: Download + Share + Copy aligned on one clean row */}
-                  <PhotoDownloads
-                    key={`${selectedItem.id}-${social.format}`}
-                    base={social.activeBase}
-                    stripBlob={social.activeBlob ?? selectedItem.stripBlob}
-                    disabled={social.isRendering}
-                    shareStrip
-                    extraAction={
-                      canCopyImage ? (
-                        <button
-                          type="button"
-                          disabled={social.isRendering}
-                          onClick={() =>
-                            void handleCopyItem(
-                              selectedItem,
-                              social.activeBlob ?? selectedItem.stripBlob,
-                            )
-                          }
-                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FAF5ED] px-4 py-2.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:opacity-60"
-                        >
-                          {copiedId === selectedItem.id ? (
-                            <Check className="size-4 text-emerald-700" />
-                          ) : (
-                            <Copy className="size-4" />
-                          )}
-                          {copiedId === selectedItem.id ? 'Đã sao chép' : 'Sao chép'}
-                        </button>
-                      ) : undefined
+              <div className="silver-panel overflow-hidden rounded-3xl p-4 sm:p-7">
+                <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(240px,300px)_minmax(0,1fr)] md:gap-8">
+                  {/* Left: Framed Strip Preview */}
+                  <button
+                    ref={heroFrameRef}
+                    type="button"
+                    onClick={() =>
+                      setZoomed({
+                        src: social.activeUrl,
+                        title: selectedItem.title,
+                        blob: social.activeBlob ?? selectedItem.stripBlob,
+                        filename: `${social.activeBase}.png`,
+                      })
                     }
-                  />
+                    aria-label="Phóng to ảnh"
+                    className="group relative mx-auto flex w-full max-w-[300px] items-center justify-center rounded-2xl bg-[#3B2218]/8 p-3.5 ring-1 ring-[#3B2218]/12 transition hover:bg-[#3B2218]/12 sm:p-5"
+                  >
+                    <img
+                      src={social.activeUrl}
+                      alt={selectedItem.title}
+                      style={{ opacity: heroHiddenForFlyer ? 0 : social.isRendering ? 0.72 : 1 }}
+                      className="max-h-[380px] max-w-full w-auto rounded-[3px] object-contain shadow-[0_14px_30px_rgba(38,21,14,0.28)] transition group-hover:brightness-[0.97] sm:max-h-[430px]"
+                    />
+                    <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#2B1810]/82 px-2.5 py-1 text-[11px] font-bold text-[#F1E6D6] shadow-sm backdrop-blur-xs">
+                      <ZoomIn className="h-3.5 w-3.5" />
+                      Phóng to
+                    </span>
+                  </button>
 
-                  {/* Tier 2: Balanced QR & BTS Capture Video Cards */}
-                  <div className={`grid gap-2.5 ${hasSavedVideo ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                    <button
-                      type="button"
-                      disabled={qrState === 'uploading' || social.isRendering}
-                      onClick={() =>
-                        void handleOpenQr(
-                          selectedItem,
-                          social.activeBlob ?? selectedItem.stripBlob,
-                          social.cacheKey,
-                        )
-                      }
-                      className="flex items-center gap-3 rounded-2xl bg-[#FAF5ED] px-3.5 py-3 text-left text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:cursor-wait disabled:opacity-65"
-                    >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#3B2218]/8 text-[#3B2218]">
-                        <QrCode className="h-4.5 w-4.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-xs font-bold">
-                          {qrState === 'uploading' ? 'Đang tạo…' : 'Xem mã QR'}
-                        </span>
-                        <span className="block truncate text-[11px] text-[#63483B]">
-                          Quét tải nhanh
-                        </span>
-                      </span>
-                    </button>
+                  {/* Right: Factual Info + 2-Tier Actions + Small Photos */}
+                  <div className={`g3d-detail-info min-w-0 w-full space-y-5 ${detailsRevealed ? 'is-revealed' : ''}`}>
+                    {/* Title & Inline Delete Row */}
+                    <div className="flex items-start justify-between gap-3 border-b border-[#3B2218]/12 pb-4">
+                      <div className="min-w-0">
+                        <h2 className="font-display text-xl leading-tight font-extrabold break-words text-[#2B1810] sm:text-3xl">
+                          {selectedItem.title}
+                        </h2>
+                        <p className="mt-1 text-xs font-medium text-[#63483B]">
+                          {selectedItem.dateLabel}
+                          {selectedItem.cellBlobs.length > 0
+                            ? ` · ${selectedItem.cellBlobs.length} ảnh nhỏ`
+                            : ''}
+                        </p>
+                      </div>
 
-                    {hasSavedVideo && (
                       <button
                         type="button"
-                        onClick={() => handleOpenVideo(selectedItem)}
-                        className="flex items-center gap-3 rounded-2xl bg-[#2B1810] px-3.5 py-3 text-left text-[#F1E6D6] shadow-xs transition hover:bg-[#3B2218]"
+                        aria-label="Xóa bộ ảnh"
+                        title="Xóa bộ ảnh"
+                        onClick={() => setDeleteModal({ kind: 'single', item: selectedItem })}
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FAF5ED] text-[#A62C1E] ring-1 ring-[#3B2218]/14 transition hover:bg-[#A62C1E] hover:text-white"
                       >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#FFC83D]/18 text-[#FFC83D]">
-                          <Film className="h-4.5 w-4.5" />
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <SocialExportControls
+                      variant="light"
+                      align="start"
+                      format={social.format}
+                      backdrop={social.backdrop}
+                      onChangeFormat={(next) => {
+                        social.setFormat(next)
+                        setCopiedId(null)
+                        setQrState('idle')
+                      }}
+                      onChangeBackdrop={(next) => {
+                        social.setBackdrop(next)
+                        setCopiedId(null)
+                        setQrState('idle')
+                      }}
+                    />
+
+                    {/* Tier 1: Download + Share + Copy aligned on one clean row */}
+                    <PhotoDownloads
+                      key={`${selectedItem.id}-${social.format}`}
+                      base={social.activeBase}
+                      stripBlob={social.activeBlob ?? selectedItem.stripBlob}
+                      disabled={social.isRendering}
+                      shareStrip
+                      fullWidth
+                      extraAction={
+                        canCopyImage ? (
+                          <button
+                            type="button"
+                            disabled={social.isRendering}
+                            onClick={() =>
+                              void handleCopyItem(
+                                selectedItem,
+                                social.activeBlob ?? selectedItem.stripBlob,
+                              )
+                            }
+                            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#FAF5ED] px-3.5 py-2.5 text-xs font-bold text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:opacity-60 sm:flex-none sm:px-4"
+                          >
+                            {copiedId === selectedItem.id ? (
+                              <Check className="size-4 text-emerald-700" />
+                            ) : (
+                              <Copy className="size-4" />
+                            )}
+                            {copiedId === selectedItem.id ? 'Đã sao chép' : 'Sao chép'}
+                          </button>
+                        ) : undefined
+                      }
+                    />
+
+                    {/* Tier 2: Balanced QR & BTS Capture Video Cards */}
+                    <div className={`grid grid-cols-1 gap-2.5 ${hasSavedVideo ? 'sm:grid-cols-2' : ''}`}>
+                      <button
+                        type="button"
+                        disabled={qrState === 'uploading' || social.isRendering}
+                        onClick={() =>
+                          void handleOpenQr(
+                            selectedItem,
+                            social.activeBlob ?? selectedItem.stripBlob,
+                            social.cacheKey,
+                          )
+                        }
+                        className="flex min-w-0 w-full items-center gap-3 rounded-2xl bg-[#FAF5ED] px-3.5 py-3 text-left text-[#2B1810] ring-1 ring-[#3B2218]/14 transition hover:bg-[#FFF4D1] disabled:cursor-wait disabled:opacity-65"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#3B2218]/8 text-[#3B2218]">
+                          <QrCode className="h-4.5 w-4.5" />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate text-xs font-bold">Video hậu trường</span>
-                          <span className="block truncate text-[11px] text-[#D8C4AE]">
-                            Xem & tải {(selectedItem.videoExt ?? 'mp4').toUpperCase()}
+                          <span className="block truncate text-xs font-bold">
+                            {qrState === 'uploading' ? 'Đang tạo…' : 'Xem mã QR'}
+                          </span>
+                          <span className="block truncate text-[11px] text-[#63483B]">
+                            Quét tải nhanh
                           </span>
                         </span>
                       </button>
+
+                      {hasSavedVideo && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenVideo(selectedItem)}
+                          className="flex min-w-0 w-full items-center gap-3 rounded-2xl bg-[#2B1810] px-3.5 py-3 text-left text-[#F1E6D6] shadow-xs transition hover:bg-[#3B2218]"
+                        >
+                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#FFC83D]/18 text-[#FFC83D]">
+                            <Film className="h-4.5 w-4.5" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-xs font-bold">Video hậu trường</span>
+                            <span className="block truncate text-[11px] text-[#D8C4AE]">
+                              Xem & tải {(selectedItem.videoExt ?? 'mp4').toUpperCase()}
+                            </span>
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Small Photos Grid */}
+                    {activeCellUrls.length > 0 && (
+                      <div className="space-y-3 border-t border-[#3B2218]/12 pt-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#2B1810]">
+                            Ảnh nhỏ ({activeCellUrls.length})
+                          </span>
+                          <span className="text-[11px] text-[#63483B]">Nhấn để phóng to & tải</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                          {activeCellUrls.map((url, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              aria-label={`Phóng to ảnh nhỏ ${idx + 1}`}
+                              onClick={() =>
+                                setZoomed({
+                                  src: url,
+                                  title: `${selectedItem.title} · Ảnh ${idx + 1}`,
+                                  blob: selectedItem.cellBlobs[idx],
+                                  filename: `cham-${selectedItem.createdAt}-anh-${idx + 1}.png`,
+                                })
+                              }
+                              className="group relative aspect-square overflow-hidden rounded-xl bg-[#FAF5ED] ring-1 ring-[#3B2218]/12 transition hover:ring-2 hover:ring-[#FFC83D]"
+                            >
+                              <img
+                                src={url}
+                                alt={`Ảnh ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                              <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/25">
+                                <ZoomIn className="h-4 w-4 text-white opacity-0 transition group-hover:opacity-100" />
+                              </span>
+                              <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] leading-none font-bold text-white tabular-nums">
+                                {idx + 1}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
-
-                  {/* Small Photos Grid */}
-                  {activeCellUrls.length > 0 && (
-                    <div className="space-y-3 border-t border-[#3B2218]/12 pt-5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#2B1810]">
-                          Ảnh nhỏ ({activeCellUrls.length})
-                        </span>
-                        <span className="text-[11px] text-[#63483B]">Nhấn để phóng to & tải</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                        {activeCellUrls.map((url, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            aria-label={`Phóng to ảnh nhỏ ${idx + 1}`}
-                            onClick={() =>
-                              setZoomed({
-                                src: url,
-                                title: `${selectedItem.title} · Ảnh ${idx + 1}`,
-                                blob: selectedItem.cellBlobs[idx],
-                                filename: `cham-${selectedItem.createdAt}-anh-${idx + 1}.png`,
-                              })
-                            }
-                            className="group relative aspect-square overflow-hidden rounded-xl bg-[#FAF5ED] ring-1 ring-[#3B2218]/12 transition hover:ring-2 hover:ring-[#FFC83D]"
-                          >
-                            <img
-                              src={url}
-                              alt={`Ảnh ${idx + 1}`}
-                              className="h-full w-full object-cover"
-                            />
-                            <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/25">
-                              <ZoomIn className="h-4 w-4 text-white opacity-0 transition group-hover:opacity-100" />
-                            </span>
-                            <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[10px] leading-none font-bold text-white tabular-nums">
-                              {idx + 1}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
-            </div>
             </div>
 
             {/* Related Collection Row (preserves detailOrigin) */}
             {relatedItems.length > 0 && (
               <div className={`g3d-band-reveal space-y-4 ${detailsRevealed ? 'is-revealed' : ''}`}>
                 <h3 className="font-display text-lg font-extrabold text-[#F1E6D6]">Bộ ảnh khác</h3>
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
                   {relatedItems.map(({ item, index }) => (
                     <button
                       key={item.id}
@@ -1096,7 +1115,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                         const imgBox = e.currentTarget.querySelector('.g3d-rel-box')
                         openDetailForIndex(index, imgBox?.getBoundingClientRect() ?? null, detailOrigin)
                       }}
-                      className="silver-panel group flex flex-col gap-2.5 rounded-2xl p-2.5 text-left transition hover:-translate-y-0.5"
+                      className="silver-panel group flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-2xl p-2.5 text-left transition hover:-translate-y-0.5"
                     >
                       <div className="g3d-rel-box flex h-40 w-full items-center justify-center overflow-hidden rounded-xl bg-white/55 p-2 ring-1 ring-black/8">
                         <img
@@ -1126,25 +1145,25 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
         aria-hidden={view !== 'list'}
         className={`g3d-list ${view === 'list' ? 'is-open' : ''}`}
       >
-        <div className="mx-auto max-w-5xl space-y-6 px-3.5 py-5 pb-14 sm:px-6 sm:py-7">
+        <div className="mx-auto max-w-5xl space-y-5 px-3.5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:space-y-6 sm:px-6 sm:py-7">
           {/* Top Bar (mirrors old History.tsx) */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
             <Link
               to="/"
-              className="silver-panel inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-bold text-[#2B1810] transition hover:brightness-105"
+              className="silver-panel inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-[#2B1810] transition hover:brightness-105 sm:px-4"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#3B2218]" />
               <span>Trang chủ</span>
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {!webglError && (
                 <button
                   type="button"
                   onClick={() => backToGallery()}
                   className="btn-gallery-3d shrink-0"
                 >
-                  <span className="btn-gallery-3d-inner gap-1.5 px-3.5 py-1.5 text-xs font-bold whitespace-nowrap">
+                  <span className="btn-gallery-3d-inner gap-1.5 px-3 py-1.5 text-xs font-bold whitespace-nowrap sm:px-3.5">
                     <Box className="h-3.5 w-3.5 text-[#FFC83D]" />
                     <span>Sảnh 3D</span>
                   </span>
@@ -1157,7 +1176,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                   onClick={() => setDeleteModal({ kind: 'all' })}
                   aria-label="Xóa tất cả"
                   title="Xóa tất cả"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#F1E6D6]/14 px-3.5 text-xs font-bold text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#A62C1E] hover:text-white hover:ring-[#A62C1E]"
+                  className="inline-flex size-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#F1E6D6]/14 text-xs font-bold text-[#F1E6D6] ring-1 ring-[#F1E6D6]/25 transition hover:bg-[#A62C1E] hover:text-white hover:ring-[#A62C1E] sm:w-auto sm:px-3.5"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden sm:inline">Xóa tất cả</span>
@@ -1181,8 +1200,8 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
             </div>
 
             {items.length > 0 && (
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-                <div className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-full bg-[#F1E6D6]/10 px-3.5 ring-1 ring-[#F1E6D6]/22 focus-within:ring-[#FFC83D] sm:flex-none">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#F1E6D6]/10 px-3.5 ring-1 ring-[#F1E6D6]/22 focus-within:ring-[#FFC83D] sm:h-9 sm:w-52 sm:flex-none">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[#D8C4AE]" />
                   <input
                     ref={searchInputRef}
@@ -1190,12 +1209,12 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm ảnh…"
                     aria-label="Tìm kiếm trong CHẠM GALLERIES"
-                    className="w-full min-w-0 bg-transparent text-xs text-[#F1E6D6] caret-[#FFC83D] placeholder:text-[#D8C4AE]/70 focus:outline-none"
+                    className="w-full min-w-0 bg-transparent text-base text-[#F1E6D6] caret-[#FFC83D] placeholder:text-[#D8C4AE]/70 focus:outline-none sm:text-xs"
                   />
                 </div>
                 <Link
                   to="/setup"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-4 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703]"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#FFC83D] px-3.5 text-xs font-bold text-[#3B2218] transition hover:bg-[#FFB703] sm:h-9 sm:px-4"
                 >
                   <Camera className="h-3.5 w-3.5" />
                   Chụp mới
@@ -1232,11 +1251,11 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
               </button>
             </div>
           ) : loading ? null : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
               {filteredItems.map(({ item, index }) => (
                 <div
                   key={item.id}
-                  className="silver-panel flex flex-col justify-between gap-3 rounded-2xl p-3.5"
+                  className="silver-panel flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-3.5"
                 >
                   <button
                     type="button"
@@ -1280,6 +1299,7 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
                     <PhotoDownloads
                       base={`cham-${item.createdAt}`}
                       stripBlob={item.stripBlob}
+                      fullWidth
                     />
                   </div>
                 </div>
@@ -1304,13 +1324,15 @@ export default function Gallery3D({ initialView = 'gallery' }: Gallery3DProps) {
           className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl bg-transparent p-0 backdrop:bg-black/70"
         >
           <div className="silver-panel space-y-4 rounded-3xl p-5 text-center text-[#2B1810]">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold">Quét QR lấy ảnh sang điện thoại</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-left font-display text-base font-bold">
+                Quét QR lấy ảnh sang điện thoại
+              </h2>
               <button
                 type="button"
                 aria-label="Đóng mã QR"
                 onClick={() => setQrState('idle')}
-                className="grid size-9 place-items-center rounded-full bg-[#FAF5ED] ring-1 ring-[#3B2218]/12"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-[#FAF5ED] ring-1 ring-[#3B2218]/12"
               >
                 <X className="size-4" />
               </button>

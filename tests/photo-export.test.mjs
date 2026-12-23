@@ -3,6 +3,7 @@ import test from 'node:test'
 import { normalizeCountdown } from '../src/lib/countdown.mjs'
 import { triggerBlobDownload } from '../src/lib/photoDownload.ts'
 import {
+  applyAmbientBlurToImageData,
   getSocialExportFilenameBase,
   SOCIAL_BACKDROP_OPTIONS,
   SOCIAL_FORMAT_OPTIONS,
@@ -88,4 +89,44 @@ test('social export format/backdrop options and filename helper match reveal and
   assert.equal(getSocialExportFilenameBase('cham-123', 'original'), 'cham-123')
   assert.equal(getSocialExportFilenameBase('cham-123', 'story'), 'cham-123-story')
   assert.equal(getSocialExportFilenameBase('cham-123', 'post'), 'cham-123-post')
+})
+
+test('applyAmbientBlurToImageData blurs sharp edges smoothly and scales brightness', () => {
+  const width = 24
+  const height = 16
+  const data = new Uint8ClampedArray(width * height * 4)
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4
+      if (x < width / 2) {
+        data[idx] = 240
+        data[idx + 1] = 120
+        data[idx + 2] = 40
+      } else {
+        data[idx] = 20
+        data[idx + 1] = 30
+        data[idx + 2] = 50
+      }
+      data[idx + 3] = 255
+    }
+  }
+
+  applyAmbientBlurToImageData(data, width, height, 3, 3, 1.25, 0.78)
+
+  const row = 8 * width
+  const redAt = (x) => data[(row + x) * 4]
+  const samples = [10, 11, 12, 13].map(redAt)
+
+  assert.ok(samples[0] > samples[1], `expected smooth drop across seam: ${samples}`)
+  assert.ok(samples[1] > samples[2], `expected smooth drop across seam: ${samples}`)
+  assert.ok(samples[2] > samples[3], `expected smooth drop across seam: ${samples}`)
+  assert.ok(redAt(0) < 240, `expected brightness scaling on far left, got ${redAt(0)}`)
+
+  for (let i = 0; i < data.length; i += 4) {
+    assert.equal(data[i + 3], 255)
+    assert.ok(data[i] >= 0 && data[i] <= 255)
+    assert.ok(data[i + 1] >= 0 && data[i + 1] <= 255)
+    assert.ok(data[i + 2] >= 0 && data[i + 2] <= 255)
+  }
 })

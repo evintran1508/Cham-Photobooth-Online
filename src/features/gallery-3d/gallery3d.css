@@ -1,6 +1,8 @@
 .gallery-3d-shell {
   --g3d-u: min(calc(100vw / 1440), calc(100vh / 900));
   --g3d-w: calc(100vw / 1440);
+  --g3d-safe-top: env(safe-area-inset-top, 0px);
+  --g3d-safe-bottom: env(safe-area-inset-bottom, 0px);
   --g3d-wall: #22130D;
   --g3d-page-bg: radial-gradient(circle at 50% 15%, #4B2C1F 0%, #3B2218 55%, #26150E 100%);
   --g3d-ink: #F1E6D6;
@@ -311,6 +313,9 @@
 
 .g3d-kicker {
   width: max-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin: 0 0 calc(8 * var(--g3d-u)) calc(2 * var(--g3d-u));
   font-size: max(11px, calc(11.5 * var(--g3d-u)));
   font-weight: 600;
@@ -420,13 +425,13 @@
   }
 
   .g3d-home-link {
-    top: 16px;
+    top: calc(16px + var(--g3d-safe-top));
     left: 14px;
     font-size: 12px;
   }
 
   .g3d-toggle {
-    top: 14px;
+    top: calc(14px + var(--g3d-safe-top));
     bottom: auto;
     right: 14px;
   }
@@ -438,7 +443,7 @@
   }
 
   .g3d-hint {
-    top: 56px;
+    top: calc(56px + var(--g3d-safe-top));
     bottom: auto;
     left: 14px;
     right: 14px;
@@ -450,13 +455,14 @@
 
   .g3d-focus-bar,
   .g3d-return-photos-btn {
-    top: 98px;
+    top: calc(104px + var(--g3d-safe-top));
+    max-width: calc(100vw - 28px);
   }
 
   .g3d-caption {
     left: 14px;
     right: 14px;
-    bottom: 84px;
+    bottom: calc(80px + var(--g3d-safe-bottom));
     max-width: none;
   }
 
@@ -475,7 +481,7 @@
   .g3d-arrows {
     top: auto;
     left: 14px;
-    bottom: 20px;
+    bottom: calc(20px + var(--g3d-safe-bottom));
     flex-direction: row;
     gap: 10px;
   }
@@ -487,7 +493,8 @@
 
   .g3d-enter-link {
     right: 14px;
-    bottom: 26px;
+    bottom: calc(28px + var(--g3d-safe-bottom));
+    max-width: calc(100vw - 130px);
     font-size: 11px;
   }
 }

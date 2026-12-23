@@ -150,6 +150,189 @@ function drawWashiTape(ctx: CanvasRenderingContext2D, x: number, y: number, angl
   ctx.restore()
 }
 
+export function applyAmbientBlurToImageData(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  radius = 4,
+  passes = 3,
+  saturation = 1.28,
+  brightness = 0.78,
+): void {
+  if (width <= 0 || height <= 0 || data.length < width * height * 4) return
+
+  const count = width * height
+  const r = Math.max(1, Math.floor(radius))
+  const win = r * 2 + 1
+  const bufA = new Float32Array(count * 3)
+  const bufB = new Float32Array(count * 3)
+
+  for (let i = 0; i < count; i++) {
+    const srcIdx = i * 4
+    const dstIdx = i * 3
+    bufA[dstIdx] = data[srcIdx]
+    bufA[dstIdx + 1] = data[srcIdx + 1]
+    bufA[dstIdx + 2] = data[srcIdx + 2]
+  }
+
+  for (let p = 0; p < passes; p++) {
+    // Horizontal pass: bufA -> bufB
+    for (let y = 0; y < height; y++) {
+      const rowOffset = y * width
+      let sr = 0
+      let sg = 0
+      let sb = 0
+      for (let k = -r; k <= r; k++) {
+        const sx = Math.max(0, Math.min(width - 1, k))
+        const idx = (rowOffset + sx) * 3
+        sr += bufA[idx]
+        sg += bufA[idx + 1]
+        sb += bufA[idx + 2]
+      }
+      for (let x = 0; x < width; x++) {
+        const dstIdx = (rowOffset + x) * 3
+        bufB[dstIdx] = sr / win
+        bufB[dstIdx + 1] = sg / win
+        bufB[dstIdx + 2] = sb / win
+
+        const outX = Math.max(0, x - r)
+        const inX = Math.min(width - 1, x + r + 1)
+        const outIdx = (rowOffset + outX) * 3
+        const inIdx = (rowOffset + inX) * 3
+        sr += bufA[inIdx] - bufA[outIdx]
+        sg += bufA[inIdx + 1] - bufA[outIdx + 1]
+        sb += bufA[inIdx + 2] - bufA[outIdx + 2]
+      }
+    }
+
+    // Vertical pass: bufB -> bufA
+    for (let x = 0; x < width; x++) {
+      let sr = 0
+      let sg = 0
+      let sb = 0
+      for (let k = -r; k <= r; k++) {
+        const sy = Math.max(0, Math.min(height - 1, k))
+        const idx = (sy * width + x) * 3
+        sr += bufB[idx]
+        sg += bufB[idx + 1]
+        sb += bufB[idx + 2]
+      }
+      for (let y = 0; y < height; y++) {
+        const dstIdx = (y * width + x) * 3
+        bufA[dstIdx] = sr / win
+        bufA[dstIdx + 1] = sg / win
+        bufA[dstIdx + 2] = sb / win
+
+        const outY = Math.max(0, y - r)
+        const inY = Math.min(height - 1, y + r + 1)
+        const outIdx = (outY * width + x) * 3
+        const inIdx = (inY * width + x) * 3
+        sr += bufB[inIdx] - bufB[outIdx]
+        sg += bufB[inIdx + 1] - bufB[outIdx + 1]
+        sb += bufB[inIdx + 2] - bufB[outIdx + 2]
+      }
+    }
+  }
+
+  for (let i = 0; i < count; i++) {
+    const srcIdx = i * 3
+    const dstIdx = i * 4
+    const cr = bufA[srcIdx]
+    const cg = bufA[srcIdx + 1]
+    const cb = bufA[srcIdx + 2]
+    const lum = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb
+    data[dstIdx] = Math.round((lum + (cr - lum) * saturation) * brightness)
+    data[dstIdx + 1] = Math.round((lum + (cg - lum) * saturation) * brightness)
+    data[dstIdx + 2] = Math.round((lum + (cb - lum) * saturation) * brightness)
+    data[dstIdx + 3] = 255
+  }
+}
+
+function drawAmbientBlurredBackdrop(
+  ctx: CanvasRenderingContext2D,
+  source: SocialCardSource,
+  srcWidth: number,
+  srcHeight: number,
+  width: number,
+  height: number,
+) {
+  const grad = ctx.createLinearGradient(0, 0, 0, height)
+  grad.addColorStop(0, '#3B2218')
+  grad.addColorStop(1, '#1D100B')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, width, height)
+
+  const bw = 72
+  const bh = Math.max(1, Math.round(bw * (height / width)))
+  const srcAspect = srcWidth / srcHeight
+  const dstAspect = width / height
+
+  try {
+    const blurCanvas = document.createElement('canvas')
+    blurCanvas.width = bw
+    blurCanvas.height = bh
+    const bctx = blurCanvas.getContext('2d')
+    if (!bctx) throw new Error('No 2D context for blur canvas')
+
+    bctx.imageSmoothingEnabled = true
+    bctx.imageSmoothingQuality = 'high'
+    let dw = bw * 1.22
+    let dh = bh * 1.22
+    if (srcAspect > dstAspect) dw = dh * srcAspect
+    else dh = dw / srcAspect
+    bctx.drawImage(source, (bw - dw) / 2, (bh - dh) / 2, dw, dh)
+
+    const imgData = bctx.getImageData(0, 0, bw, bh)
+    applyAmbientBlurToImageData(imgData.data, bw, bh, 4, 3, 1.28, 0.78)
+    bctx.putImageData(imgData, 0, 0)
+
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(blurCanvas, 0, 0, width, height)
+    ctx.restore()
+  } catch {
+    try {
+      const tinyW = 20
+      const tinyH = Math.max(1, Math.round(tinyW * (height / width)))
+      const tinyCanvas = document.createElement('canvas')
+      tinyCanvas.width = tinyW
+      tinyCanvas.height = tinyH
+      const tctx = tinyCanvas.getContext('2d')
+      if (tctx) {
+        tctx.imageSmoothingEnabled = true
+        tctx.imageSmoothingQuality = 'high'
+        let dw = tinyW * 1.22
+        let dh = tinyH * 1.22
+        if (srcAspect > dstAspect) dw = dh * srcAspect
+        else dh = dw / srcAspect
+        tctx.drawImage(source, (tinyW - dw) / 2, (tinyH - dh) / 2, dw, dh)
+
+        ctx.save()
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(tinyCanvas, 0, 0, width, height)
+        ctx.restore()
+      }
+    } catch {
+      // Fallback solid cocoa gradient already drawn above
+    }
+  }
+
+  const overlay = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    120,
+    width / 2,
+    height / 2,
+    height * 0.7,
+  )
+  overlay.addColorStop(0, 'rgba(29, 16, 11, 0.10)')
+  overlay.addColorStop(1, 'rgba(18, 9, 6, 0.52)')
+  ctx.fillStyle = overlay
+  ctx.fillRect(0, 0, width, height)
+}
+
 export function renderSocialCardCanvas(
   source: SocialCardSource,
   format: Exclude<SocialFormat, 'original'>,
@@ -190,38 +373,7 @@ export function renderSocialCardCanvas(
     ctx.fillRect(0, 0, width, height)
     drawArtisticCornerLogo(ctx, logoImg, format, 'cocoa')
   } else {
-    const grad = ctx.createLinearGradient(0, 0, 0, height)
-    grad.addColorStop(0, '#3B2218')
-    grad.addColorStop(1, '#1D100B')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, width, height)
-    try {
-      ctx.save()
-      ctx.filter = 'blur(46px) saturate(1.25) brightness(0.72)'
-      const srcAspect = srcWidth / srcHeight
-      const dstAspect = width / height
-      let dw = width * 1.2
-      let dh = height * 1.2
-      if (srcAspect > dstAspect) dw = dh * srcAspect
-      else dh = dw / srcAspect
-      ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh)
-      ctx.filter = 'none'
-      ctx.restore()
-    } catch {
-      // Fallback solid cocoa gradient already drawn above
-    }
-    const overlay = ctx.createRadialGradient(
-      width / 2,
-      height / 2,
-      120,
-      width / 2,
-      height / 2,
-      height * 0.7,
-    )
-    overlay.addColorStop(0, 'rgba(29, 16, 11, 0.12)')
-    overlay.addColorStop(1, 'rgba(18, 9, 6, 0.58)')
-    ctx.fillStyle = overlay
-    ctx.fillRect(0, 0, width, height)
+    drawAmbientBlurredBackdrop(ctx, source, srcWidth, srcHeight, width, height)
   }
 
   // 2. Centered tilted photostrip with soft studio shadow & washi tape
