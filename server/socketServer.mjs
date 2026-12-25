@@ -90,8 +90,18 @@ export function attachSocketServer(httpServer, options = {}) {
         })
       })
     }
+    // An uncaught throw in a socket listener takes the whole process down
+    const onEvent = (event, handler) => {
+      socket.on(event, (...args) => {
+        try {
+          handler(...args)
+        } catch (error) {
+          console.error(`Live ${event} failed:`, error.name)
+        }
+      })
+    }
     const joinedRoom = (roomId) => {
-      const code = String(roomId || '').toUpperCase()
+      const code = typeof roomId === 'string' ? roomId.toUpperCase() : ''
       return code === socket.data.liveRoomId ? code : null
     }
 
@@ -208,13 +218,13 @@ export function attachSocketServer(httpServer, options = {}) {
       }
     })
 
-    socket.on('live:signal', ({ roomId, payload }) => {
+    onEvent('live:signal', ({ roomId, payload }) => {
       const code = joinedRoom(roomId)
       if (!code) return
       socket.to(`live:${code}`).emit('live:signal', { from: socket.id, roomId: code, payload })
     })
 
-    socket.on('live:preview-frame', ({ roomId, frame }) => {
+    onEvent('live:preview-frame', ({ roomId, frame }) => {
       const code = joinedRoom(roomId)
       if (!code || typeof frame !== 'string' || frame.length > 120_000) return
       socket.volatile.to(`live:${code}`).emit('live:peer-preview-frame', { frame })
@@ -325,7 +335,7 @@ export function attachSocketServer(httpServer, options = {}) {
       if (typeof ack === 'function') ack({ ok: true })
     })
 
-    socket.on('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {
+    onEvent('live:media-state', ({ roomId, micEnabled, camEnabled, mirrorVideo }) => {
       const code = joinedRoom(roomId)
       if (!code) return
       socket.to(`live:${code}`).emit('live:peer-media-state', {
@@ -345,7 +355,7 @@ export function attachSocketServer(httpServer, options = {}) {
       })
     })
 
-    socket.on(
+    onEvent(
       'live:editor-sync',
       ({ roomId, frameId, filterId, filterIntensity, caption, photoTitle, order, decorSeed, strokes }) => {
         const code = joinedRoom(roomId)
@@ -363,7 +373,7 @@ export function attachSocketServer(httpServer, options = {}) {
       },
     )
 
-    socket.on(
+    onEvent(
       'live:editor-complete',
       ({
         roomId,
@@ -393,7 +403,7 @@ export function attachSocketServer(httpServer, options = {}) {
       },
     )
 
-    socket.on('live:return-to-booth', ({ roomId }) => {
+    onEvent('live:return-to-booth', ({ roomId }) => {
       const code = joinedRoom(roomId)
       if (!code) return
       io.to(`live:${code}`).emit('live:returned-to-booth', {})
