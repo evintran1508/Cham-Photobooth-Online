@@ -39,11 +39,16 @@ async function readJsonBody(req, maxBytes = 512 * 1024) {
     }
     chunks.push(chunk)
   }
+  let body = {}
   try {
-    return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
+    if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   } catch {
     throw Object.assign(new Error('Invalid JSON'), { status: 400 })
   }
+  if (!body || typeof body !== 'object') {
+    throw Object.assign(new Error('JSON object required'), { status: 400 })
+  }
+  return body
 }
 
 const DEFAULT_STUN_SERVERS = [
@@ -279,8 +284,12 @@ export function createPhotoboothServer(options = {}) {
   }
 
   const httpServer = createServer(async (req, res) => {
-    const reqUrl = new URL(req.url ?? '/', 'http://localhost')
-    const { pathname } = reqUrl
+    let pathname
+    try {
+      ;({ pathname } = new URL(req.url ?? '/', 'http://localhost'))
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid URL' })
+    }
 
     if (req.method === 'OPTIONS') {
       res.statusCode = 204
