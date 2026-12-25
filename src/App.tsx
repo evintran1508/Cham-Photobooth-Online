@@ -5,6 +5,7 @@ import { Footer } from './components/Footer'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { countSavedStrips, HISTORY_CHANGED_EVENT } from './lib/savedHistory'
 import Home from './pages/Home'
+import NotFound from './pages/NotFound'
 
 const Setup = lazy(() => import('./pages/Setup'))
 const Upload = lazy(() => import('./pages/Upload'))
@@ -135,6 +136,7 @@ export default function App() {
                 <Route path="/share/:id" element={<Share />} />
                 <Route path="/join/:id" element={<Join />} />
                 <Route path="/dl/:id" element={<DownloadExport />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
           </RouteErrorBoundary>
