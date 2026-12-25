@@ -27,6 +27,7 @@ const MIME_TYPES = new Map([
   ['.json', 'application/json; charset=utf-8'],
   ['.wasm', 'application/wasm'],
   ['.mp3', 'audio/mpeg'],
+  ['.txt', 'text/plain; charset=utf-8'],
 ])
 
 async function readJsonBody(req, maxBytes = 512 * 1024) {
