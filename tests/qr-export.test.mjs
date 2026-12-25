@@ -44,3 +44,17 @@ test('a published QR export can be opened when records are kept in Redis', async
   assert.equal(opened?.status, 'ready')
   assert.equal(opened.imageUrl, uploadUrls.image.publicUrl)
 })
+
+test('a QR export only accepts files of that export, except on S3 where they have their own host', async () => {
+  const store = createStore()
+  const { id, uploadUrls } = await store.createExport()
+  const imageUrl = uploadUrls.image.publicUrl
+  const other = 'https://example.com/other.png'
+  await assert.rejects(store.publishExport(id, { imageUrl: other }), { status: 400 })
+  await assert.rejects(store.publishExport(id, { imageUrl, videoUrl: other }), { status: 400 })
+
+  const s3 = createStore('s3')
+  const created = await s3.createExport()
+  await s3.publishExport(created.id, { imageUrl: other })
+  assert.equal((await s3.getExport(created.id)).imageUrl, other)
+})

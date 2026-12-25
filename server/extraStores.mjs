@@ -14,9 +14,9 @@ function generateId(length = 12) {
   return out
 }
 
-function isValidMediaUrl(url, id) {
+function isValidMediaUrl(url, id, storageMode) {
   if (typeof url !== 'string' || !url) return false
-  return url.startsWith(`/api/uploads/${id}/`) || url.startsWith('https://')
+  return url.startsWith(`/api/uploads/${id}/`) || (storageMode === 's3' && url.startsWith('https://'))
 }
 
 export function createExportStore({ dataDir, storage, records, ttlMs = 24 * 3600 * 1000 }) {
@@ -85,10 +85,10 @@ export function createExportStore({ dataDir, storage, records, ttlMs = 24 * 3600
     async publishExport(id, body = {}) {
       const { value: rec, version } = (await read(id)) ?? {}
       if (!rec) throw Object.assign(new Error('Export not found'), { status: 404 })
-      if (!isValidMediaUrl(body.imageUrl, id)) {
+      if (!isValidMediaUrl(body.imageUrl, id, storage.mode)) {
         throw Object.assign(new Error('Invalid image URL'), { status: 400 })
       }
-      if (body.videoUrl && !isValidMediaUrl(body.videoUrl, id)) {
+      if (body.videoUrl && !isValidMediaUrl(body.videoUrl, id, storage.mode)) {
         throw Object.assign(new Error('Invalid video URL'), { status: 400 })
       }
       rec.imageUrl = body.imageUrl
