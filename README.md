@@ -34,9 +34,11 @@ Live Demo: https://cham-photobooth-online.vercel.app
 
 ## Getting Started
 
+Node.js 22.18 or newer is required, because the tests import `.ts` files directly.
+
 ```bash
-git clone https://github.com/evintran1508/cham.git
-cd cham
+git clone https://github.com/evintran1508/Cham-Photobooth-Online.git
+cd Cham-Photobooth-Online
 npm install
 npm run dev
 ```
