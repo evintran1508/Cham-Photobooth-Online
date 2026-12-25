@@ -2,6 +2,14 @@
   "functions": {
     "api/socket-io.mjs": { "maxDuration": 300 }
   },
+  "headers": [
+    {
+      "source": "/(frames|luts|memes|modes|sounds)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/api/socket-io/(.*)", "destination": "/api/socket-io" },
     { "source": "/api/((?!socket-io).*)", "destination": "/api/index" },
