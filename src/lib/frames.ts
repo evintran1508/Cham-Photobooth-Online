@@ -26,7 +26,7 @@ export const DEFAULT_FRAME_ID = 'solid-white'
 
 export function getFrameThumbUrl(theme: FrameTheme): string | undefined {
   if (!theme.overlayUrl) return undefined
-  const m = theme.overlayUrl.match(/^\/frames\/([^/]+)\.png$/i)
+  const m = theme.overlayUrl.match(/^\/frames\/([^/]+)\.webp$/i)
   return m ? `/frames/thumbs/${m[1]}.webp` : theme.overlayUrl
 }
 
@@ -164,7 +164,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#8c6b47',
     cellRadius: 0,
     swatch: '#d8c3a2',
-    overlayUrl: '/frames/1x4-old-ticket.png',
+    overlayUrl: '/frames/1x4-old-ticket.webp',
     canvasSize: { width: 341, height: 1024 },
     slots: [
       { x: 16, y: 23, w: 310, h: 215 },
@@ -183,7 +183,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#ef4444',
     cellRadius: 0,
     swatch: '#ffffff',
-    overlayUrl: '/frames/1x4-social-white.png',
+    overlayUrl: '/frames/1x4-social-white.webp',
     canvasSize: { width: 338, height: 1024 },
     slots: [
       { x: 29, y: 59, w: 282, h: 188 },
@@ -202,7 +202,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#d4d4d8',
     cellRadius: 0,
     swatch: '#050505',
-    overlayUrl: '/frames/1x4-music-black.png',
+    overlayUrl: '/frames/1x4-music-black.webp',
     canvasSize: { width: 344, height: 1024 },
     slots: [
       { x: 29, y: 60, w: 276, h: 187 },
@@ -221,7 +221,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#111111',
     cellRadius: 0,
     swatch: '#f5f4f0',
-    overlayUrl: '/frames/1x4-exclusive.png',
+    overlayUrl: '/frames/1x4-exclusive.webp',
     canvasSize: { width: 340, height: 1024 },
     slots: [
       { x: 21, y: 186, w: 297, h: 183 },
@@ -240,7 +240,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#171514',
     cellRadius: 0,
     swatch: '#ffffff',
-    overlayUrl: '/frames/1x4-chrome-white.png',
+    overlayUrl: '/frames/1x4-chrome-white.webp',
     canvasSize: { width: 407, height: 1024 },
     slots: [
       { x: 35, y: 38, w: 334, h: 196 },
@@ -259,7 +259,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#d6b88d',
     cellRadius: 0,
     swatch: '#3b1c0e',
-    overlayUrl: '/frames/1x3-vintage-wood.png',
+    overlayUrl: '/frames/1x3-vintage-wood.webp',
     canvasSize: { width: 341, height: 1024 },
     slots: [
       { x: 30, y: 92, w: 283, h: 202 },
@@ -277,7 +277,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#a92828',
     cellRadius: 0,
     swatch: '#1f2e43',
-    overlayUrl: '/frames/1x3-cinema-ticket.png',
+    overlayUrl: '/frames/1x3-cinema-ticket.webp',
     canvasSize: { width: 341, height: 1024 },
     slots: [
       { x: 30, y: 41, w: 278, h: 262 },
@@ -295,7 +295,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#71717a',
     cellRadius: 0,
     swatch: '#b7b4ae',
-    overlayUrl: '/frames/1x3-y2k-chrome.png',
+    overlayUrl: '/frames/1x3-y2k-chrome.webp',
     canvasSize: { width: 344, height: 1024 },
     slots: [
       { x: 20, y: 76, w: 305, h: 266 },
@@ -313,7 +313,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#171717',
     cellRadius: 0,
     swatch: '#171717',
-    overlayUrl: '/frames/1x3-film-90s.png',
+    overlayUrl: '/frames/1x3-film-90s.webp',
     canvasSize: { width: 366, height: 1024 },
     slots: [
       { x: 60, y: 47, w: 245, h: 265 },
@@ -331,7 +331,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#dbeafe',
     cellRadius: 0,
     swatch: '#153d5c',
-    overlayUrl: '/frames/1x3-sport-ticket.png',
+    overlayUrl: '/frames/1x3-sport-ticket.webp',
     canvasSize: { width: 242, height: 729 },
     slots: [
       { x: 30, y: 54, w: 188, h: 160 },
@@ -349,7 +349,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#93c5fd',
     cellRadius: 0,
     swatch: '#1c3252',
-    overlayUrl: '/frames/1x3-denim-star.png',
+    overlayUrl: '/frames/1x3-denim-star.webp',
     canvasSize: { width: 356, height: 991 },
     slots: [
       { x: 53, y: 53, w: 251, h: 227 },
@@ -367,7 +367,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#991b1b',
     cellRadius: 0,
     swatch: '#070707',
-    overlayUrl: '/frames/2x2-spider-web.png',
+    overlayUrl: '/frames/2x2-spider-web.webp',
     canvasSize: { width: 688, height: 1024 },
     slots: [
       { x: 42, y: 127, w: 285, h: 361 },
@@ -386,7 +386,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#e9d48b',
     cellRadius: 0,
     swatch: '#3a0909',
-    overlayUrl: '/frames/2x2-velvet-star.png',
+    overlayUrl: '/frames/2x2-velvet-star.webp',
     canvasSize: { width: 683, height: 1024 },
     slots: [
       { x: 41, y: 58, w: 300, h: 416 },
@@ -405,7 +405,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#768758',
     cellRadius: 0,
     swatch: '#f4e9d3',
-    overlayUrl: '/frames/2x2-best-friend-bears.png',
+    overlayUrl: '/frames/2x2-best-friend-bears.webp',
     canvasSize: { width: 1181, height: 1772 },
     slots: [
       { x: 91, y: 171, w: 493, h: 689 },
@@ -424,7 +424,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#ec4899',
     cellRadius: 0,
     swatch: '#882828',
-    overlayUrl: '/frames/2x2-so-fresh.png',
+    overlayUrl: '/frames/2x2-so-fresh.webp',
     // The 2× export uses the full 2400 × 3600 source resolution.
     canvasSize: { width: 1200, height: 1800 },
     slots: [
@@ -444,7 +444,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#facc15',
     cellRadius: 0,
     swatch: '#ffffff',
-    overlayUrl: '/frames/2x3-happy-daisy.png',
+    overlayUrl: '/frames/2x3-happy-daisy.webp',
     canvasSize: { width: 666, height: 880 },
     slots: [
       { x: 18, y: 49, w: 301, h: 228 },
@@ -465,7 +465,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#fde047',
     cellRadius: 0,
     swatch: '#fc8a6b',
-    overlayUrl: '/frames/2x3-good-morning.png',
+    overlayUrl: '/frames/2x3-good-morning.webp',
     canvasSize: { width: 681, height: 884 },
     slots: [
       { x: 34, y: 54, w: 296, h: 222 },
@@ -486,7 +486,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#22c55e',
     cellRadius: 0,
     swatch: '#ffc20e',
-    overlayUrl: '/frames/2x3-kaiju-yellow.png',
+    overlayUrl: '/frames/2x3-kaiju-yellow.webp',
     canvasSize: { width: 684, height: 885 },
     slots: [
       { x: 32, y: 52, w: 298, h: 225 },
@@ -507,7 +507,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#60a5fa',
     cellRadius: 0,
     swatch: '#151515',
-    overlayUrl: '/frames/2x3-party-confetti.png',
+    overlayUrl: '/frames/2x3-party-confetti.webp',
     canvasSize: { width: 677, height: 880 },
     slots: [
       { x: 30, y: 50, w: 300, h: 226 },
@@ -528,7 +528,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#22c55e',
     cellRadius: 0,
     swatch: '#141414',
-    overlayUrl: '/frames/2x3-kpop-scrapbook.png',
+    overlayUrl: '/frames/2x3-kpop-scrapbook.webp',
     canvasSize: { width: 461, height: 692 },
     slots: [
       { x: 16, y: 66, w: 201, h: 177 },
@@ -549,7 +549,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#ef709e',
     cellRadius: 0,
     swatch: '#ffc2c9',
-    overlayUrl: '/frames/2x3-loopy-pink.png',
+    overlayUrl: '/frames/2x3-loopy-pink.webp',
     canvasSize: { width: 1120, height: 1368 },
     slots: [
       { x: 25, y: 25, w: 524, h: 393 },
@@ -570,7 +570,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#ec2178',
     cellRadius: 0,
     swatch: '#ffdfeb',
-    overlayUrl: '/frames/2x3-hello-kitty-gingham.png',
+    overlayUrl: '/frames/2x3-hello-kitty-gingham.webp',
     canvasSize: { width: 1120, height: 1368 },
     slots: [
       { x: 26, y: 26, w: 522, h: 390 },
@@ -591,7 +591,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#ee5ea5',
     cellRadius: 0,
     swatch: '#b4d1ea',
-    overlayUrl: '/frames/2x3-powerpuff-girls.png',
+    overlayUrl: '/frames/2x3-powerpuff-girls.webp',
     canvasSize: { width: 1120, height: 1368 },
     slots: [
       { x: 30, y: 30, w: 514, h: 383 },
@@ -612,7 +612,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#51a43d',
     cellRadius: 0,
     swatch: '#83c653',
-    overlayUrl: '/frames/2x3-lucky-charm.png',
+    overlayUrl: '/frames/2x3-lucky-charm.webp',
     canvasSize: { width: 1120, height: 1368 },
     slots: [
       { x: 26, y: 26, w: 522, h: 391 },
@@ -633,7 +633,7 @@ export const SPECIAL_FRAME_THEMES: FrameTheme[] = [
     accent: '#407ba8',
     cellRadius: 0,
     swatch: '#91b7d6',
-    overlayUrl: '/frames/2x3-y2k-blue-gingham.png',
+    overlayUrl: '/frames/2x3-y2k-blue-gingham.webp',
     canvasSize: { width: 1120, height: 1368 },
     slots: [
       { x: 25, y: 26, w: 524, h: 391 },
