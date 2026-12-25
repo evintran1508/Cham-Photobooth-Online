@@ -26,21 +26,23 @@ export function createExportStore({ dataDir, storage, records, ttlMs = 24 * 3600
     if (!ID_RE.test(id)) return null
     if (records) {
       const rec = await records.read(id)
-      return rec && Date.now() < rec.value.expiresAt ? rec.value : null
+      return rec && Date.now() < rec.value.expiresAt ? rec : null
     }
     try {
       const raw = await readFile(filePath(id), 'utf8')
       const value = JSON.parse(raw)
       if (!value || Date.now() > value.expiresAt) return null
-      return value
+      return { value }
     } catch {
       return null
     }
   }
 
-  async function write(value) {
+  async function write(value, version) {
     if (records) {
-      await records.write(value.id, value, value.expiresAt)
+      if (!await records.write(value.id, value, value.expiresAt, version)) {
+        throw Object.assign(new Error('Export changed. Please try again.'), { status: 409 })
+      }
       return
     }
     await mkdir(dataDir, { recursive: true })
@@ -81,7 +83,7 @@ export function createExportStore({ dataDir, storage, records, ttlMs = 24 * 3600
     },
 
     async publishExport(id, body = {}) {
-      const rec = await read(id)
+      const { value: rec, version } = (await read(id)) ?? {}
       if (!rec) throw Object.assign(new Error('Export not found'), { status: 404 })
       if (!isValidMediaUrl(body.imageUrl, id)) {
         throw Object.assign(new Error('Invalid image URL'), { status: 400 })
@@ -92,12 +94,12 @@ export function createExportStore({ dataDir, storage, records, ttlMs = 24 * 3600
       rec.imageUrl = body.imageUrl
       rec.videoUrl = body.videoUrl || null
       rec.status = 'ready'
-      await write(rec)
+      await write(rec, version)
       return rec
     },
 
     async getExport(id) {
-      const rec = await read(id)
+      const rec = (await read(id))?.value
       if (!rec || rec.status !== 'ready') return null
       return rec
     },
